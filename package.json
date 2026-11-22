@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "NODE_ENV=production tsx server.ts",
+    "start": "NODE_ENV=production node server.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
@@ -24,6 +24,7 @@
     "firebase": "^13.3.0",
     "firebase-admin": "^14.5.1",
     "framer-motion": "^14.14.0",
+    "hls.js": "^1.7.4",
     "lucide-react": "^0.546.0",
     "mongoose": "^9.12.1",
     "motion": "^12.23.24",

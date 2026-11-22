@@ -1,10 +1,44 @@
 import { useState } from 'react';
-import { Bookmark, Clock, Play } from 'lucide-react';
+import { Bookmark, Clock, Film, Play } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { MediaCard, resolveFallbackPosterUrl } from '../components/MediaCard';
 import { useAuth } from '../context/AuthContext';
-import heroFallbackImg from '../assets/images/donghua_hero_fallback_1794755348232.jpg';
+
+function LibraryThumb({
+  poster,
+  title,
+  id,
+  type,
+}: {
+  poster?: string;
+  title: string;
+  id: string;
+  type: string;
+}) {
+  const [stage, setStage] = useState(0);
+  const src = resolveFallbackPosterUrl(poster, stage, title, id, type);
+  if (!src) {
+    return (
+      <div className="w-full h-full bg-gradient-to-br from-[#1C1F2B] to-[#0E1017] flex items-center justify-center">
+        <Film className="w-5 h-5 text-[#2E90FA]" />
+      </div>
+    );
+  }
+  return (
+    <img
+      key={`${type}:${id}:${src}`}
+      src={src}
+      alt={title}
+      referrerPolicy="no-referrer"
+      onError={() => {
+        if (stage < 2) setStage((s) => s + 1);
+        else setStage(3);
+      }}
+      className="w-full h-full object-cover"
+    />
+  );
+}
 
 export function LibraryPage() {
   const [searchParams] = useSearchParams();
@@ -95,7 +129,12 @@ export function LibraryPage() {
                     poster: b.poster,
                     rating: b.rating,
                     status: b.status,
-                    episodeLabel: b.type === 'donghua' ? 'Donghua' : 'Anime',
+                    episodeLabel:
+                      b.type === 'donghua'
+                        ? 'Donghua'
+                        : b.type === 'movie'
+                        ? 'Film'
+                        : 'Anime',
                   }}
                 />
               ))}
@@ -132,15 +171,11 @@ export function LibraryPage() {
                   className="group flex items-center gap-3 p-2.5 rounded-2xl bg-white hover:bg-slate-50 dark:bg-[#14161D] dark:hover:bg-[#1B1E26] border border-slate-200 dark:border-white/5 transition-colors shadow-sm dark:shadow-none"
                 >
                   <div className="relative w-28 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-[#1D202A] shrink-0">
-                    <img
-                      src={resolveFallbackPosterUrl(eb.poster, 0, eb.title, eb.episodeId) || heroFallbackImg}
-                      alt={eb.title}
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        const img = e.currentTarget;
-                        if (img.src !== heroFallbackImg) img.src = heroFallbackImg;
-                      }}
-                      className="w-full h-full object-cover"
+                    <LibraryThumb
+                      poster={eb.poster}
+                      title={eb.title}
+                      id={eb.episodeId}
+                      type={eb.type}
                     />
                     <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
                       <Play className="w-5 h-5 text-white fill-current" />
@@ -191,15 +226,11 @@ export function LibraryPage() {
                 className="group flex items-center gap-3 p-2.5 rounded-2xl bg-white hover:bg-slate-50 dark:bg-[#14161D] dark:hover:bg-[#1B1E26] border border-slate-200 dark:border-white/5 transition-colors shadow-sm dark:shadow-none"
               >
                 <div className="relative w-28 aspect-video rounded-xl overflow-hidden bg-slate-200 dark:bg-[#1D202A] shrink-0">
-                  <img
-                    src={resolveFallbackPosterUrl(h.poster, 0, h.title, h.episodeId) || heroFallbackImg}
-                    alt={h.title}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      const img = e.currentTarget;
-                      if (img.src !== heroFallbackImg) img.src = heroFallbackImg;
-                    }}
-                    className="w-full h-full object-cover"
+                  <LibraryThumb
+                    poster={h.poster}
+                    title={h.title}
+                    id={h.id || h.episodeId}
+                    type={h.type}
                   />
                   <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
                     <Play className="w-5 h-5 text-white fill-current" />
@@ -213,13 +244,17 @@ export function LibraryPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-[#E84A18] mb-0.5">
-                    Episode {h.episodeNumber}
+                    {h.type === 'movie' ? 'Full Movie HD' : `Episode ${h.episodeNumber}`}
                   </p>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                     {h.title}
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-[#9CA3AF] truncate mt-0.5">
-                    {h.type === 'donghua' ? 'Donghua' : 'Anime'}
+                    {h.type === 'donghua'
+                      ? 'Donghua'
+                      : h.type === 'movie'
+                      ? 'Film'
+                      : 'Anime'}
                   </p>
                 </div>
               </Link>

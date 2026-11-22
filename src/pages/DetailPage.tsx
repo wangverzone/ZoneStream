@@ -16,7 +16,6 @@ import { WatchAdsModal } from '../components/WatchAdsModal';
 import { CommentSection } from '../components/CommentSection';
 import { useAuth } from '../context/AuthContext';
 import type { EpisodeItem, MediaDetail } from '../types';
-import heroFallbackImg from '../assets/images/donghua_hero_fallback_1794755348232.jpg';
 
 export function DetailPage() {
   const { type = 'donghua', id = '' } = useParams();
@@ -84,11 +83,21 @@ export function DetailPage() {
 
   const effectivePoster = detail?.poster || navState?.poster || '';
   const seriesTitle = detail?.title || navState?.seriesTitle || '';
-  const resolvedPosterSrc =
-    resolveFallbackPosterUrl(effectivePoster, posterStage, seriesTitle, id) || heroFallbackImg;
+  const resolvedPosterSrc = resolveFallbackPosterUrl(
+    effectivePoster,
+    posterStage,
+    seriesTitle,
+    id,
+    type
+  );
   const resolvedBackdropSrc =
-    resolveFallbackPosterUrl(detail?.backdrop || effectivePoster, backdropStage, seriesTitle, id) ||
-    resolvedPosterSrc;
+    resolveFallbackPosterUrl(
+      detail?.backdrop || effectivePoster,
+      backdropStage,
+      seriesTitle,
+      id,
+      type
+    ) || resolvedPosterSrc;
 
   const handleEpisodeClick = (ep: EpisodeItem) => {
     if (isPremium) {
@@ -134,18 +143,24 @@ export function DetailPage() {
         <div className="pb-10">
           {/* Backdrop Banner */}
           <div className="relative h-56 sm:h-72 lg:h-80 w-full overflow-hidden bg-slate-900 dark:bg-[#14161D]">
-            <img
-              src={resolvedBackdropSrc}
-              alt={detail.title}
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => {
-                if (backdropStage < 2) setBackdropStage((prev) => prev + 1);
-              }}
-              className={`w-full h-full object-cover contrast-[1.05] saturate-[1.06] ${
-                detail.hasWideBanner ? 'opacity-90' : 'opacity-80'
-              }`}
-            />
+            {resolvedBackdropSrc ? (
+              <img
+                key={`bd:${type}:${id}:${resolvedBackdropSrc}`}
+                src={resolvedBackdropSrc}
+                alt={detail.title}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  if (backdropStage < 2) setBackdropStage((prev) => prev + 1);
+                  else setBackdropStage(3);
+                }}
+                className={`w-full h-full object-cover contrast-[1.05] saturate-[1.06] ${
+                  detail.hasWideBanner ? 'opacity-90' : 'opacity-80'
+                }`}
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-[#1B2234] via-[#131722] to-[#0B0D14]" />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-[#F5F7FB] dark:from-[#090A0E] via-black/45 to-black/30" />
 
             <button
@@ -161,21 +176,34 @@ export function DetailPage() {
           {/* Info Section */}
           <div className="px-4 sm:px-6 lg:px-8 -mt-24 relative z-10">
             <div className="flex flex-col sm:flex-row gap-5 items-start">
-              <img
-                src={resolvedPosterSrc}
-                alt={detail.title}
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={() => {
-                  if (posterStage < 2) setPosterStage((prev) => prev + 1);
-                }}
-                className="w-32 sm:w-44 aspect-[3/4] rounded-2xl object-cover shadow-2xl border border-white/20 dark:border-white/10 shrink-0 bg-slate-900 dark:bg-[#16181F]"
-              />
+              {resolvedPosterSrc ? (
+                <img
+                  key={`ps:${type}:${id}:${resolvedPosterSrc}`}
+                  src={resolvedPosterSrc}
+                  alt={detail.title}
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    if (posterStage < 2) setPosterStage((prev) => prev + 1);
+                    else setPosterStage(3);
+                  }}
+                  className="w-32 sm:w-44 aspect-[3/4] rounded-2xl object-cover shadow-2xl border border-white/20 dark:border-white/10 shrink-0 bg-slate-900 dark:bg-[#16181F]"
+                />
+              ) : (
+                <div className="w-32 sm:w-44 aspect-[3/4] rounded-2xl shadow-2xl border border-white/20 dark:border-white/10 shrink-0 bg-gradient-to-br from-[#1C1F2B] via-[#13151E] to-[#0B0C10] flex flex-col items-center justify-center p-3 text-center">
+                  <Film className="w-8 h-8 text-[#2E90FA] mb-2" />
+                  <span className="text-xs font-bold text-gray-200 line-clamp-3">{detail.title}</span>
+                </div>
+              )}
 
               <div className="flex-1 min-w-0 pt-2">
                 <div className="flex items-center flex-wrap gap-2 text-xs mb-2">
                   <span className="px-2 py-0.5 rounded-md bg-[#E84A18] text-white font-bold uppercase text-[10px]">
-                    {detail.type === 'donghua' ? 'Donghua' : 'Anime'}
+                    {detail.type === 'donghua'
+                      ? 'Donghua'
+                      : detail.type === 'movie'
+                      ? 'Film'
+                      : 'Anime'}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-[10px]">
                     {detail.status}
@@ -215,7 +243,9 @@ export function DetailPage() {
                       className="min-h-[44px] px-5 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-[#E84A18]/25 transition-all"
                     >
                       <Play className="w-4 h-4 fill-current" />
-                      <span>Tonton Episode Terbaru</span>
+                      <span>
+                        {detail.type === 'movie' ? 'Tonton Full Movie HD' : 'Tonton Episode Terbaru'}
+                      </span>
                     </button>
                   )}
 
@@ -280,10 +310,12 @@ export function DetailPage() {
               <div className="mt-8">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                    Season &amp; Movie Terkait ({detail.seasons.length})
+                    {detail.type === 'movie'
+                      ? `Film Serupa (${detail.seasons.length})`
+                      : `Season & Movie Terkait (${detail.seasons.length})`}
                   </h2>
                   <span className="text-xs text-slate-500 dark:text-gray-400">
-                    Pilih Season atau Movie
+                    {detail.type === 'movie' ? 'Rekomendasi Film' : 'Pilih Season atau Movie'}
                   </span>
                 </div>
                 <div className="flex items-center gap-3 overflow-x-auto pb-2 no-scrollbar">
@@ -312,7 +344,8 @@ export function DetailPage() {
                       >
                         {s.poster && (
                           <img
-                            src={resolveFallbackPosterUrl(s.poster, 0, s.title, s.id)}
+                            key={`rel:${s.type}:${s.id}:${s.poster}`}
+                            src={resolveFallbackPosterUrl(s.poster, 0, s.title, s.id, s.type)}
                             alt={s.title}
                             referrerPolicy="no-referrer"
                             className="w-10 h-14 rounded-lg object-cover shrink-0 bg-slate-900"
@@ -341,16 +374,20 @@ export function DetailPage() {
             <div className="mt-8">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  Daftar Episode Lengkap ({detail.episodes.length})
+                  {detail.type === 'movie'
+                    ? 'Putar Film Full HD'
+                    : `Daftar Episode Lengkap (${detail.episodes.length})`}
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setSortAsc((s) => !s)}
-                  className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/5 text-xs font-semibold text-slate-700 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5"
-                >
-                  <ArrowUpDown className="w-3.5 h-3.5 text-[#E84A18]" />
-                  <span>{sortAsc ? 'Urut Ep 1 → Terbaru' : 'Urut Terbaru → Ep 1'}</span>
-                </button>
+                {detail.type !== 'movie' && (
+                  <button
+                    type="button"
+                    onClick={() => setSortAsc((s) => !s)}
+                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/5 text-xs font-semibold text-slate-700 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5"
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 text-[#E84A18]" />
+                    <span>{sortAsc ? 'Urut Ep 1 → Terbaru' : 'Urut Terbaru → Ep 1'}</span>
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -363,7 +400,9 @@ export function DetailPage() {
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[#E84A18]">
-                        Episode {ep.episodeNumber || '—'}
+                        {detail.type === 'movie'
+                          ? 'Full Movie HD'
+                          : `Episode ${ep.episodeNumber || '—'}`}
                       </p>
                       <p className="text-xs text-slate-700 dark:text-gray-200 truncate mt-0.5">
                         {ep.title}

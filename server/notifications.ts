@@ -42,7 +42,7 @@ export interface SerializedNotification {
 export interface LatestEpisodeSnapshotItem {
   id: string;
   episodeId?: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   episodeLabel?: string;
   poster?: string;

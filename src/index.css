@@ -38,6 +38,70 @@
   }
 }
 
+/* Smooth Dark/Light Theme Crossfade (View Transitions API + Scoped Fallback) */
+@keyframes themeFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes themeFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes themeVeilSoftFade {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.16;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+html.theme-vt-active::view-transition-old(root) {
+  animation: themeFadeOut 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.theme-vt-active::view-transition-new(root) {
+  animation: themeFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.theme-vt-active::view-transition-group(root) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow, opacity !important;
+  transition-duration: 320ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.theme-transitioning::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background-color: var(--bg-canvas);
+  animation: themeVeilSoftFade 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -261,6 +325,13 @@
     transition-duration: 0.01ms !important;
   }
 
+  html.theme-vt-active::view-transition-old(root),
+  html.theme-vt-active::view-transition-new(root),
+  html.theme-vt-active::view-transition-group(root) {
+    animation-duration: 0.01ms !important;
+  }
+
+  html.theme-transitioning::after,
   .skeleton-shimmer::after,
   .animate-tier-sweep {
     display: none;

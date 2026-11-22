@@ -1,7 +1,10 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import {
   browseGlobalAniList,
+  expandEpisodeSlugToSearchQuery,
   fetchGlobalMediaDetail,
+  isBlockedOrInvalidStreamUrl,
   normalizeExtractedStreamUrl,
   normalizeSearchQuery,
   parseSeriesAndEpisode,
@@ -20,9 +23,18 @@ import {
   scrapeOtakudesuHome,
   scrapeOtakudesuSchedule,
   scrapeOtakudesuSearch,
+  searchDailymotionMirrorStreams,
   searchGlobalAniList,
 } from '../providers/directScraper.ts';
-import { resolveCachedHomePayload } from '../cache/homeCache.ts';
+import { invalidateHomeCache, resolveCachedHomePayload } from '../cache/homeCache.ts';
+import { UserModel } from '../models/User.ts';
+import {
+  browseWorldMovies,
+  fetchAlternativeMovieCdnServers,
+  fetchWorldMovieDetail,
+  fetchWorldMoviePlayback,
+  fetchWorldMoviesHome,
+} from '../providers/worldMovies.ts';
 
 const router = Router();
 const BASE = 'https://www.sankavollerei.web.id/anime';
@@ -40,7 +52,7 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 let latestEpisodesSnapshot: Array<{
   id: string;
   episodeId?: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   episodeLabel?: string;
   poster?: string;
@@ -88,7 +100,20 @@ function enqueueUpstream<T>(fn: () => Promise<T>): Promise<T> {
 
 function isValidHttpImageUrl(raw?: string): boolean {
   const url = String(raw || '').trim();
-  if (!url || url.startsWith('data:') || url.includes('blank.gif') || url.includes('placeholder')) {
+  const lower = url.toLowerCase();
+  if (
+    !url ||
+    lower.startsWith('data:') ||
+    lower.includes('blank.gif') ||
+    lower.includes('placeholder') ||
+    lower.includes('noimage') ||
+    lower.includes('no-image') ||
+    lower.includes('default-thumb') ||
+    lower.includes('default_poster') ||
+    lower.includes('favicon') ||
+    lower.includes('site-icon') ||
+    lower.includes('gravatar.com')
+  ) {
     return false;
   }
   return /^https?:\/\//i.test(url);
@@ -148,6 +173,15 @@ function normalizeWords(input: string): string[] {
     .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
 }
 
+function extractSeasonNum(raw: string): number | null {
+  const m =
+    raw.match(/\bseason\s*(\d+)\b/i) ||
+    raw.match(/\bs(\d+)\b/i) ||
+    raw.match(/\b(\d+)(?:st|nd|rd|th)\s+season\b/i) ||
+    raw.match(/\bpart\s*(\d+)\b/i);
+  return m ? Number(m[1]) : null;
+}
+
 function isConfidentTitleMatch(
   query: string,
   candidateTitles: Array<string | null | undefined>
@@ -155,6 +189,7 @@ function isConfidentTitleMatch(
   const qNormFull = stripSeasonSuffix(query)
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
+  const qSeason = extractSeasonNum(query);
   const qWords = normalizeWords(query);
   if (qWords.length === 0 || !qNormFull) return false;
 
@@ -165,14 +200,23 @@ function isConfidentTitleMatch(
       .replace(/[^a-z0-9]/g, '');
     if (!cNormFull) continue;
 
+    // If both query and candidate specify a season number, they MUST match
+    const cSeason = extractSeasonNum(cand);
+    if (qSeason !== null && cSeason !== null && qSeason !== cSeason) {
+      continue;
+    }
+
     if (qNormFull === cNormFull) return true;
+
+    // Single-word titles require exact full normalized equality to prevent false matches
+    if (qWords.length === 1) continue;
 
     const cWords = normalizeWords(cand);
     if (cWords.length === 0) continue;
 
     const overlap = qWords.filter((w) => cWords.includes(w)).length;
-    if (qWords.length <= 2) {
-      if (overlap === qWords.length && cWords.length <= qWords.length + 1) {
+    if (qWords.length === 2) {
+      if (overlap === 2 && cWords.length <= 3) {
         return true;
       }
       continue;
@@ -180,7 +224,7 @@ function isConfidentTitleMatch(
 
     const qRatio = overlap / qWords.length;
     const cRatio = overlap / cWords.length;
-    if (qRatio >= 0.75 && cRatio >= 0.6) {
+    if (qRatio >= 0.78 && cRatio >= 0.65) {
       return true;
     }
   }
@@ -278,38 +322,57 @@ async function fetchHdArtwork(
   return { bannerImage: bestBanner, coverExtraLarge: bestCover };
 }
 
-function rememberPoster(key: string, poster?: string, authoritative = false) {
-  if (key && isValidHttpImageUrl(poster)) {
-    const cleanUrl = String(poster).trim();
-    const lowerKey = key.toLowerCase();
-    const normKey = `norm:${normalizePosterKey(key)}`;
+function rememberPoster(
+  key: string,
+  poster?: string,
+  authoritative = false,
+  mediaType?: 'anime' | 'donghua' | 'movie'
+) {
+  if (!key || !isValidHttpImageUrl(poster)) return;
+  const cleanUrl = String(poster).trim();
+  const ns = mediaType ? `${mediaType}:` : '';
+  const lowerKey = `${ns}${key.toLowerCase()}`;
+  const normVal = normalizePosterKey(key);
+  const normKey = `${ns}norm:${normVal}`;
 
-    if (authoritative || !slugPosterMap.has(lowerKey) || !authoritativePosterKeys.has(lowerKey)) {
-      slugPosterMap.set(lowerKey, cleanUrl);
-      if (authoritative) authoritativePosterKeys.add(lowerKey);
-    }
-    if (
-      normalizePosterKey(key).length >= 3 &&
-      (authoritative || !slugPosterMap.has(normKey) || !authoritativePosterKeys.has(normKey))
-    ) {
-      slugPosterMap.set(normKey, cleanUrl);
-      if (authoritative) authoritativePosterKeys.add(normKey);
-    }
+  if (authoritative || !slugPosterMap.has(lowerKey) || !authoritativePosterKeys.has(lowerKey)) {
+    slugPosterMap.set(lowerKey, cleanUrl);
+    if (authoritative) authoritativePosterKeys.add(lowerKey);
+  }
+  if (
+    normVal.length >= 5 &&
+    (authoritative || !slugPosterMap.has(normKey) || !authoritativePosterKeys.has(normKey))
+  ) {
+    slugPosterMap.set(normKey, cleanUrl);
+    if (authoritative) authoritativePosterKeys.add(normKey);
   }
 }
 
-function lookupPoster(slug?: string, title?: string): string {
-  if (slug) {
-    const bySlug = slugPosterMap.get(slug.toLowerCase());
-    if (bySlug) return bySlug;
-    const byNormSlug = slugPosterMap.get(`norm:${normalizePosterKey(slug)}`);
-    if (byNormSlug) return byNormSlug;
-  }
-  if (title) {
-    const byTitle = slugPosterMap.get(title.toLowerCase());
-    if (byTitle) return byTitle;
-    const byNormTitle = slugPosterMap.get(`norm:${normalizePosterKey(title)}`);
-    if (byNormTitle) return byNormTitle;
+function lookupPoster(
+  slug?: string,
+  title?: string,
+  mediaType?: 'anime' | 'donghua' | 'movie'
+): string {
+  const nsList = mediaType ? [`${mediaType}:`, ''] : [''];
+  for (const ns of nsList) {
+    if (slug) {
+      const bySlug = slugPosterMap.get(`${ns}${slug.toLowerCase()}`);
+      if (bySlug && isValidHttpImageUrl(bySlug)) return bySlug;
+      const normSlug = normalizePosterKey(slug);
+      if (normSlug.length >= 5) {
+        const byNormSlug = slugPosterMap.get(`${ns}norm:${normSlug}`);
+        if (byNormSlug && isValidHttpImageUrl(byNormSlug)) return byNormSlug;
+      }
+    }
+    if (title) {
+      const byTitle = slugPosterMap.get(`${ns}${title.toLowerCase()}`);
+      if (byTitle && isValidHttpImageUrl(byTitle)) return byTitle;
+      const normTitle = normalizePosterKey(title);
+      if (normTitle.length >= 5) {
+        const byNormTitle = slugPosterMap.get(`${ns}norm:${normTitle}`);
+        if (byNormTitle && isValidHttpImageUrl(byNormTitle)) return byNormTitle;
+      }
+    }
   }
   return '';
 }
@@ -319,7 +382,7 @@ function extractTitleFromImageUrl(url: string): string {
     const pathname = new URL(url).pathname;
     const filename = pathname.split('/').filter(Boolean).pop() || '';
     const nameWithoutExt = filename.replace(/\.[a-zA-Z0-9]+$/, '');
-    return nameWithoutExt
+    const cleaned = nameWithoutExt
       .replace(/-\d+x\d+$/, '')
       .replace(/-subtitle-indonesia.*$/i, '')
       .replace(/-sub-indo.*$/i, '')
@@ -327,6 +390,14 @@ function extractTitleFromImageUrl(url: string): string {
       .replace(/-season-\d+.*$/i, '')
       .replace(/[-_]/g, ' ')
       .trim();
+    // Never treat pure numeric IDs (e.g. MAL "159816") or hex/UUID hashes as a searchable title
+    if (!cleaned || /^[\d\s]+$/.test(cleaned) || /^[0-9a-f\s]{12,}$/i.test(cleaned)) {
+      return '';
+    }
+    if (/\b(noimage|no image|placeholder|default|blank|thumb|logo)\b/i.test(cleaned)) {
+      return '';
+    }
+    return cleaned;
   } catch {
     return '';
   }
@@ -401,7 +472,7 @@ router.get('/img', async (req, res) => {
   const rawUrl = String(req.query.url || '').trim();
   const explicitTitle = String(req.query.title || '').trim();
   const explicitId = String(req.query.id || '').trim();
-  const explicitType = String(req.query.type || '').trim() as 'anime' | 'donghua' | '';
+  const explicitType = String(req.query.type || '').trim() as 'anime' | 'donghua' | 'movie' | '';
 
   try {
     if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
@@ -422,7 +493,8 @@ router.get('/img', async (req, res) => {
     }
 
     const now = Date.now();
-    const cached = imageCache.get(rawUrl);
+    const fallbackCacheKey = `fb:${explicitType || 'any'}:${explicitId || explicitTitle}:${rawUrl}`;
+    const cached = imageCache.get(rawUrl) || imageCache.get(fallbackCacheKey);
     if (cached && cached.expiresAt > now) {
       res.setHeader('Content-Type', cached.contentType);
       res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=3600');
@@ -437,12 +509,24 @@ router.get('/img', async (req, res) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
+        const targetHost = new URL(targetUrl).hostname.toLowerCase();
+        const isNoRefererCdn =
+          targetHost.endsWith('wikimedia.org') ||
+          targetHost.endsWith('wikipedia.org') ||
+          targetHost.endsWith('metahub.space') ||
+          targetHost.endsWith('yts.pw') ||
+          targetHost.endsWith('yts.lt') ||
+          targetHost.endsWith('yts.bz') ||
+          targetHost.endsWith('tmdb.org');
+        const isWikimedia =
+          targetHost.endsWith('wikimedia.org') || targetHost.endsWith('wikipedia.org');
         const headers: Record<string, string> = {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'User-Agent': isWikimedia
+            ? 'ZoneStream/1.0 (https://zonestream.app; media-poster-proxy)'
+            : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
         };
-        if (referer) headers.Referer = referer;
+        if (referer && !isNoRefererCdn) headers.Referer = referer;
         const resp = await fetch(targetUrl, { signal: controller.signal, headers });
         if (!resp.ok) return null;
         const contentType = resp.headers.get('content-type') || 'image/jpeg';
@@ -458,40 +542,73 @@ router.get('/img', async (req, res) => {
       }
     };
 
-    // Attempt 1: Direct upstream fetch with origin Referer (required by anichin.moe & donghive.vip)
-    let result = await fetchImageBuffer(rawUrl, `${parsed.origin}/`, 5000);
+    const isDirectUrlValid = isValidHttpImageUrl(rawUrl);
+    let result: { contentType: string; buf: Buffer } | null = null;
+    let cameFromDirectUrl = false;
 
-    // Attempt 2: Direct fetch without Referer (works for hosts that dislike server-side Referer)
-    if (!result) {
-      result = await fetchImageBuffer(rawUrl, undefined, 4500);
+    // Attempt 1 & 2: Direct upstream fetch (only if rawUrl isn't a known placeholder/noimage URL)
+    if (isDirectUrlValid) {
+      result = await fetchImageBuffer(rawUrl, `${parsed.origin}/`, 5000);
+      if (!result) {
+        result = await fetchImageBuffer(rawUrl, undefined, 4500);
+      }
+      if (result) {
+        cameFromDirectUrl = true;
+        markPosterHealth(rawUrl, true, 200, result.contentType);
+      } else {
+        markPosterHealth(rawUrl, false, 404);
+        purgeBrokenOrDesyncedPoster(rawUrl, explicitId || undefined, explicitType || undefined);
+      }
+    } else if (rawUrl) {
+      markPosterHealth(rawUrl, false, 400);
+      purgeBrokenOrDesyncedPoster(rawUrl, explicitId || undefined, explicitType || undefined);
     }
 
-    // Attempt 3: Known cached alternative poster for this id/title
+    // Attempt 3: Known cached alternative poster strictly scoped by mediaType & id/title
     if (!result) {
-      const altUrl = lookupPoster(explicitId, explicitTitle);
-      if (altUrl && altUrl !== rawUrl && /^https?:\/\//i.test(altUrl)) {
+      const altUrl = lookupPoster(
+        explicitId,
+        explicitTitle,
+        explicitType || undefined
+      );
+      if (altUrl && altUrl !== rawUrl && isValidHttpImageUrl(altUrl) && !isPosterMarkedBroken(altUrl)) {
         try {
           const altParsed = new URL(altUrl);
           result =
             (await fetchImageBuffer(altUrl, `${altParsed.origin}/`, 4000)) ||
             (await fetchImageBuffer(altUrl, undefined, 4000));
+          if (!result) {
+            markPosterHealth(altUrl, false, 404);
+            purgeBrokenOrDesyncedPoster(altUrl, explicitId || undefined, explicitType || undefined);
+          } else {
+            markPosterHealth(altUrl, true, 200, result.contentType);
+          }
         } catch {
           // ignore
         }
       }
     }
 
-    // Attempt 4: AniList HD Artwork Lookup by title (highest quality & permanent)
-    if (!result) {
+    // Attempt 4: AniList HD Artwork Lookup by verified title (only for anime/donghua, never movies)
+    if (!result && explicitType !== 'movie') {
       const candidateTitle = explicitTitle || extractTitleFromImageUrl(rawUrl);
       if (candidateTitle && candidateTitle.length >= 2) {
         try {
-          const hd = await fetchHdArtwork(candidateTitle, undefined, explicitType || undefined);
-          if (hd.coverExtraLarge && /^https?:\/\//i.test(hd.coverExtraLarge)) {
+          const hd = await fetchHdArtwork(
+            candidateTitle,
+            undefined,
+            explicitType === 'donghua' ? 'donghua' : explicitType === 'anime' ? 'anime' : undefined
+          );
+          if (hd.coverExtraLarge && isValidHttpImageUrl(hd.coverExtraLarge)) {
             result = await fetchImageBuffer(hd.coverExtraLarge, undefined, 5000);
             if (result) {
-              rememberPoster(explicitId || candidateTitle, hd.coverExtraLarge, false);
-              rememberPoster(candidateTitle, hd.coverExtraLarge, false);
+              markPosterHealth(hd.coverExtraLarge, true, 200, result.contentType);
+              rememberPoster(
+                explicitId || candidateTitle,
+                hd.coverExtraLarge,
+                false,
+                explicitType === 'donghua' ? 'donghua' : explicitType === 'anime' ? 'anime' : undefined
+              );
             }
           }
         } catch {
@@ -505,8 +622,10 @@ router.get('/img', async (req, res) => {
         const firstKey = imageCache.keys().next().value;
         if (firstKey) imageCache.delete(firstKey);
       }
-      imageCache.set(rawUrl, {
-        expiresAt: now + 24 * 60 * 60 * 1000,
+      // CRITICAL: Never cache a fallback image under rawUrl (prevents poisoning shared/noimage URLs!)
+      const storeKey = cameFromDirectUrl ? rawUrl : fallbackCacheKey;
+      imageCache.set(storeKey, {
+        expiresAt: now + (cameFromDirectUrl ? 24 : 6) * 60 * 60 * 1000,
         contentType: result.contentType,
         buf: result.buf,
       });
@@ -516,15 +635,657 @@ router.get('/img', async (req, res) => {
       return res.send(result.buf);
     }
 
-    // Attempt 5: Branded dynamic SVG fallback with title
+    // Attempt 5: Branded dynamic SVG fallback with exact title
     const fallbackTitle = explicitTitle || extractTitleFromImageUrl(rawUrl) || 'ZoneStream HD';
+    const fallbackSubtitle =
+      explicitType === 'movie'
+        ? 'Film Full HD'
+        : explicitType === 'donghua'
+        ? 'Donghua Sub Indo'
+        : 'Anime Sub Indo';
     res.setHeader('Content-Type', 'image/svg+xml');
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    return res.status(200).send(buildFallbackPosterSvg(fallbackTitle));
+    return res.status(200).send(buildFallbackPosterSvg(fallbackTitle, fallbackSubtitle));
   } catch {
     res.setHeader('Content-Type', 'image/svg+xml');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     return res.status(200).send(buildFallbackPosterSvg(explicitTitle || 'ZoneStream HD'));
+  }
+});
+
+function isPrivateOrForbiddenHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    !host ||
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.') ||
+    host.startsWith('169.254.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    host.endsWith('.internal') ||
+    host.endsWith('.local')
+  );
+}
+
+function detectDisguisedMediaOffset(head: Buffer): { offset: number; detectedType?: string } {
+  if (head.length < 16) return { offset: 0 };
+
+  const isPng =
+    head[0] === 0x89 &&
+    head[1] === 0x50 &&
+    head[2] === 0x4e &&
+    head[3] === 0x47 &&
+    head[4] === 0x0d &&
+    head[5] === 0x0a &&
+    head[6] === 0x1a &&
+    head[7] === 0x0a;
+  const isGif =
+    head[0] === 0x47 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x38;
+  const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+
+  if (isPng) {
+    const iendIdx = head.indexOf(Buffer.from([0x49, 0x45, 0x4e, 0x44]));
+    if (iendIdx >= 8 && iendIdx + 8 < head.length) {
+      const start = iendIdx + 8; // skip 'IEND' + 4-byte CRC
+      const isTs =
+        start + 376 < head.length &&
+        head[start] === 0x47 &&
+        head[start + 188] === 0x47 &&
+        head[start + 376] === 0x47;
+      if (isTs || head[start] === 0x47) {
+        return { offset: start, detectedType: 'video/MP2T' };
+      }
+      if (start + 8 <= head.length) {
+        const box = head.subarray(start + 4, start + 8).toString('ascii');
+        if (box === 'ftyp' || box === 'styp' || box === 'moof') {
+          return { offset: start, detectedType: 'video/mp4' };
+        }
+      }
+      return { offset: start };
+    }
+  }
+
+  if (isPng || isGif || isJpeg) {
+    const scanLimit = Math.min(head.length - 377, 2048);
+    for (let i = 4; i <= scanLimit; i++) {
+      if (head[i] === 0x47 && head[i + 188] === 0x47 && head[i + 376] === 0x47) {
+        return { offset: i, detectedType: 'video/MP2T' };
+      }
+    }
+    const mp4Limit = Math.min(head.length - 8, 2048);
+    for (let i = 4; i <= mp4Limit; i++) {
+      const box = head.subarray(i + 4, i + 8).toString('ascii');
+      if (box === 'ftyp' || box === 'styp' || box === 'moof') {
+        return { offset: i, detectedType: 'video/mp4' };
+      }
+    }
+  }
+
+  if (head.length >= 377 && head[0] === 0x47 && head[188] === 0x47 && head[376] === 0x47) {
+    return { offset: 0, detectedType: 'video/MP2T' };
+  }
+
+  return { offset: 0 };
+}
+
+const hlsPlaylistCache = new Map<
+  string,
+  { expiresAt: number; status: number; contentType: string; body: string }
+>();
+const hlsInFlightPlaylists = new Map<
+  string,
+  Promise<{ status: number; contentType: string; body: string } | null>
+>();
+const hlsWarmSegmentCache = new Map<
+  string,
+  { expiresAt: number; contentType: string; buf: Buffer }
+>();
+const hlsInFlightWarmSegments = new Map<
+  string,
+  Promise<{ status: number; contentType: string; buf: Buffer } | null>
+>();
+const hlsPrewarmStarted = new Map<string, number>();
+
+function getHlsUpstreamHeaders(targetUrl: URL): Record<string, string> {
+  const host = targetUrl.hostname.toLowerCase();
+  let upstreamReferer = `${targetUrl.origin}/`;
+  let upstreamOrigin = targetUrl.origin;
+  if (host.includes('dmcdn.net') || host.includes('dailymotion.com')) {
+    upstreamReferer = 'https://www.dailymotion.com/';
+    upstreamOrigin = 'https://www.dailymotion.com';
+  } else if (host.includes('2embed.stream')) {
+    upstreamReferer = 'https://www.2embed.stream/';
+    upstreamOrigin = 'https://www.2embed.stream';
+  }
+  return {
+    'User-Agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    Referer: upstreamReferer,
+    Origin: upstreamOrigin,
+    Accept: '*/*',
+  };
+}
+
+function rewriteHlsPlaylistText(rawPlaylistUrl: string, text: string): {
+  rewritten: string;
+  firstChildPlaylistRawUrl: string;
+  keyRawUrl: string;
+  firstSegmentRawUrl: string;
+} {
+  const resolveAbs = (uri: string): string => {
+    try {
+      return new URL(uri.trim(), rawPlaylistUrl).href.split('#')[0];
+    } catch {
+      return uri.trim();
+    }
+  };
+  const toProxy = (uri: string): string => {
+    const abs = resolveAbs(uri);
+    if (!/^https?:\/\//i.test(abs)) return uri;
+    return `/api/stream/hls-proxy?url=${encodeURIComponent(abs)}`;
+  };
+
+  const rawLines = text.split(/\r?\n/);
+  const mediaSegmentUrls = new Set<string>();
+  let firstChildPlaylistRawUrl = '';
+  let firstSegmentRawUrl = '';
+  let keyRawUrl = '';
+  const isMaster = rawLines.some((l) => l.trim().startsWith('#EXT-X-STREAM-INF'));
+
+  for (const l of rawLines) {
+    const tr = l.trim();
+    if (!tr) continue;
+    if (tr.startsWith('#EXT-X-KEY:')) {
+      const km = tr.match(/URI="([^"]+)"/i);
+      if (km?.[1] && !keyRawUrl) keyRawUrl = resolveAbs(km[1]);
+      continue;
+    }
+    if (!tr.startsWith('#')) {
+      const abs = resolveAbs(tr);
+      mediaSegmentUrls.add(abs);
+      if (isMaster && !firstChildPlaylistRawUrl) {
+        firstChildPlaylistRawUrl = abs;
+      } else if (!isMaster && !firstSegmentRawUrl) {
+        firstSegmentRawUrl = abs;
+      }
+    }
+  }
+
+  const rewritten = rawLines
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      if (trimmed.startsWith('#EXT-X-MAP:')) {
+        const mapUriMatch = trimmed.match(/URI="([^"]+)"/i);
+        if (mapUriMatch?.[1]) {
+          const absMap = resolveAbs(mapUriMatch[1]);
+          // Strip bogus #EXT-X-MAP tags that point to an actual media segment URL (breaks MSE on MPEG-TS streams)
+          if (mediaSegmentUrls.has(absMap)) {
+            return null;
+          }
+        }
+      }
+      if (trimmed.startsWith('#')) {
+        return line.replace(/URI="([^"]+)"/g, (_m, uri) => `URI="${toProxy(uri)}"`);
+      }
+      return toProxy(trimmed);
+    })
+    .filter((line): line is string => line !== null)
+    .join('\n');
+
+  return { rewritten, firstChildPlaylistRawUrl, keyRawUrl, firstSegmentRawUrl };
+}
+
+async function fetchRewrittenHlsPlaylist(rawUrl: string): Promise<{
+  status: number;
+  contentType: string;
+  body: string;
+  firstChildPlaylistRawUrl?: string;
+  keyRawUrl?: string;
+  firstSegmentRawUrl?: string;
+} | null> {
+  const cached = hlsPlaylistCache.get(rawUrl);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { status: cached.status, contentType: cached.contentType, body: cached.body };
+  }
+
+  const existing = hlsInFlightPlaylists.get(rawUrl);
+  if (existing) {
+    return existing;
+  }
+
+  const task = (async () => {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return null;
+    }
+    if (isPrivateOrForbiddenHost(parsed.hostname)) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    try {
+      const upstream = await fetch(rawUrl, {
+        signal: controller.signal,
+        headers: getHlsUpstreamHeaders(parsed),
+      });
+      if (!upstream.ok) {
+        return {
+          status: upstream.status,
+          contentType: 'text/plain; charset=utf-8',
+          body: 'Upstream stream unavailable',
+        };
+      }
+      const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+      const text = await upstream.text();
+      if (text.trim().startsWith('#EXTM3U')) {
+        const { rewritten, firstChildPlaylistRawUrl, keyRawUrl, firstSegmentRawUrl } =
+          rewriteHlsPlaylistText(rawUrl, text);
+        if (hlsPlaylistCache.size >= 40) {
+          const oldest = hlsPlaylistCache.keys().next().value;
+          if (oldest) hlsPlaylistCache.delete(oldest);
+        }
+        hlsPlaylistCache.set(rawUrl, {
+          expiresAt: Date.now() + 60 * 1000,
+          status: 200,
+          contentType: 'application/vnd.apple.mpegurl; charset=utf-8',
+          body: rewritten,
+        });
+        return {
+          status: 200,
+          contentType: 'application/vnd.apple.mpegurl; charset=utf-8',
+          body: rewritten,
+          firstChildPlaylistRawUrl,
+          keyRawUrl,
+          firstSegmentRawUrl,
+        };
+      }
+      return {
+        status: 200,
+        contentType: ct || 'application/octet-stream',
+        body: text,
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+
+  hlsInFlightPlaylists.set(rawUrl, task);
+  try {
+    return await task;
+  } finally {
+    hlsInFlightPlaylists.delete(rawUrl);
+  }
+}
+
+async function warmAndCacheHlsSegment(rawUrl: string): Promise<{
+  status: number;
+  contentType: string;
+  buf: Buffer;
+} | null> {
+  const cached = hlsWarmSegmentCache.get(rawUrl);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { status: 200, contentType: cached.contentType, buf: cached.buf };
+  }
+
+  const existing = hlsInFlightWarmSegments.get(rawUrl);
+  if (existing) {
+    return existing;
+  }
+
+  const task = (async () => {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return null;
+    }
+    if (isPrivateOrForbiddenHost(parsed.hostname)) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const upstream = await fetch(rawUrl, {
+        signal: controller.signal,
+        headers: getHlsUpstreamHeaders(parsed),
+      });
+      if (!upstream.ok) {
+        return {
+          status: upstream.status,
+          contentType: 'text/plain; charset=utf-8',
+          buf: Buffer.from('Upstream stream unavailable'),
+        };
+      }
+      const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+      const rawBuf = Buffer.from(await upstream.arrayBuffer());
+      const { offset, detectedType } = detectDisguisedMediaOffset(rawBuf);
+      const outBuf = offset > 0 ? rawBuf.subarray(offset) : rawBuf;
+      const finalCt = detectedType || ct || 'video/MP2T';
+
+      if (outBuf.length > 0 && outBuf.length <= 8 * 1024 * 1024) {
+        if (hlsWarmSegmentCache.size >= 6) {
+          const oldest = hlsWarmSegmentCache.keys().next().value;
+          if (oldest) hlsWarmSegmentCache.delete(oldest);
+        }
+        hlsWarmSegmentCache.set(rawUrl, {
+          expiresAt: Date.now() + 60 * 1000,
+          contentType: finalCt,
+          buf: outBuf,
+        });
+      }
+      return { status: 200, contentType: finalCt, buf: outBuf };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+
+  hlsInFlightWarmSegments.set(rawUrl, task);
+  try {
+    return await task;
+  } finally {
+    hlsInFlightWarmSegments.delete(rawUrl);
+  }
+}
+
+function extractRawUrlFromProxyOrDirect(urlStr?: string): string {
+  const s = String(urlStr || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/api/stream/hls-proxy')) {
+    try {
+      const u = new URL(s, 'http://localhost');
+      return String(u.searchParams.get('url') || '').split('#')[0].trim();
+    } catch {
+      return '';
+    }
+  }
+  return /^https?:\/\//i.test(s) ? s.split('#')[0].trim() : '';
+}
+
+async function prewarmHlsProxyStream(proxyOrRawUrl?: string): Promise<void> {
+  const masterRaw = extractRawUrlFromProxyOrDirect(proxyOrRawUrl);
+  if (!masterRaw) return;
+  const lastStarted = hlsPrewarmStarted.get(masterRaw) || 0;
+  if (Date.now() - lastStarted < 45_000) return;
+  hlsPrewarmStarted.set(masterRaw, Date.now());
+  if (hlsPrewarmStarted.size > 50) {
+    const oldest = hlsPrewarmStarted.keys().next().value;
+    if (oldest) hlsPrewarmStarted.delete(oldest);
+  }
+
+  try {
+    const masterRes = await fetchRewrittenHlsPlaylist(masterRaw);
+    if (!masterRes || masterRes.status !== 200) return;
+    const childRaw =
+      masterRes.firstChildPlaylistRawUrl ||
+      extractRawUrlFromProxyOrDirect(
+        masterRes.body.split(/\r?\n/).find((l) => l.trim() && !l.startsWith('#'))
+      );
+    const playlistTarget = childRaw || masterRaw;
+    const childRes = childRaw ? await fetchRewrittenHlsPlaylist(playlistTarget) : masterRes;
+    if (!childRes || childRes.status !== 200) return;
+
+    const firstSegRaw =
+      childRes.firstSegmentRawUrl ||
+      extractRawUrlFromProxyOrDirect(
+        childRes.body.split(/\r?\n/).find((l) => l.trim() && !l.startsWith('#'))
+      );
+    const keyMatch = childRes.body.match(/#EXT-X-KEY:[^\n]*URI="([^"]+)"/i);
+    const keyRaw = childRes.keyRawUrl || extractRawUrlFromProxyOrDirect(keyMatch?.[1]);
+
+    const warmTasks: Promise<unknown>[] = [];
+    if (keyRaw) warmTasks.push(warmAndCacheHlsSegment(keyRaw));
+    if (firstSegRaw) warmTasks.push(warmAndCacheHlsSegment(firstSegRaw));
+    if (warmTasks.length > 0) {
+      await Promise.allSettled(warmTasks);
+    }
+  } catch {
+    // Best-effort background prewarm
+  }
+}
+
+// GET /api/stream/hls-proxy?url=... — Same-origin HLS playlist, AES key & TS/fMP4 segment proxy (anti-sandbox & anti-ISP block)
+router.get('/hls-proxy', async (req, res) => {
+  const rawUrl = String(req.query.url || '').split('#')[0].trim();
+  if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+    return res.status(400).send('Invalid stream URL');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return res.status(400).send('Malformed stream URL');
+  }
+
+  if (isPrivateOrForbiddenHost(parsed.hostname)) {
+    return res.status(403).send('Forbidden host');
+  }
+
+  const cachedPlaylist = hlsPlaylistCache.get(rawUrl);
+  if (cachedPlaylist && cachedPlaylist.expiresAt > Date.now()) {
+    res.setHeader('Content-Type', cachedPlaylist.contentType);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.status(cachedPlaylist.status).send(cachedPlaylist.body);
+  }
+
+  if (hlsInFlightPlaylists.has(rawUrl)) {
+    const awaitedPlaylist = await hlsInFlightPlaylists.get(rawUrl);
+    if (awaitedPlaylist) {
+      res.setHeader('Content-Type', awaitedPlaylist.contentType);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.status(awaitedPlaylist.status).send(awaitedPlaylist.body);
+    }
+  }
+
+  const cachedWarmSeg = hlsWarmSegmentCache.get(rawUrl);
+  if (cachedWarmSeg && cachedWarmSeg.expiresAt > Date.now()) {
+    res.setHeader('Content-Type', cachedWarmSeg.contentType);
+    res.setHeader('Content-Length', String(cachedWarmSeg.buf.length));
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.status(200).send(cachedWarmSeg.buf);
+  }
+
+  if (hlsInFlightWarmSegments.has(rawUrl)) {
+    const awaitedSeg = await hlsInFlightWarmSegments.get(rawUrl);
+    if (awaitedSeg) {
+      res.setHeader('Content-Type', awaitedSeg.contentType);
+      res.setHeader('Content-Length', String(awaitedSeg.buf.length));
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.status(awaitedSeg.status).send(awaitedSeg.buf);
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  let activeReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  req.on('close', () => {
+    clearTimeout(timeout);
+    controller.abort();
+    if (activeReader) {
+      void activeReader.cancel().catch(() => {});
+    }
+  });
+
+  try {
+    const upstream = await fetch(rawUrl, {
+      signal: controller.signal,
+      headers: getHlsUpstreamHeaders(parsed),
+    });
+
+    if (!upstream.ok) {
+      clearTimeout(timeout);
+      return res.status(upstream.status).send('Upstream stream unavailable');
+    }
+
+    const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+    const isLikelyPlaylist =
+      ct.includes('mpegurl') ||
+      ct.includes('m3u') ||
+      /\.m3u8(\?|$)/i.test(parsed.pathname);
+
+    if (isLikelyPlaylist) {
+      const text = await upstream.text();
+      clearTimeout(timeout);
+      if (text.trim().startsWith('#EXTM3U')) {
+        const { rewritten } = rewriteHlsPlaylistText(rawUrl, text);
+        if (hlsPlaylistCache.size >= 40) {
+          const oldest = hlsPlaylistCache.keys().next().value;
+          if (oldest) hlsPlaylistCache.delete(oldest);
+        }
+        hlsPlaylistCache.set(rawUrl, {
+          expiresAt: Date.now() + 60 * 1000,
+          status: 200,
+          contentType: 'application/vnd.apple.mpegurl; charset=utf-8',
+          body: rewritten,
+        });
+
+        res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.status(200).send(rewritten);
+      }
+
+      res.setHeader('Content-Type', ct || 'application/octet-stream');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.status(200).send(text);
+    }
+
+    // Stream binary video segment (.ts/.m4s) or 16-byte AES-128 decryption key,
+    // stripping disguised image headers (e.g. 70-byte PNG prefix on MPEG-TS segments)
+    const contentLenHeader = upstream.headers.get('content-length');
+    if (upstream.body) {
+      const reader = upstream.body.getReader();
+      activeReader = reader;
+      const headChunks: Buffer[] = [];
+      let headLen = 0;
+      let streamDone = false;
+      while (headLen < 1024 && !streamDone) {
+        const step = await reader.read();
+        if (step.done) {
+          streamDone = true;
+          break;
+        }
+        if (step.value && step.value.byteLength > 0) {
+          headChunks.push(Buffer.from(step.value));
+          headLen += step.value.byteLength;
+        }
+      }
+
+      const combinedHead = Buffer.concat(headChunks);
+      const { offset, detectedType } = detectDisguisedMediaOffset(combinedHead);
+      const finalCt = detectedType || ct || 'video/MP2T';
+
+      res.setHeader('Content-Type', finalCt);
+      if (contentLenHeader) {
+        const parsedLen = Number(contentLenHeader);
+        if (Number.isFinite(parsedLen) && parsedLen > offset) {
+          res.setHeader('Content-Length', String(parsedLen - offset));
+        }
+      }
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      if (typeof res.flushHeaders === 'function') {
+        res.flushHeaders();
+      }
+
+      const firstOut = offset > 0 ? combinedHead.subarray(offset) : combinedHead;
+      if (firstOut.length > 0) {
+        res.write(firstOut);
+      }
+
+      if (!streamDone) {
+        while (true) {
+          const step = await reader.read();
+          if (step.done) break;
+          if (step.value && step.value.byteLength > 0) {
+            const canContinue = res.write(Buffer.from(step.value));
+            if (!canContinue) {
+              await new Promise<void>((resolve) => res.once('drain', resolve));
+            }
+          }
+        }
+      }
+      clearTimeout(timeout);
+      return res.end();
+    }
+
+    const rawBuf = Buffer.from(await upstream.arrayBuffer());
+    const { offset, detectedType } = detectDisguisedMediaOffset(rawBuf);
+    const outBuf = offset > 0 ? rawBuf.subarray(offset) : rawBuf;
+    clearTimeout(timeout);
+    res.setHeader('Content-Type', detectedType || ct || 'video/MP2T');
+    res.setHeader('Content-Length', String(outBuf.length));
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.status(200).send(outBuf);
+  } catch {
+    clearTimeout(timeout);
+    if (!res.headersSent) {
+      return res.status(502).send('Stream proxy error');
+    }
+    return res.end();
+  }
+});
+
+// GET /api/stream/sub-vtt?url=... — Converts OpenSubtitles SRT into browser-ready WebVTT
+router.get('/sub-vtt', async (req, res) => {
+  const rawUrl = String(req.query.url || '').trim();
+  if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+    return res.status(400).send('WEBVTT\n\n');
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      isPrivateOrForbiddenHost(host) ||
+      !(host.endsWith('strem.io') || host.endsWith('opensubtitles.org'))
+    ) {
+      return res.status(403).send('WEBVTT\n\n');
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const upstream = await fetch(rawUrl, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; ZoneStream/1.0)',
+          Accept: 'text/plain,text/vtt,*/*',
+        },
+      });
+      if (!upstream.ok) {
+        res.setHeader('Content-Type', 'text/vtt; charset=utf-8');
+        return res.status(200).send('WEBVTT\n\n');
+      }
+      const rawText = (await upstream.text()).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+      const vtt = rawText.trim().startsWith('WEBVTT')
+        ? rawText
+        : `WEBVTT\n\n${rawText
+            .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')
+            .replace(/^\d+\s*\n(?=\d{2}:\d{2}:\d{2}\.\d{3})/gm, '')}`;
+      res.setHeader('Content-Type', 'text/vtt; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return res.status(200).send(vtt);
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    res.setHeader('Content-Type', 'text/vtt; charset=utf-8');
+    return res.status(200).send('WEBVTT\n\n');
   }
 });
 
@@ -545,55 +1306,39 @@ async function fetchJsonWithCache<T = any>(
   }
 
   const promise = (async () => {
-    let lastError: unknown;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const json = await enqueueUpstream(async () => {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 10000);
-          try {
-            const resp = await fetch(url, {
-              signal: controller.signal,
-              headers: {
-                'User-Agent': 'ZoneStream-Streaming/1.0',
-                Accept: 'application/json',
-              },
-            });
-            if (resp.status === 403) {
-              sankaBlockedUntil = Date.now() + 5 * 60 * 1000;
-              const err = new Error('Upstream HTTP 403');
-              (err as any).status = 403;
-              throw err;
+    try {
+      const json = await enqueueUpstream(async () => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3000);
+        try {
+          const resp = await fetch(url, {
+            signal: controller.signal,
+            headers: {
+              'User-Agent': 'ZoneStream-Streaming/1.0',
+              Accept: 'application/json',
+            },
+          });
+          if (!resp.ok) {
+            if (resp.status === 403 || resp.status >= 500) {
+              sankaBlockedUntil = Date.now() + 10 * 60 * 1000;
             }
-            if (resp.status === 429) {
-              const err = new Error('Upstream HTTP 429');
-              (err as any).status = 429;
-              throw err;
-            }
-            if (!resp.ok) {
-              throw new Error(`Upstream HTTP ${resp.status}`);
-            }
-            return (await resp.json()) as T;
-          } finally {
-            clearTimeout(timeout);
+            throw new Error(`Upstream HTTP ${resp.status}`);
           }
-        });
-        cache.set(url, { expiresAt: Date.now() + ttlMs, data: json });
-        return json;
-      } catch (err: any) {
-        lastError = err;
-        if (err?.status === 403) break;
-        if (attempt === 0) {
-          const delay = err?.status === 429 ? 1500 : 350;
-          await new Promise((r) => setTimeout(r, delay));
+          return (await resp.json()) as T;
+        } finally {
+          clearTimeout(timeout);
         }
+      });
+      cache.set(url, { expiresAt: Date.now() + ttlMs, data: json });
+      return json;
+    } catch (err) {
+      // Trip circuit breaker on network errors / timeouts so dead secondary API never stalls requests
+      sankaBlockedUntil = Date.now() + 10 * 60 * 1000;
+      if (cached?.data) {
+        return cached.data as T;
       }
+      throw err;
     }
-
-    if (cached?.data) {
-      return cached.data as T;
-    }
-    throw lastError;
   })();
 
   inFlightJsonRequests.set(url, promise);
@@ -625,117 +1370,71 @@ async function fetchSankaOrNull<T = any>(
 }
 
 async function getDonghuaHomeData(forceRefresh = false) {
+  const live = await scrapeDonghiveHome();
+  if (live?.latest_release?.length) return live;
   const sanka = await fetchSankaOrNull<any>('/donghua/home', 90 * 1000, forceRefresh);
   if (sanka?.latest_release?.length) return sanka;
-  const fallback = await scrapeDonghiveHome();
-  if (fallback?.latest_release?.length) return fallback;
-  return sanka || { latest_release: [], completed_donghua: [] };
+  return { latest_release: [], completed_donghua: [] };
 }
 
 async function getAnimeHomeData(forceRefresh = false) {
-  const sanka = await fetchSankaOrNull<any>('/home', 90 * 1000, forceRefresh);
-  if (sanka?.data?.ongoing?.animeList?.length) return sanka;
   const scraped = await scrapeOtakudesuHome();
   if (scraped?.ongoing?.animeList?.length) return { data: scraped };
-  return sanka || { data: { ongoing: { animeList: [] }, completed: { animeList: [] } } };
+  const sanka = await fetchSankaOrNull<any>('/home', 90 * 1000, forceRefresh);
+  if (sanka?.data?.ongoing?.animeList?.length) return sanka;
+  return { data: { ongoing: { animeList: [] }, completed: { animeList: [] } } };
 }
 
 async function getDonghuaDetailData(
   id: string,
   epHint = ''
 ): Promise<{ id: string; data: any } | null> {
-  let resolvedId = id;
-  let d = await fetchSankaOrNull<any>(
-    `/donghua/detail/${encodeURIComponent(resolvedId)}`,
-    20 * 60 * 1000
-  );
-  if (d?.title) return { id: resolvedId, data: d };
-
-  if (epHint) {
-    const epInfo = await fetchSankaOrNull<any>(
-      `/donghua/episode/${encodeURIComponent(epHint)}`,
-      20 * 60 * 1000
-    );
-    if (epInfo?.donghua_details?.slug) {
-      resolvedId = epInfo.donghua_details.slug;
-      const resolved = await fetchSankaOrNull<any>(
-        `/donghua/detail/${encodeURIComponent(resolvedId)}`,
-        20 * 60 * 1000
-      );
-      if (resolved?.title) return { id: resolvedId, data: resolved };
-    }
-  }
-
   const direct = await scrapeDonghiveDetail(id, epHint);
   if (direct?.title) {
     return { id: direct.slug || id, data: direct };
   }
+
+  const d = await fetchSankaOrNull<any>(
+    `/donghua/detail/${encodeURIComponent(id)}`,
+    20 * 60 * 1000
+  );
+  if (d?.title) return { id, data: d };
   return null;
 }
 
 async function getAnimeDetailData(id: string): Promise<{ id: string; data: any } | null> {
-  const sanka = await fetchSankaOrNull<any>(`/anime/${encodeURIComponent(id)}`, 20 * 60 * 1000);
-  if (sanka?.data?.title) return { id, data: sanka.data };
-
   const direct = await scrapeOtakudesuDetail(id);
   if (direct?.title) {
     return { id: direct.animeId || id, data: direct };
   }
+
+  const sanka = await fetchSankaOrNull<any>(`/anime/${encodeURIComponent(id)}`, 20 * 60 * 1000);
+  if (sanka?.data?.title) return { id, data: sanka.data };
   return null;
 }
 
 async function getDonghuaEpisodeData(episodeId: string): Promise<any | null> {
-  const [sanka, scraped] = await Promise.allSettled([
-    fetchSankaOrNull<any>(`/donghua/episode/${encodeURIComponent(episodeId)}`, 15 * 60 * 1000),
-    scrapeDonghiveEpisode(episodeId),
-  ]);
-  const sVal = sanka.status === 'fulfilled' ? sanka.value : null;
-  const dVal = scraped.status === 'fulfilled' ? scraped.value : null;
-
-  if (sVal && dVal) {
-    const mergedServers = [
-      ...(Array.isArray(sVal.streaming?.servers) ? sVal.streaming.servers : []),
-      ...(Array.isArray(dVal.streaming?.servers) ? dVal.streaming.servers : []),
-    ];
-    return {
-      ...dVal,
-      ...sVal,
-      streaming: {
-        main_url: sVal.streaming?.main_url?.url ? sVal.streaming.main_url : dVal.streaming?.main_url,
-        servers: mergedServers,
-      },
-      donghua_details: {
-        ...dVal.donghua_details,
-        ...sVal.donghua_details,
-        poster: sVal.donghua_details?.poster || dVal.donghua_details?.poster || '',
-      },
-    };
+  const dVal = await scrapeDonghiveEpisode(episodeId);
+  if (dVal && (dVal.streaming?.servers?.length || dVal.streaming?.main_url?.url)) {
+    return dVal;
   }
+  const sVal = await fetchSankaOrNull<any>(
+    `/donghua/episode/${encodeURIComponent(episodeId)}`,
+    15 * 60 * 1000
+  );
   return sVal || dVal || null;
 }
 
 async function getAnimeEpisodeData(episodeId: string): Promise<any | null> {
-  const [sanka, scraped] = await Promise.allSettled([
-    fetchSankaOrNull<any>(`/episode/${encodeURIComponent(episodeId)}`, 15 * 60 * 1000),
-    scrapeOtakudesuEpisode(episodeId),
-  ]);
-  const sVal = sanka.status === 'fulfilled' ? sanka.value?.data : null;
-  const dVal = scraped.status === 'fulfilled' ? scraped.value : null;
-
-  if (sVal && dVal) {
-    const sQualities = Array.isArray(sVal.server?.qualities) ? sVal.server.qualities : [];
-    const dQualities = Array.isArray(dVal.server?.qualities) ? dVal.server.qualities : [];
-    return {
-      ...dVal,
-      ...sVal,
-      poster: sVal.poster || dVal.poster || '',
-      defaultStreamingUrl: sVal.defaultStreamingUrl || dVal.defaultStreamingUrl || '',
-      server: {
-        qualities: [...dQualities, ...sQualities],
-      },
-    };
+  const dVal = await scrapeOtakudesuEpisode(episodeId);
+  if (dVal && (dVal.server?.qualities?.length || dVal.defaultStreamingUrl)) {
+    return dVal;
   }
-  return sVal || dVal || null;
+  const sRes = await fetchSankaOrNull<any>(
+    `/episode/${encodeURIComponent(episodeId)}`,
+    15 * 60 * 1000
+  );
+  return sRes?.data || dVal || null;
 }
 
 function cleanDonghuaSeriesSlug(episodeSlug: string): string {
@@ -767,11 +1466,13 @@ function deterministicScore(seed: string): string {
 async function enrichMissingPosters(items: any[]): Promise<any[]> {
   for (const item of items) {
     if (!item.poster) {
-      const found = lookupPoster(item.id, item.title);
-      if (found) item.poster = proxyPoster(found, item.title, item.id, item.type);
+      const found = lookupPoster(item.id, item.title, item.type);
+      if (found && !isPosterMarkedBroken(found)) {
+        item.poster = proxyPoster(found, item.title, item.id, item.type);
+      }
     }
   }
-  const missing = items.filter((x) => !x.poster && x.title);
+  const missing = items.filter((x) => !x.poster && x.title && x.type !== 'movie');
   if (missing.length === 0) return items;
 
   const BATCH_SIZE = 10;
@@ -784,17 +1485,17 @@ async function enrichMissingPosters(items: any[]): Promise<any[]> {
           if (m.type === 'donghua') {
             const d = (await getDonghuaDetailData(m.id, m.episodeId || ''))?.data;
             if (isValidHttpImageUrl(d?.poster)) {
-              m.poster = proxyPoster(d.poster, m.title, m.id, m.type);
-              rememberPoster(m.id, d.poster, true);
-              rememberPoster(m.title, d.poster, true);
+              m.poster = proxyPoster(d.poster, m.title, m.id, 'donghua');
+              rememberPoster(m.id, d.poster, true, 'donghua');
+              rememberPoster(m.title, d.poster, true, 'donghua');
               return;
             }
           } else {
             const a = (await getAnimeDetailData(m.id))?.data;
             if (isValidHttpImageUrl(a?.poster)) {
-              m.poster = proxyPoster(a.poster, m.title, m.id, m.type);
-              rememberPoster(m.id, a.poster, true);
-              rememberPoster(m.title, a.poster, true);
+              m.poster = proxyPoster(a.poster, m.title, m.id, 'anime');
+              rememberPoster(m.id, a.poster, true, 'anime');
+              rememberPoster(m.title, a.poster, true, 'anime');
               return;
             }
           }
@@ -803,8 +1504,8 @@ async function enrichMissingPosters(items: any[]): Promise<any[]> {
           const hd = await fetchHdArtwork(m.title, undefined, m.type);
           if (hd.coverExtraLarge) {
             m.poster = proxyPoster(hd.coverExtraLarge, m.title, m.id, m.type);
-            rememberPoster(m.id, hd.coverExtraLarge, false);
-            rememberPoster(m.title, hd.coverExtraLarge, false);
+            rememberPoster(m.id, hd.coverExtraLarge, false, m.type);
+            rememberPoster(m.title, hd.coverExtraLarge, false, m.type);
             return;
           }
 
@@ -820,26 +1521,13 @@ async function enrichMissingPosters(items: any[]): Promise<any[]> {
 }
 
 function isFrameBlockedHost(url?: string): boolean {
-  const u = String(url || '').toLowerCase();
-  return (
-    u.includes('desustream.net') ||
-    u.includes('desustream.com') ||
-    u.includes('desustream.info') ||
-    u.includes('ondesuhd') ||
-    u.includes('odcdn') ||
-    u.includes('blogger.com/video.g') ||
-    u === 'about:blank'
-  );
+  return isBlockedOrInvalidStreamUrl(String(url || ''));
 }
 
 function detectStreamType(url: string): 'mp4' | 'hls' | 'embed' {
   const lower = String(url || '').toLowerCase();
-  if (/\.m3u8(\?|$)/i.test(lower)) return 'hls';
-  if (
-    /\.mp4(\?|$)/i.test(lower) ||
-    lower.includes('googlevideo.com/videoplayback') ||
-    lower.includes('pixeldrain.com/api/file/')
-  ) {
+  if (/\.m3u8(\?|#|$)/i.test(lower) || lower.includes('/api/stream/hls-proxy')) return 'hls';
+  if (/\.mp4(\?|$)/i.test(lower) || lower.includes('pixeldrain.com/api/file/')) {
     return 'mp4';
   }
   return 'embed';
@@ -851,7 +1539,7 @@ router.get('/home', async (req, res) => {
     const forceRefresh = req.query.refresh === '1';
 
     const { payload, cacheStatus, cacheLayer, ageMs } = await resolveCachedHomePayload({
-      cacheKey: 'zonestream:stream:home:v1',
+      cacheKey: 'zonestream:stream:home:v6',
       forceRefresh,
       freshTtlMs: 90 * 1000,
       staleTtlMs: 10 * 60 * 1000,
@@ -861,27 +1549,21 @@ router.get('/home', async (req, res) => {
           donghuaRes,
           donghuaCat1,
           donghuaCat2,
-          donghuaCat3,
           donghuaCompCat1,
-          donghuaCompCat2,
           animeCat1,
           animeCat2,
-          animeCat3,
           animeCompCat1,
-          animeCompCat2,
+          worldMoviesRes,
         ] = await Promise.allSettled([
           getAnimeHomeData(forceRefresh),
           getDonghuaHomeData(forceRefresh),
           scrapeDonghiveCatalog(1, 'ongoing'),
           scrapeDonghiveCatalog(2, 'ongoing'),
-          scrapeDonghiveCatalog(3, 'ongoing'),
           scrapeDonghiveCatalog(1, 'completed'),
-          scrapeDonghiveCatalog(2, 'completed'),
           scrapeOtakudesuCatalog(1),
           scrapeOtakudesuCatalog(2),
-          scrapeOtakudesuCatalog(3),
           scrapeOtakudesuCompleteCatalog(1),
-          scrapeOtakudesuCompleteCatalog(2),
+          fetchWorldMoviesHome(),
         ]);
 
     const animeOngoingRaw =
@@ -890,7 +1572,6 @@ router.get('/home', async (req, res) => {
       ...animeOngoingRaw,
       ...(animeCat1.status === 'fulfilled' ? animeCat1.value || [] : []),
       ...(animeCat2.status === 'fulfilled' ? animeCat2.value || [] : []),
-      ...(animeCat3.status === 'fulfilled' ? animeCat3.value || [] : []),
     ];
 
     const animeCompletedRaw =
@@ -898,7 +1579,6 @@ router.get('/home', async (req, res) => {
     const animeCompleted = [
       ...animeCompletedRaw,
       ...(animeCompCat1.status === 'fulfilled' ? animeCompCat1.value || [] : []),
-      ...(animeCompCat2.status === 'fulfilled' ? animeCompCat2.value || [] : []),
     ];
 
     const donghuaLatest =
@@ -908,54 +1588,35 @@ router.get('/home', async (req, res) => {
     const donghuaCompleted = [
       ...(donghuaCat1.status === 'fulfilled' ? donghuaCat1.value || [] : []),
       ...(donghuaCat2.status === 'fulfilled' ? donghuaCat2.value || [] : []),
-      ...(donghuaCat3.status === 'fulfilled' ? donghuaCat3.value || [] : []),
       ...donghuaCompletedRaw,
       ...(donghuaCompCat1.status === 'fulfilled' ? donghuaCompCat1.value || [] : []),
-      ...(donghuaCompCat2.status === 'fulfilled' ? donghuaCompCat2.value || [] : []),
     ];
 
-    const normalizedDonghuaLatest = await Promise.all(
-      donghuaLatest.map(async (item: any, idx: number) => {
-        let seriesSlug = cleanDonghuaSeriesSlug(item.slug || '');
-        const { cleanSeriesTitle, episodeLabel } = parseSeriesAndEpisode(
-          item.title || '',
-          item.current_episode || 'Ep Baru'
-        );
-        let rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
-        rememberPoster(seriesSlug, rawPoster);
-        rememberPoster(cleanSeriesTitle, rawPoster);
+    const normalizedDonghuaLatest = donghuaLatest.map((item: any) => {
+      const seriesSlug = cleanDonghuaSeriesSlug(item.slug || '');
+      const { cleanSeriesTitle, episodeLabel } = parseSeriesAndEpisode(
+        item.title || '',
+        item.current_episode || 'Ep Baru'
+      );
+      const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
+      rememberPoster(seriesSlug, rawPoster, false, 'donghua');
+      rememberPoster(cleanSeriesTitle, rawPoster, false, 'donghua');
 
-        if (idx < 8 && item.slug) {
-          try {
-            const epInfo = await getDonghuaEpisodeData(item.slug);
-            if (epInfo?.donghua_details?.slug) {
-              seriesSlug = epInfo.donghua_details.slug;
-              if (!rawPoster && isValidHttpImageUrl(epInfo.donghua_details.poster)) {
-                rawPoster = epInfo.donghua_details.poster;
-              }
-              rememberPoster(seriesSlug, rawPoster, true);
-            }
-          } catch {
-            // Keep cleanDonghuaSeriesSlug fallback
-          }
-        }
-
-        const finalPoster = rawPoster || lookupPoster(seriesSlug, cleanSeriesTitle);
-        return {
-          id: seriesSlug,
-          episodeId: item.slug,
-          type: 'donghua' as const,
-          title: cleanSeriesTitle,
-          episodeLabel,
-          rawPoster: finalPoster,
-          poster: proxyPoster(finalPoster),
-          status: item.status || 'Ongoing',
-          rating: deterministicScore(seriesSlug || cleanSeriesTitle || 'dh'),
-          isNew: true,
-          releaseDate: 'Hari ini',
-        };
-      })
-    );
+      const finalPoster = rawPoster || lookupPoster(seriesSlug, cleanSeriesTitle, 'donghua');
+      return {
+        id: seriesSlug,
+        episodeId: item.slug,
+        type: 'donghua' as const,
+        title: cleanSeriesTitle,
+        episodeLabel,
+        rawPoster: finalPoster,
+        poster: proxyPoster(finalPoster, cleanSeriesTitle, seriesSlug, 'donghua'),
+        status: item.status || 'Ongoing',
+        rating: deterministicScore(seriesSlug || cleanSeriesTitle || 'dh'),
+        isNew: true,
+        releaseDate: 'Hari ini',
+      };
+    });
 
     const normalizedAnimeOngoing = animeOngoing.map((item: any) => {
       const { cleanSeriesTitle, episodeLabel } = parseSeriesAndEpisode(
@@ -963,9 +1624,9 @@ router.get('/home', async (req, res) => {
         item.episodes ? `Ep ${item.episodes}` : 'Ongoing'
       );
       const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
-      rememberPoster(item.animeId, rawPoster);
-      rememberPoster(cleanSeriesTitle, rawPoster);
-      const resolvedRaw = rawPoster || lookupPoster(item.animeId, cleanSeriesTitle);
+      rememberPoster(item.animeId, rawPoster, false, 'anime');
+      rememberPoster(cleanSeriesTitle, rawPoster, false, 'anime');
+      const resolvedRaw = rawPoster || lookupPoster(item.animeId, cleanSeriesTitle, 'anime');
       return {
         id: item.animeId,
         episodeId: '',
@@ -973,7 +1634,7 @@ router.get('/home', async (req, res) => {
         title: cleanSeriesTitle,
         episodeLabel,
         rawPoster: resolvedRaw,
-        poster: proxyPoster(resolvedRaw),
+        poster: proxyPoster(resolvedRaw, cleanSeriesTitle, item.animeId, 'anime'),
         status: 'Ongoing',
         rating: item.score || deterministicScore(item.animeId || cleanSeriesTitle || 'an'),
         isNew: true,
@@ -984,15 +1645,16 @@ router.get('/home', async (req, res) => {
     const normalizedAnimeCompleted = animeCompleted.map((item: any) => {
       const { cleanSeriesTitle } = parseSeriesAndEpisode(item.title || '');
       const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
-      rememberPoster(item.animeId, rawPoster);
-      rememberPoster(cleanSeriesTitle, rawPoster);
+      rememberPoster(item.animeId, rawPoster, false, 'anime');
+      rememberPoster(cleanSeriesTitle, rawPoster, false, 'anime');
+      const resolvedRaw = rawPoster || lookupPoster(item.animeId, cleanSeriesTitle, 'anime');
       return {
         id: item.animeId,
         episodeId: '',
         type: 'anime' as const,
         title: cleanSeriesTitle,
         episodeLabel: item.episodes ? `${item.episodes} Eps` : 'Tamat',
-        poster: proxyPoster(rawPoster || lookupPoster(item.animeId, cleanSeriesTitle)),
+        poster: proxyPoster(resolvedRaw, cleanSeriesTitle, item.animeId, 'anime'),
         status: 'Completed',
         rating: item.score || deterministicScore(item.animeId || 'cmp'),
         isNew: false,
@@ -1006,15 +1668,16 @@ router.get('/home', async (req, res) => {
         item.current_episode || item.type || 'Full Ep'
       );
       const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
-      rememberPoster(item.slug, rawPoster);
-      rememberPoster(cleanSeriesTitle, rawPoster);
+      rememberPoster(item.slug, rawPoster, false, 'donghua');
+      rememberPoster(cleanSeriesTitle, rawPoster, false, 'donghua');
+      const resolvedRaw = rawPoster || lookupPoster(item.slug, cleanSeriesTitle, 'donghua');
       return {
         id: item.slug,
         episodeId: '',
         type: 'donghua' as const,
         title: cleanSeriesTitle,
         episodeLabel,
-        poster: proxyPoster(rawPoster || lookupPoster(item.slug, cleanSeriesTitle)),
+        poster: proxyPoster(resolvedRaw, cleanSeriesTitle, item.slug, 'donghua'),
         status: item.status || 'Completed',
         rating: deterministicScore(item.slug || 'dhc'),
         isNew: !String(item.status || '').toLowerCase().includes('comp'),
@@ -1044,19 +1707,20 @@ router.get('/home', async (req, res) => {
           const { cleanSeriesTitle: cleanName } = parseSeriesAndEpisode(d.title || c.title);
           const hd = await fetchHdArtwork(cleanName, d.alter_title, 'donghua');
 
-          // CRITICAL: Always prioritize d.poster -> c.rawPoster (from home card) -> lookupPoster -> AniList
           const authenticPosterRaw = isValidHttpImageUrl(d.poster)
             ? d.poster
             : isValidHttpImageUrl(c.rawPoster)
             ? c.rawPoster
-            : lookupPoster(resolvedId, cleanName) || hd.coverExtraLarge;
-          rememberPoster(resolvedId, authenticPosterRaw);
-          rememberPoster(cleanName, authenticPosterRaw);
+            : lookupPoster(resolvedId, cleanName, 'donghua') || hd.coverExtraLarge;
+          rememberPoster(resolvedId, authenticPosterRaw, true, 'donghua');
+          rememberPoster(cleanName, authenticPosterRaw, true, 'donghua');
 
-          const finalPoster = proxyPoster(authenticPosterRaw) || c.poster;
+          const finalPoster =
+            proxyPoster(authenticPosterRaw, cleanName, resolvedId, 'donghua') || c.poster;
           const finalBackdrop = hd.bannerImage
-            ? proxyPoster(hd.bannerImage)
-            : proxyPoster(d.cover || authenticPosterRaw || hd.coverExtraLarge) || finalPoster;
+            ? proxyPoster(hd.bannerImage, cleanName, resolvedId, 'donghua')
+            : proxyPoster(d.cover || authenticPosterRaw || hd.coverExtraLarge, cleanName, resolvedId, 'donghua') ||
+              finalPoster;
 
           return {
             id: resolvedId,
@@ -1083,19 +1747,20 @@ router.get('/home', async (req, res) => {
         const { cleanSeriesTitle: cleanName } = parseSeriesAndEpisode(data.title || c.title);
         const hd = await fetchHdArtwork(cleanName, data.japanese, 'anime');
 
-        // CRITICAL: Always prioritize data.poster -> c.rawPoster (from home card) -> lookupPoster -> AniList
         const authenticPosterRaw = isValidHttpImageUrl(data.poster)
           ? data.poster
           : isValidHttpImageUrl(c.rawPoster)
           ? c.rawPoster
-          : lookupPoster(resolvedId, cleanName) || hd.coverExtraLarge;
-        rememberPoster(resolvedId, authenticPosterRaw);
-        rememberPoster(cleanName, authenticPosterRaw);
+          : lookupPoster(resolvedId, cleanName, 'anime') || hd.coverExtraLarge;
+        rememberPoster(resolvedId, authenticPosterRaw, true, 'anime');
+        rememberPoster(cleanName, authenticPosterRaw, true, 'anime');
 
-        const finalPoster = proxyPoster(authenticPosterRaw) || c.poster;
+        const finalPoster =
+          proxyPoster(authenticPosterRaw, cleanName, resolvedId, 'anime') || c.poster;
         const finalBackdrop = hd.bannerImage
-          ? proxyPoster(hd.bannerImage)
-          : proxyPoster(authenticPosterRaw || hd.coverExtraLarge) || finalPoster;
+          ? proxyPoster(hd.bannerImage, cleanName, resolvedId, 'anime')
+          : proxyPoster(authenticPosterRaw || hd.coverExtraLarge, cleanName, resolvedId, 'anime') ||
+            finalPoster;
 
         const synopsisText =
           Array.isArray(data.synopsis?.paragraphs) && data.synopsis.paragraphs.length > 0
@@ -1131,21 +1796,31 @@ router.get('/home', async (req, res) => {
       (a, b) => Number(Boolean(b.hasWideBanner)) - Number(Boolean(a.hasWideBanner))
     );
 
-    const [uniqueLatestEpisodes, uniqueDonghuaList, uniqueAnimeList] = await Promise.all([
-      enrichMissingPosters(dedupeCatalogItems(latestEpisodes)),
-      enrichMissingPosters(
-        dedupeCatalogItems([...normalizedDonghuaLatest, ...normalizedDonghuaCompleted])
-      ),
-      enrichMissingPosters(
-        dedupeCatalogItems([...normalizedAnimeOngoing, ...normalizedAnimeCompleted])
-      ),
+    const worldMoviesRaw =
+      worldMoviesRes.status === 'fulfilled'
+        ? [
+            ...(worldMoviesRes.value?.popularMovies || []),
+            ...(worldMoviesRes.value?.latestMovies || []),
+          ]
+        : [];
+    const uniqueMoviesList = (
+      await validateAndSyncCatalogMetadata(worldMoviesRaw.map(mapWorldMovieCard))
+    ).items;
+
+    const [syncedLatest, syncedDonghua, syncedAnime] = await Promise.all([
+      validateAndSyncCatalogMetadata(latestEpisodes),
+      validateAndSyncCatalogMetadata([...normalizedDonghuaLatest, ...normalizedDonghuaCompleted]),
+      validateAndSyncCatalogMetadata([...normalizedAnimeOngoing, ...normalizedAnimeCompleted]),
     ]);
+    const uniqueLatestEpisodes = syncedLatest.items;
+    const uniqueDonghuaList = syncedDonghua.items;
+    const uniqueAnimeList = syncedAnime.items;
 
     if (uniqueLatestEpisodes.length > 0) {
       latestEpisodesSnapshot = uniqueLatestEpisodes.slice(0, 30).map((ep: any) => ({
         id: String(ep.id || ''),
         episodeId: String(ep.episodeId || ''),
-        type: ep.type === 'donghua' ? 'donghua' : 'anime',
+        type: ep.type === 'donghua' ? 'donghua' : ep.type === 'movie' ? 'movie' : 'anime',
         title: String(ep.title || ''),
         episodeLabel: String(ep.episodeLabel || ''),
         poster: String(ep.poster || ''),
@@ -1168,6 +1843,7 @@ router.get('/home', async (req, res) => {
           latestEpisodes: uniqueLatestEpisodes,
           donghuaList: uniqueDonghuaList,
           animeList: uniqueAnimeList,
+          moviesList: uniqueMoviesList,
         };
       },
     });
@@ -1200,11 +1876,14 @@ function dedupeCatalogItems(items: any[]): any[] {
     if (normTitleKey.length > 8 && seenTitles.has(normTitleKey)) {
       const existingIdx = seenTitles.get(normTitleKey)!;
       const existing = out[existingIdx];
-      // If existing was an al-* global entry and the new one is a direct local provider slug, prefer local slug while keeping HD poster
+      // If existing was an al-* global entry and the new one is a direct local provider slug, prefer local slug while keeping verified poster bound to the new ID
       if (String(existing.id).startsWith('al-') && !String(item.id).startsWith('al-')) {
+        const adoptedRawPoster = extractRawUpstreamUrl(item.poster) || extractRawUpstreamUrl(existing.poster);
         out[existingIdx] = {
           ...item,
-          poster: item.poster || existing.poster,
+          poster: adoptedRawPoster
+            ? proxyPoster(adoptedRawPoster, item.title, item.id, item.type)
+            : item.poster || '',
           rating: item.rating || existing.rating,
           episodeLabel:
             item.episodeLabel && item.episodeLabel !== 'Ongoing' && item.episodeLabel !== 'Anime'
@@ -1212,7 +1891,10 @@ function dedupeCatalogItems(items: any[]): any[] {
               : existing.episodeLabel,
         };
       } else if (!existing.poster && item.poster) {
-        existing.poster = item.poster;
+        const adoptedRaw = extractRawUpstreamUrl(item.poster);
+        existing.poster = adoptedRaw
+          ? proxyPoster(adoptedRaw, existing.title, existing.id, existing.type)
+          : item.poster;
       }
       seenIds.add(idKey);
       continue;
@@ -1225,6 +1907,623 @@ function dedupeCatalogItems(items: any[]): any[] {
     out.push(item);
   }
   return out;
+}
+
+// ==========================================
+// METADATA SYNCHRONIZATION & CLEANUP VALIDATION ENGINE (/api/stream/catalog, /api/stream/home, /api/stream/catalog/cleanup)
+// Guarantees strict 1-to-1 unique-ID <-> title <-> poster synchronization & cleans broken/desynced anime/donghua posters
+// ==========================================
+
+interface SyncedMetadataRecord {
+  uniqueId: string;
+  type: 'anime' | 'donghua' | 'movie';
+  id: string;
+  title: string;
+  rawPoster: string;
+  updatedAt: number;
+}
+
+interface PosterHealthEntry {
+  ok: boolean;
+  status: number;
+  contentType?: string;
+  checkedAt: number;
+}
+
+const POSTER_HEALTH_TTL_MS = 30 * 60 * 1000;
+const uniqueIdMetadataRegistry = new Map<string, SyncedMetadataRecord>();
+const rawPosterOwnerRegistry = new Map<string, string>(); // normalized rawPosterUrl -> owner uniqueId
+const posterHealthCache = new Map<string, PosterHealthEntry>(); // normalized rawPosterUrl -> reachability state
+const inFlightPosterProbes = new Map<string, Promise<boolean>>();
+
+function buildUniqueSyncId(type: unknown, id: unknown): string {
+  const cleanType =
+    type === 'donghua' ? 'donghua' : type === 'movie' ? 'movie' : 'anime';
+  const cleanId = String(id || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/g, '');
+  return `${cleanType}:${cleanId}`;
+}
+
+function extractRawUpstreamUrl(posterUrl: unknown): string {
+  const s = String(posterUrl || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/api/stream/img')) {
+    try {
+      const u = new URL(s, 'http://localhost');
+      const inner = String(u.searchParams.get('url') || '').trim();
+      return isValidHttpImageUrl(inner) ? inner : '';
+    } catch {
+      return '';
+    }
+  }
+  return isValidHttpImageUrl(s) ? s : '';
+}
+
+function normalizePosterUrlKey(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    return `${u.hostname.toLowerCase()}${u.pathname}`.replace(/\/+$/, '');
+  } catch {
+    return rawUrl.trim().toLowerCase();
+  }
+}
+
+function markPosterHealth(
+  rawUrl: string,
+  ok: boolean,
+  status = ok ? 200 : 0,
+  contentType?: string
+): void {
+  if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return;
+  const key = normalizePosterUrlKey(rawUrl);
+  if (posterHealthCache.size > 2500) {
+    const oldest = posterHealthCache.keys().next().value;
+    if (oldest) posterHealthCache.delete(oldest);
+  }
+  posterHealthCache.set(key, {
+    ok,
+    status,
+    contentType,
+    checkedAt: Date.now(),
+  });
+}
+
+function getFreshPosterHealth(rawUrl: string): PosterHealthEntry | null {
+  if (!rawUrl) return null;
+  const key = normalizePosterUrlKey(rawUrl);
+  const entry = posterHealthCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.checkedAt > POSTER_HEALTH_TTL_MS) {
+    posterHealthCache.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function isPosterMarkedBroken(rawUrl: string): boolean {
+  const entry = getFreshPosterHealth(rawUrl);
+  return Boolean(entry && !entry.ok);
+}
+
+function purgeBrokenOrDesyncedPoster(
+  rawUrl?: string,
+  itemId?: string,
+  mediaType?: 'anime' | 'donghua' | 'movie'
+): number {
+  let purged = 0;
+  const cleanRaw = String(rawUrl || '').trim();
+
+  if (cleanRaw) {
+    if (imageCache.delete(cleanRaw)) purged++;
+    for (const cacheKey of Array.from(imageCache.keys())) {
+      if (cacheKey.endsWith(`:${cleanRaw}`)) {
+        imageCache.delete(cacheKey);
+        purged++;
+      }
+    }
+    const posterKey = normalizePosterUrlKey(cleanRaw);
+    const ownerUid = rawPosterOwnerRegistry.get(posterKey);
+    if (ownerUid) {
+      const reg = uniqueIdMetadataRegistry.get(ownerUid);
+      if (reg && normalizePosterUrlKey(reg.rawPoster) === posterKey) {
+        uniqueIdMetadataRegistry.delete(ownerUid);
+      }
+      rawPosterOwnerRegistry.delete(posterKey);
+      purged++;
+    }
+    for (const [slugKey, mappedUrl] of Array.from(slugPosterMap.entries())) {
+      if (mappedUrl === cleanRaw || normalizePosterUrlKey(mappedUrl) === posterKey) {
+        slugPosterMap.delete(slugKey);
+        authoritativePosterKeys.delete(slugKey);
+        purged++;
+      }
+    }
+  }
+
+  if (itemId) {
+    const cleanId = itemId.trim().toLowerCase();
+    const normId = normalizePosterKey(itemId);
+    const prefixes = mediaType ? [`${mediaType}:`, ''] : ['anime:', 'donghua:', 'movie:', ''];
+    for (const ns of prefixes) {
+      const k1 = `${ns}${cleanId}`;
+      const k2 = `${ns}norm:${normId}`;
+      if (slugPosterMap.delete(k1)) purged++;
+      authoritativePosterKeys.delete(k1);
+      if (normId.length >= 5 && slugPosterMap.delete(k2)) purged++;
+      authoritativePosterKeys.delete(k2);
+    }
+    if (mediaType) {
+      const uid = buildUniqueSyncId(mediaType, itemId);
+      const reg = uniqueIdMetadataRegistry.get(uid);
+      if (reg && (!cleanRaw || normalizePosterUrlKey(reg.rawPoster) === normalizePosterUrlKey(cleanRaw))) {
+        uniqueIdMetadataRegistry.delete(uid);
+        purged++;
+      }
+    }
+  }
+
+  return purged;
+}
+
+async function probePosterReachability(rawUrl: string, timeoutMs = 3000): Promise<boolean> {
+  if (!rawUrl || !isValidHttpImageUrl(rawUrl)) return false;
+  const cached = getFreshPosterHealth(rawUrl);
+  if (cached) return cached.ok;
+
+  try {
+    const parsed = new URL(rawUrl);
+    if (isPrivateOrForbiddenHost(parsed.hostname)) {
+      markPosterHealth(rawUrl, false, 403);
+      return false;
+    }
+  } catch {
+    markPosterHealth(rawUrl, false, 400);
+    return false;
+  }
+
+  const key = normalizePosterUrlKey(rawUrl);
+  const existing = inFlightPosterProbes.get(key);
+  if (existing) return existing;
+
+  const probePromise = (async () => {
+    const checkWithMethod = async (method: 'HEAD' | 'GET', useReferer: boolean): Promise<boolean | null> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const parsed = new URL(rawUrl);
+        const targetHost = parsed.hostname.toLowerCase();
+        const isNoRefererCdn =
+          targetHost.endsWith('wikimedia.org') ||
+          targetHost.endsWith('wikipedia.org') ||
+          targetHost.endsWith('metahub.space') ||
+          targetHost.endsWith('anilist.co') ||
+          targetHost.endsWith('myanimelist.net');
+        const headers: Record<string, string> = {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        };
+        if (method === 'GET') headers.Range = 'bytes=0-2048';
+        if (useReferer && !isNoRefererCdn) headers.Referer = `${parsed.origin}/`;
+
+        const resp = await fetch(rawUrl, { method, headers, signal: controller.signal });
+        if (method === 'HEAD' && (resp.status === 405 || resp.status === 403 || resp.status === 400)) {
+          return null; // Fallback to ranged GET
+        }
+        if (!resp.ok) {
+          markPosterHealth(rawUrl, false, resp.status);
+          return false;
+        }
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        const contentLen = Number(resp.headers.get('content-length') || '0');
+        const looksImageCt =
+          ct.startsWith('image/') ||
+          (ct.includes('octet-stream') && /\.(jpg|jpeg|png|webp|avif|gif)(\?|$)/i.test(rawUrl));
+        if (ct && !looksImageCt) {
+          markPosterHealth(rawUrl, false, resp.status, ct);
+          return false;
+        }
+        if (contentLen > 0 && contentLen < 100) {
+          markPosterHealth(rawUrl, false, resp.status, ct);
+          return false;
+        }
+        markPosterHealth(rawUrl, true, resp.status, ct || 'image/*');
+        return true;
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const headResult = await checkWithMethod('HEAD', true);
+    if (headResult !== null) return headResult;
+
+    const getWithRef = await checkWithMethod('GET', true);
+    if (getWithRef === true) return true;
+
+    const getNoRef = await checkWithMethod('GET', false);
+    if (getNoRef === true) return true;
+
+    markPosterHealth(rawUrl, false, 404);
+    return false;
+  })();
+
+  inFlightPosterProbes.set(key, probePromise);
+  try {
+    return await probePromise;
+  } finally {
+    inFlightPosterProbes.delete(key);
+  }
+}
+
+function verifyPosterUrlsInBackground(
+  candidates: Array<{ rawUrl: string; id: string; type: 'anime' | 'donghua' | 'movie' }>
+): void {
+  const toProbe: Array<{ rawUrl: string; id: string; type: 'anime' | 'donghua' | 'movie' }> = [];
+  const seen = new Set<string>();
+  for (const c of candidates) {
+    if (!c.rawUrl || c.type === 'movie') continue;
+    const key = normalizePosterUrlKey(c.rawUrl);
+    if (seen.has(key) || getFreshPosterHealth(c.rawUrl)) continue;
+    seen.add(key);
+    toProbe.push(c);
+    if (toProbe.length >= 12) break;
+  }
+  if (toProbe.length === 0) return;
+
+  void (async () => {
+    const BATCH = 4;
+    for (let i = 0; i < toProbe.length; i += BATCH) {
+      const slice = toProbe.slice(i, i + BATCH);
+      await Promise.allSettled(
+        slice.map(async (entry) => {
+          const ok = await probePosterReachability(entry.rawUrl, 3000);
+          if (!ok) {
+            purgeBrokenOrDesyncedPoster(entry.rawUrl, entry.id, entry.type);
+          }
+        })
+      );
+    }
+  })();
+}
+
+interface PosterConsistencyInspection {
+  rawPoster: string;
+  isBroken: boolean;
+  isDesynced: boolean;
+  reason: string;
+}
+
+function inspectPosterProxyConsistency(
+  posterUrl: unknown,
+  expectedId: string,
+  expectedType: 'anime' | 'donghua' | 'movie'
+): PosterConsistencyInspection {
+  const s = String(posterUrl || '').trim();
+  if (!s) {
+    return { rawPoster: '', isBroken: true, isDesynced: false, reason: 'missing_poster' };
+  }
+  if (s.startsWith('data:') || s.includes('image/svg+xml')) {
+    return { rawPoster: '', isBroken: true, isDesynced: false, reason: 'inline_placeholder_svg' };
+  }
+  if (s.startsWith('/assets/')) {
+    return { rawPoster: '', isBroken: false, isDesynced: false, reason: 'local_asset' };
+  }
+
+  let rawPoster = '';
+  let isDesynced = false;
+  let desyncReason = '';
+
+  if (s.startsWith('/api/stream/img')) {
+    try {
+      const u = new URL(s, 'http://localhost');
+      const innerUrl = String(u.searchParams.get('url') || '').trim();
+      const paramId = String(u.searchParams.get('id') || '').trim();
+      const paramType = String(u.searchParams.get('type') || '').trim().toLowerCase();
+
+      if (paramId && expectedId && paramId.toLowerCase() !== expectedId.toLowerCase()) {
+        isDesynced = true;
+        desyncReason = `proxy_id_mismatch(${paramId}!=${expectedId})`;
+      } else if (paramType && paramType !== expectedType) {
+        isDesynced = true;
+        desyncReason = `proxy_type_mismatch(${paramType}!=${expectedType})`;
+      }
+
+      if (!innerUrl || !isValidHttpImageUrl(innerUrl)) {
+        return {
+          rawPoster: '',
+          isBroken: true,
+          isDesynced,
+          reason: isDesynced ? desyncReason : 'invalid_proxy_target_url',
+        };
+      }
+      rawPoster = innerUrl;
+    } catch {
+      return { rawPoster: '', isBroken: true, isDesynced: false, reason: 'malformed_proxy_url' };
+    }
+  } else if (isValidHttpImageUrl(s)) {
+    rawPoster = s;
+  } else {
+    return { rawPoster: '', isBroken: true, isDesynced: false, reason: 'invalid_http_poster_url' };
+  }
+
+  if (isPosterMarkedBroken(rawPoster)) {
+    return { rawPoster, isBroken: true, isDesynced, reason: 'cached_broken_poster_http' };
+  }
+
+  if (expectedType === 'movie') {
+    const itemImdb = extractImdbIdFromValue(expectedId);
+    const urlImdb = extractImdbIdFromValue(rawPoster);
+    if (itemImdb && urlImdb && itemImdb !== urlImdb) {
+      return { rawPoster, isBroken: false, isDesynced: true, reason: 'imdb_id_mismatch' };
+    }
+  }
+
+  return { rawPoster, isBroken: false, isDesynced, reason: desyncReason };
+}
+
+function extractImdbIdFromValue(value: unknown): string {
+  const m = String(value || '').match(/(tt\d{5,10})/i);
+  return m ? m[1].toLowerCase() : '';
+}
+
+function doesRawPosterBelongToUniqueId(
+  uniqueId: string,
+  item: { id: string; type: string; title: string },
+  rawUrl: string
+): boolean {
+  if (!rawUrl || !isValidHttpImageUrl(rawUrl) || isPosterMarkedBroken(rawUrl)) return false;
+
+  // Rule 1: For modern IMDb movies (mv-tt...), poster URL MUST match this exact IMDb ID
+  if (item.type === 'movie') {
+    const itemImdb = extractImdbIdFromValue(item.id);
+    const urlImdb = extractImdbIdFromValue(rawUrl);
+    if (itemImdb && urlImdb && itemImdb !== urlImdb) {
+      return false;
+    }
+  }
+
+  // Rule 2: Check global rawPosterOwnerRegistry so a poster already bound to another uniqueId is never reused
+  const posterKey = normalizePosterUrlKey(rawUrl);
+  const existingOwner = rawPosterOwnerRegistry.get(posterKey);
+  if (existingOwner && existingOwner !== uniqueId) {
+    // Allow only if the existing owner is a global al-* alias for the exact same title & type
+    const ownerRecord = uniqueIdMetadataRegistry.get(existingOwner);
+    const sameTypeAndTitle =
+      ownerRecord &&
+      ownerRecord.type === item.type &&
+      normalizeStrictPosterKey(ownerRecord.title) === normalizeStrictPosterKey(item.title);
+    if (!sameTypeAndTitle) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function normalizeStrictPosterKey(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+async function validateAndSyncCatalogMetadata(
+  rawItems: any[],
+  options?: { verifyHttp?: boolean }
+): Promise<{
+  items: any[];
+  syncMeta: {
+    validated: boolean;
+    total: number;
+    repaired: number;
+    cleanedBroken: number;
+    cleanedDesync: number;
+    verifiedHttp: boolean;
+    uniqueIds: number;
+  };
+}> {
+  const deduped = dedupeCatalogItems(rawItems);
+  const batchPosterOwners = new Map<string, string>(); // normalizedPosterKey -> uniqueId
+  let repairedCount = 0;
+  let cleanedBrokenCount = 0;
+  let cleanedDesyncCount = 0;
+
+  // Pass 1: Strict unique-ID verification, proxy parameter consistency, broken URL cleanup & cross-ID collision removal
+  const validated = deduped.map((item) => {
+    const itemType: 'anime' | 'donghua' | 'movie' =
+      item.type === 'donghua' ? 'donghua' : item.type === 'movie' ? 'movie' : 'anime';
+    const itemId = String(item.id || '').trim();
+    const itemTitle = String(item.title || '').trim();
+    const uniqueId = buildUniqueSyncId(itemType, itemId);
+
+    const inspection = inspectPosterProxyConsistency(item.poster, itemId, itemType);
+    let rawPoster = inspection.rawPoster;
+
+    if (inspection.isBroken) {
+      if (rawPoster) purgeBrokenOrDesyncedPoster(rawPoster, itemId, itemType);
+      rawPoster = '';
+      cleanedBrokenCount++;
+      repairedCount++;
+    } else if (inspection.isDesynced) {
+      // Proxy query params (id/type) or IMDb ID drifted from item metadata — strip & re-verify
+      if (rawPoster) purgeBrokenOrDesyncedPoster(rawPoster, itemId, itemType);
+      const reg = uniqueIdMetadataRegistry.get(uniqueId);
+      if (
+        reg?.rawPoster &&
+        !isPosterMarkedBroken(reg.rawPoster) &&
+        !batchPosterOwners.has(normalizePosterUrlKey(reg.rawPoster))
+      ) {
+        rawPoster = reg.rawPoster;
+      } else {
+        rawPoster = '';
+      }
+      cleanedDesyncCount++;
+      repairedCount++;
+    }
+
+    // Enforce exact unique IMDb ID <-> poster match for modern movies
+    if (itemType === 'movie') {
+      const imdbId = extractImdbIdFromValue(itemId);
+      if (imdbId) {
+        const expectedMetahub = `https://images.metahub.space/poster/medium/${encodeURIComponent(imdbId)}/img`;
+        const urlImdb = extractImdbIdFromValue(rawPoster);
+        if (!rawPoster || (urlImdb && urlImdb !== imdbId)) {
+          if (urlImdb && urlImdb !== imdbId) cleanedDesyncCount++;
+          rawPoster = expectedMetahub;
+          repairedCount++;
+        }
+      }
+    }
+
+    // Reject if poster belongs to a different uniqueId in this batch or in the global unique-ID registry
+    if (rawPoster) {
+      const posterKey = normalizePosterUrlKey(rawPoster);
+      const batchOwner = batchPosterOwners.get(posterKey);
+      const ownedByOtherInBatch = Boolean(batchOwner && batchOwner !== uniqueId);
+      const ownedByOtherGlobally = !doesRawPosterBelongToUniqueId(
+        uniqueId,
+        { id: itemId, type: itemType, title: itemTitle },
+        rawPoster
+      );
+
+      if (ownedByOtherInBatch || ownedByOtherGlobally) {
+        const reg = uniqueIdMetadataRegistry.get(uniqueId);
+        if (
+          reg?.rawPoster &&
+          !isPosterMarkedBroken(reg.rawPoster) &&
+          !batchPosterOwners.has(normalizePosterUrlKey(reg.rawPoster))
+        ) {
+          rawPoster = reg.rawPoster;
+        } else {
+          rawPoster = '';
+        }
+        cleanedDesyncCount++;
+        repairedCount++;
+      } else {
+        batchPosterOwners.set(posterKey, uniqueId);
+      }
+    }
+
+    // Re-synchronize proxy URL parameters strictly to this uniqueId & title
+    const syncedPoster = rawPoster
+      ? proxyPoster(rawPoster, itemTitle, itemId, itemType)
+      : '';
+
+    return {
+      ...item,
+      id: itemId,
+      type: itemType,
+      title: itemTitle,
+      syncId: uniqueId,
+      poster: syncedPoster,
+    };
+  });
+
+  // Optional Pass 1B: Synchronous HTTP reachability probe (used by ?verifyPosters=1 or cleanup script)
+  if (options?.verifyHttp) {
+    const candidatesToProbe = validated
+      .map((item, idx) => ({
+        idx,
+        item,
+        rawUrl: extractRawUpstreamUrl(item.poster),
+      }))
+      .filter((x) => x.rawUrl && x.item.type !== 'movie');
+
+    const PROBE_BATCH = 8;
+    for (let i = 0; i < candidatesToProbe.length; i += PROBE_BATCH) {
+      const slice = candidatesToProbe.slice(i, i + PROBE_BATCH);
+      await Promise.allSettled(
+        slice.map(async ({ idx, item, rawUrl }) => {
+          const ok = await probePosterReachability(rawUrl, 3000);
+          if (!ok) {
+            purgeBrokenOrDesyncedPoster(rawUrl, item.id, item.type);
+            validated[idx] = { ...validated[idx], poster: '' };
+            cleanedBrokenCount++;
+            repairedCount++;
+          }
+        })
+      );
+    }
+  } else {
+    // Non-blocking background verification so normal catalog requests stay fast while continuously pruning dead URLs
+    const bgCandidates = validated
+      .map((item) => ({
+        rawUrl: extractRawUpstreamUrl(item.poster),
+        id: item.id,
+        type: item.type as 'anime' | 'donghua' | 'movie',
+      }))
+      .filter((x) => x.rawUrl && x.type !== 'movie');
+    verifyPosterUrlsInBackground(bgCandidates);
+  }
+
+  // Pass 2: Enrich any items whose poster was missing, broken, or cleared due to collision strictly by uniqueId
+  const enriched = await enrichMissingPosters(validated);
+
+  // Pass 3: Final synchronization pass — register verified uniqueId bindings & ensure zero proxy param drift
+  const finalBatchOwners = new Map<string, string>();
+  const finalItems = enriched.map((item) => {
+    const uniqueId = item.syncId || buildUniqueSyncId(item.type, item.id);
+    let rawPoster = extractRawUpstreamUrl(item.poster);
+
+    if (rawPoster && isPosterMarkedBroken(rawPoster)) {
+      rawPoster = '';
+      cleanedBrokenCount++;
+      repairedCount++;
+    }
+
+    if (rawPoster) {
+      const posterKey = normalizePosterUrlKey(rawPoster);
+      const existingBatchOwner = finalBatchOwners.get(posterKey);
+      if (existingBatchOwner && existingBatchOwner !== uniqueId) {
+        // Never allow two distinct uniqueIds to emit the same upstream image URL
+        rawPoster = '';
+        cleanedDesyncCount++;
+        repairedCount++;
+      } else {
+        finalBatchOwners.set(posterKey, uniqueId);
+        // Persist authoritative binding in registries (bounded to 4000 entries)
+        if (uniqueIdMetadataRegistry.size > 4000) {
+          const oldest = uniqueIdMetadataRegistry.keys().next().value;
+          if (oldest) uniqueIdMetadataRegistry.delete(oldest);
+        }
+        uniqueIdMetadataRegistry.set(uniqueId, {
+          uniqueId,
+          type: item.type,
+          id: item.id,
+          title: item.title,
+          rawPoster,
+          updatedAt: Date.now(),
+        });
+        if (rawPosterOwnerRegistry.size > 4000) {
+          const oldestUrl = rawPosterOwnerRegistry.keys().next().value;
+          if (oldestUrl) rawPosterOwnerRegistry.delete(oldestUrl);
+        }
+        rawPosterOwnerRegistry.set(posterKey, uniqueId);
+      }
+    }
+
+    return {
+      ...item,
+      syncId: uniqueId,
+      poster: proxyPoster(rawPoster, item.title, item.id, item.type),
+    };
+  });
+
+  return {
+    items: finalItems,
+    syncMeta: {
+      validated: true,
+      total: finalItems.length,
+      repaired: repairedCount,
+      cleanedBroken: cleanedBrokenCount,
+      cleanedDesync: cleanedDesyncCount,
+      verifiedHttp: Boolean(options?.verifyHttp),
+      uniqueIds: finalItems.length,
+    },
+  };
 }
 
 function scoreSearchRelevance(item: any, normalizedQ: string, rawQ: string): number {
@@ -1263,8 +2562,8 @@ function scoreSearchRelevance(item: any, normalizedQ: string, rawQ: string): num
 
 function mapGlobalAniListCard(g: any) {
   const rawPoster = isValidHttpImageUrl(g.poster) ? g.poster : '';
-  rememberPoster(g.id, rawPoster);
-  rememberPoster(g.title, rawPoster);
+  rememberPoster(g.id, rawPoster, false, g.type);
+  rememberPoster(g.title, rawPoster, false, g.type);
   return {
     id: g.id,
     type: g.type as 'donghua' | 'anime',
@@ -1279,15 +2578,34 @@ function mapGlobalAniListCard(g: any) {
   };
 }
 
+function mapWorldMovieCard(m: any) {
+  const rawPoster = isValidHttpImageUrl(m.poster) ? m.poster : '';
+  rememberPoster(m.id, rawPoster, true, 'movie');
+  rememberPoster(m.title, rawPoster, true, 'movie');
+  return {
+    id: String(m.id || ''),
+    episodeId: String(m.episodeId || m.id || ''),
+    type: 'movie' as const,
+    title: String(m.title || 'Film'),
+    poster: proxyPoster(rawPoster, m.title, m.id, 'movie'),
+    status: String(m.status || 'Full HD'),
+    rating: String(m.rating || deterministicScore(m.id || 'mv')),
+    episodeLabel: String(m.episodeLabel || 'Full HD'),
+    isNew: Boolean(m.isNew),
+    releaseDate: String(m.releaseDate || ''),
+    genres: Array.isArray(m.genres) ? m.genres : ['Film'],
+  };
+}
+
 function mapDonghuaCatalogCard(d: any, fallbackLabel = 'Donghua', extraGenres: string[] = []) {
   const { cleanSeriesTitle: t, episodeLabel } = parseSeriesAndEpisode(
     d.title || '',
     d.current_episode || d.type || fallbackLabel
   );
   const rawPoster = isValidHttpImageUrl(d.poster) ? d.poster : '';
-  rememberPoster(d.slug, rawPoster);
-  rememberPoster(t, rawPoster);
-  const resolvedPoster = rawPoster || lookupPoster(d.slug, t);
+  rememberPoster(d.slug, rawPoster, false, 'donghua');
+  rememberPoster(t, rawPoster, false, 'donghua');
+  const resolvedPoster = rawPoster || lookupPoster(d.slug, t, 'donghua');
   const rawGenres = Array.isArray(d.genres)
     ? cleanGenreList(d.genres, [])
     : Array.isArray(d.genreList)
@@ -1317,9 +2635,9 @@ function mapAnimeCatalogCard(a: any, defaultStatus = 'Ongoing', extraGenres: str
     : status;
   const { cleanSeriesTitle: t, episodeLabel } = parseSeriesAndEpisode(a.title || '', rawEpLabel);
   const rawPoster = isValidHttpImageUrl(a.poster) ? a.poster : '';
-  rememberPoster(a.animeId, rawPoster);
-  rememberPoster(t, rawPoster);
-  const resolvedPoster = rawPoster || lookupPoster(a.animeId, t);
+  rememberPoster(a.animeId, rawPoster, false, 'anime');
+  rememberPoster(t, rawPoster, false, 'anime');
+  const resolvedPoster = rawPoster || lookupPoster(a.animeId, t, 'anime');
   const rawGenres = Array.isArray(a.genres)
     ? cleanGenreList(a.genres, [])
     : Array.isArray(a.genreList)
@@ -1339,19 +2657,7 @@ function mapAnimeCatalogCard(a: any, defaultStatus = 'Ongoing', extraGenres: str
   };
 }
 
-const GUARANTEED_CLOUD_STREAMS = [
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
-  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-];
-
-function getGuaranteedCloudBackup(seed: string): string {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) {
-    h = (h * 31 + seed.charCodeAt(i)) % GUARANTEED_CLOUD_STREAMS.length;
-  }
-  return GUARANTEED_CLOUD_STREAMS[Math.abs(h) % GUARANTEED_CLOUD_STREAMS.length];
-}
+// Removed static demo sample videos so only authentic scraped episode mirrors are served.
 
 function itemMatchesGenreSlugs(item: any, genreSlugs: string[]): boolean {
   if (genreSlugs.length === 0) return true;
@@ -1372,8 +2678,10 @@ router.get('/catalog', async (req, res) => {
   try {
     const type = String(req.query.type || 'all').toLowerCase();
     const genre = String(req.query.genre || '').toLowerCase().trim();
+    const region = String(req.query.region || '').toLowerCase().trim();
     const q = String(req.query.q || '').trim();
     const page = Math.max(1, Number(req.query.page) || 1);
+    const verifyPosters = req.query.verifyPosters === '1' || req.query.verifyHttp === '1';
 
     const effectiveType =
       genre === 'donghua' || genre === 'anime' || genre === 'movie' || genre === 'completed'
@@ -1395,28 +2703,34 @@ router.get('/catalog', async (req, res) => {
 
     if (q) {
       const normalizedQ = normalizeSearchQuery(q);
-      const [animeSanka, animeDirect, animeDirectNorm, donghuaSanka, donghuaDirect, globalHits] =
+      const [animeDirect, animeDirectNorm, donghuaDirect, globalHits, movieHits] =
         await Promise.allSettled([
-          effectiveType === 'donghua'
-            ? Promise.resolve(null)
-            : fetchSankaOrNull<any>(`/search/${encodeURIComponent(normalizedQ)}`),
-          effectiveType === 'donghua' ? Promise.resolve([]) : scrapeOtakudesuSearch(q),
-          effectiveType === 'donghua' || normalizedQ.toLowerCase() === q.toLowerCase()
+          effectiveType === 'donghua' || effectiveType === 'movie'
+            ? Promise.resolve([])
+            : scrapeOtakudesuSearch(q),
+          effectiveType === 'donghua' ||
+          effectiveType === 'movie' ||
+          normalizedQ.toLowerCase() === q.toLowerCase()
             ? Promise.resolve([])
             : scrapeOtakudesuSearch(normalizedQ),
-          effectiveType === 'anime'
-            ? Promise.resolve(null)
-            : fetchSankaOrNull<any>(`/donghua/search/${encodeURIComponent(normalizedQ)}`),
-          effectiveType === 'anime' ? Promise.resolve([]) : scrapeDonghiveSearch(normalizedQ),
-          searchGlobalAniList(q, effectiveType),
+          effectiveType === 'anime' || effectiveType === 'movie'
+            ? Promise.resolve([])
+            : scrapeDonghiveSearch(normalizedQ),
+          effectiveType === 'movie' ? Promise.resolve([]) : searchGlobalAniList(q, effectiveType),
+          effectiveType === 'anime' || effectiveType === 'donghua'
+            ? Promise.resolve([])
+            : browseWorldMovies({ query: q, region, page: 1 }),
         ]);
 
       const results: any[] = [];
 
+      if (movieHits.status === 'fulfilled' && Array.isArray(movieHits.value)) {
+        for (const mv of movieHits.value) {
+          results.push(mapWorldMovieCard(mv));
+        }
+      }
+
       const aList = [
-        ...(animeSanka.status === 'fulfilled' && Array.isArray(animeSanka.value?.data?.animeList)
-          ? animeSanka.value.data.animeList
-          : []),
         ...(animeDirectNorm.status === 'fulfilled' && Array.isArray(animeDirectNorm.value)
           ? animeDirectNorm.value
           : []),
@@ -1430,9 +2744,6 @@ router.get('/catalog', async (req, res) => {
       }
 
       const dList = [
-        ...(donghuaSanka.status === 'fulfilled' && Array.isArray(donghuaSanka.value?.data)
-          ? donghuaSanka.value.data
-          : []),
         ...(donghuaDirect.status === 'fulfilled' && Array.isArray(donghuaDirect.value)
           ? donghuaDirect.value
           : []),
@@ -1448,7 +2759,8 @@ router.get('/catalog', async (req, res) => {
         }
       }
 
-      let unique = await enrichMissingPosters(dedupeCatalogItems(results));
+      const synced = await validateAndSyncCatalogMetadata(results, { verifyHttp: verifyPosters });
+      let unique = synced.items;
       if (genreSlugs.length > 0) {
         const filteredByGenre = unique.filter((item) => itemMatchesGenreSlugs(item, genreSlugs));
         if (filteredByGenre.length > 0) {
@@ -1458,7 +2770,7 @@ router.get('/catalog', async (req, res) => {
       unique.sort(
         (a, b) => scoreSearchRelevance(b, normalizedQ, q) - scoreSearchRelevance(a, normalizedQ, q)
       );
-      return res.json({ ok: true, items: unique, hasMore: false });
+      return res.json({ ok: true, items: unique, hasMore: false, syncMeta: synced.syncMeta });
     }
 
     if (genreSlugs.length > 0) {
@@ -1471,25 +2783,26 @@ router.get('/catalog', async (req, res) => {
       );
       const p1 = (page - 1) * 2 + 1;
       const p2 = p1 + 1;
-      const [animeGenre1, animeGenre2, donghuaGenre1, donghuaGenre2, globalGenre] =
+      const [animeGenre1, animeGenre2, donghuaGenre1, donghuaGenre2, globalGenre, movieGenre] =
         await Promise.allSettled([
-          (async () => {
-            const s = await fetchSankaOrNull<any>(
-              `/genre/${encodeURIComponent(primaryGenre)}?page=${p1}`
-            );
-            if (s?.data?.animeList?.length) return s.data.animeList;
-            return await scrapeOtakudesuCatalog(p1, primaryGenre);
-          })(),
-          scrapeOtakudesuCatalog(p2, primaryGenre),
-          (async () => {
-            const s = await fetchSankaOrNull<any>(
-              `/donghua/genres/${encodeURIComponent(primaryGenre)}/${p1}`
-            );
-            if (s?.data?.length) return s.data;
-            return await scrapeDonghiveCatalog(p1, undefined, primaryGenre);
-          })(),
-          scrapeDonghiveCatalog(p2, undefined, primaryGenre),
-          browseGlobalAniList(page, type, genreSlugs.join(',')),
+          effectiveType === 'movie' || effectiveType === 'donghua'
+            ? Promise.resolve([])
+            : scrapeOtakudesuCatalog(p1, primaryGenre),
+          effectiveType === 'movie' || effectiveType === 'donghua'
+            ? Promise.resolve([])
+            : scrapeOtakudesuCatalog(p2, primaryGenre),
+          effectiveType === 'movie' || effectiveType === 'anime'
+            ? Promise.resolve([])
+            : scrapeDonghiveCatalog(p1, undefined, primaryGenre),
+          effectiveType === 'movie' || effectiveType === 'anime'
+            ? Promise.resolve([])
+            : scrapeDonghiveCatalog(p2, undefined, primaryGenre),
+          effectiveType === 'movie'
+            ? Promise.resolve([])
+            : browseGlobalAniList(page, type, genreSlugs.join(',')),
+          effectiveType === 'anime' || effectiveType === 'donghua'
+            ? Promise.resolve([])
+            : browseWorldMovies({ page, genre: genreSlugs.join(','), region }),
         ]);
 
       const dItems = [
@@ -1511,15 +2824,27 @@ router.get('/catalog', async (req, res) => {
           ? (globalGenre.value || []).map(mapGlobalAniListCard)
           : [];
 
+      const mItems =
+        movieGenre.status === 'fulfilled'
+          ? (movieGenre.value || []).map(mapWorldMovieCard)
+          : [];
+
       const items: any[] = [];
-      const maxLen = Math.max(dItems.length, aItems.length, gItems.length);
+      const maxLen = Math.max(dItems.length, aItems.length, gItems.length, mItems.length);
       for (let i = 0; i < maxLen; i++) {
-        if (type !== 'anime' && dItems[i]) items.push(dItems[i]);
-        if (type !== 'donghua' && aItems[i]) items.push(aItems[i]);
+        if (effectiveType === 'movie' && mItems[i]) items.push(mItems[i]);
+        if (type !== 'anime' && type !== 'movie' && dItems[i]) items.push(dItems[i]);
+        if (type !== 'donghua' && type !== 'movie' && aItems[i]) items.push(aItems[i]);
+        if (effectiveType !== 'movie' && mItems[i]) items.push(mItems[i]);
         if (gItems[i]) items.push(gItems[i]);
       }
-      const unique = await enrichMissingPosters(dedupeCatalogItems(items));
-      return res.json({ ok: true, items: unique, hasMore: unique.length >= 12 });
+      const synced = await validateAndSyncCatalogMetadata(items, { verifyHttp: verifyPosters });
+      return res.json({
+        ok: true,
+        items: synced.items,
+        hasMore: synced.items.length >= 12,
+        syncMeta: synced.syncMeta,
+      });
     }
 
     const p1 = (page - 1) * 3 + 1;
@@ -1529,11 +2854,7 @@ router.get('/catalog', async (req, res) => {
     if (effectiveType === 'donghua') {
       const [ongoing1, ongoing2, ongoing3, completed1, completed2, completed3, globalDonghua] =
         await Promise.allSettled([
-          (async () => {
-            const dRes = await fetchSankaOrNull<any>(`/donghua/ongoing/${p1}`);
-            const list = dRes?.ongoing_donghua || dRes?.data || [];
-            return list.length ? list : await scrapeDonghiveCatalog(p1, 'ongoing');
-          })(),
+          scrapeDonghiveCatalog(p1, 'ongoing'),
           scrapeDonghiveCatalog(p2, 'ongoing'),
           scrapeDonghiveCatalog(p3, 'ongoing'),
           scrapeDonghiveCatalog(p1, 'completed'),
@@ -1555,18 +2876,19 @@ router.get('/catalog', async (req, res) => {
           items.push(mapGlobalAniListCard(g));
         }
       }
-      const unique = await enrichMissingPosters(dedupeCatalogItems(items));
-      return res.json({ ok: true, items: unique, hasMore: unique.length >= 12 });
+      const synced = await validateAndSyncCatalogMetadata(items, { verifyHttp: verifyPosters });
+      return res.json({
+        ok: true,
+        items: synced.items,
+        hasMore: synced.items.length >= 12,
+        syncMeta: synced.syncMeta,
+      });
     }
 
     if (effectiveType === 'anime') {
       const [ongoing1, ongoing2, ongoing3, completed1, completed2, completed3, globalAnime] =
         await Promise.allSettled([
-          (async () => {
-            const aRes = await fetchSankaOrNull<any>(`/ongoing-anime?page=${p1}`);
-            const list = aRes?.data?.animeList || [];
-            return list.length ? list : await scrapeOtakudesuCatalog(p1);
-          })(),
+          scrapeOtakudesuCatalog(p1),
           scrapeOtakudesuCatalog(p2),
           scrapeOtakudesuCatalog(p3),
           scrapeOtakudesuCompleteCatalog(p1),
@@ -1595,8 +2917,13 @@ router.get('/catalog', async (req, res) => {
           items.push(mapGlobalAniListCard(g));
         }
       }
-      const unique = await enrichMissingPosters(dedupeCatalogItems(items));
-      return res.json({ ok: true, items: unique, hasMore: unique.length >= 12 });
+      const synced = await validateAndSyncCatalogMetadata(items, { verifyHttp: verifyPosters });
+      return res.json({
+        ok: true,
+        items: synced.items,
+        hasMore: synced.items.length >= 12,
+        syncMeta: synced.syncMeta,
+      });
     }
 
     if (effectiveType === 'completed') {
@@ -1639,30 +2966,31 @@ router.get('/catalog', async (req, res) => {
         if (aItems[i]) items.push(aItems[i]);
         if (gItems[i]) items.push(gItems[i]);
       }
-      const unique = await enrichMissingPosters(dedupeCatalogItems(items));
-      return res.json({ ok: true, items: unique, hasMore: unique.length >= 12 });
+      const synced = await validateAndSyncCatalogMetadata(items, { verifyHttp: verifyPosters });
+      return res.json({
+        ok: true,
+        items: synced.items,
+        hasMore: synced.items.length >= 12,
+        syncMeta: synced.syncMeta,
+      });
     }
 
     if (effectiveType === 'movie') {
-      const [mSanka, mDirect, mOva, aSanka, aDirect, aOva, globalMovies] =
-        await Promise.allSettled([
-          fetchSankaOrNull<any>(`/donghua/search/movie`),
-          scrapeDonghiveSearch('movie'),
-          scrapeDonghiveSearch('special'),
-          fetchSankaOrNull<any>(`/search/movie`),
-          scrapeOtakudesuSearch('movie'),
-          scrapeOtakudesuSearch('ova'),
-          browseGlobalAniList(page, 'movie'),
-        ]);
+      const [worldRes, mDirect, aDirect] = await Promise.allSettled([
+        browseWorldMovies({ page, genre: genreSlugs.join(','), region }),
+        page === 1 && !region ? scrapeDonghiveSearch('movie') : Promise.resolve([]),
+        page === 1 && !region ? scrapeOtakudesuSearch('movie') : Promise.resolve([]),
+      ]);
       const items: any[] = [];
-      const dMovies = [
-        ...(mSanka.status === 'fulfilled' && Array.isArray(mSanka.value?.data)
-          ? mSanka.value.data
-          : []),
-        ...(mDirect.status === 'fulfilled' && Array.isArray(mDirect.value) ? mDirect.value : []),
-        ...(mOva.status === 'fulfilled' && Array.isArray(mOva.value) ? mOva.value : []),
-      ];
-      for (const d of dMovies) {
+      if (worldRes.status === 'fulfilled' && Array.isArray(worldRes.value)) {
+        for (const mv of worldRes.value) {
+          items.push(mapWorldMovieCard(mv));
+        }
+      }
+
+      const dMovies =
+        mDirect.status === 'fulfilled' && Array.isArray(mDirect.value) ? mDirect.value : [];
+      for (const d of dMovies.slice(0, 8)) {
         if (!d?.slug) continue;
         const card = mapDonghuaCatalogCard(d, 'Movie');
         items.push({
@@ -1673,14 +3001,9 @@ router.get('/catalog', async (req, res) => {
         });
       }
 
-      const aMovies = [
-        ...(aSanka.status === 'fulfilled' && Array.isArray(aSanka.value?.data?.animeList)
-          ? aSanka.value.data.animeList
-          : []),
-        ...(aDirect.status === 'fulfilled' && Array.isArray(aDirect.value) ? aDirect.value : []),
-        ...(aOva.status === 'fulfilled' && Array.isArray(aOva.value) ? aOva.value : []),
-      ];
-      for (const a of aMovies) {
+      const aMovies =
+        aDirect.status === 'fulfilled' && Array.isArray(aDirect.value) ? aDirect.value : [];
+      for (const a of aMovies.slice(0, 8)) {
         if (!a?.animeId) continue;
         const card = mapAnimeCatalogCard(a, 'Movie');
         items.push({
@@ -1691,14 +3014,13 @@ router.get('/catalog', async (req, res) => {
         });
       }
 
-      if (globalMovies.status === 'fulfilled') {
-        for (const g of globalMovies.value || []) {
-          items.push(mapGlobalAniListCard(g));
-        }
-      }
-
-      const unique = await enrichMissingPosters(dedupeCatalogItems(items));
-      return res.json({ ok: true, items: unique, hasMore: unique.length >= 12 });
+      const synced = await validateAndSyncCatalogMetadata(items, { verifyHttp: verifyPosters });
+      return res.json({
+        ok: true,
+        items: synced.items,
+        hasMore: synced.items.length >= 12,
+        syncMeta: synced.syncMeta,
+      });
     }
 
     const [
@@ -1713,20 +3035,12 @@ router.get('/catalog', async (req, res) => {
       dComp1,
       dComp2,
       globalAll,
+      worldAll,
     ] = await Promise.allSettled([
-      (async () => {
-        const s = await fetchSankaOrNull<any>(`/ongoing-anime?page=${p1}`);
-        if (s?.data?.animeList?.length) return s.data.animeList;
-        return await scrapeOtakudesuCatalog(p1);
-      })(),
+      scrapeOtakudesuCatalog(p1),
       scrapeOtakudesuCatalog(p2),
       scrapeOtakudesuCatalog(p3),
-      (async () => {
-        const s = await fetchSankaOrNull<any>(`/donghua/ongoing/${p1}`);
-        const list = s?.ongoing_donghua || s?.data || [];
-        if (list.length) return list;
-        return await scrapeDonghiveCatalog(p1, 'ongoing');
-      })(),
+      scrapeDonghiveCatalog(p1, 'ongoing'),
       scrapeDonghiveCatalog(p2, 'ongoing'),
       scrapeDonghiveCatalog(p3, 'ongoing'),
       scrapeOtakudesuCompleteCatalog(p1),
@@ -1734,6 +3048,7 @@ router.get('/catalog', async (req, res) => {
       scrapeDonghiveCatalog(p1, 'completed'),
       scrapeDonghiveCatalog(p2, 'completed'),
       browseGlobalAniList(page, 'all'),
+      browseWorldMovies({ page }),
     ]);
 
     const dAll = [
@@ -1777,15 +3092,26 @@ router.get('/catalog', async (req, res) => {
         ? (globalAll.value || []).map(mapGlobalAniListCard)
         : [];
 
+    const mAll =
+      worldAll.status === 'fulfilled'
+        ? (worldAll.value || []).map(mapWorldMovieCard)
+        : [];
+
     const interleaved: any[] = [];
-    const maxLen = Math.max(dAll.length, aAll.length, gAll.length);
+    const maxLen = Math.max(dAll.length, aAll.length, gAll.length, mAll.length);
     for (let i = 0; i < maxLen; i++) {
       if (dAll[i]) interleaved.push(dAll[i]);
       if (aAll[i]) interleaved.push(aAll[i]);
+      if (mAll[i]) interleaved.push(mAll[i]);
       if (gAll[i]) interleaved.push(gAll[i]);
     }
-    const unique = await enrichMissingPosters(dedupeCatalogItems(interleaved));
-    return res.json({ ok: true, items: unique, hasMore: unique.length >= 16 });
+    const synced = await validateAndSyncCatalogMetadata(interleaved, { verifyHttp: verifyPosters });
+    return res.json({
+      ok: true,
+      items: synced.items,
+      hasMore: synced.items.length >= 16,
+      syncMeta: synced.syncMeta,
+    });
   } catch (err) {
     console.error('[Stream Catalog Error]', err);
     return res.status(502).json({ error: 'Gagal memuat katalog' });
@@ -1796,7 +3122,7 @@ router.get('/catalog', async (req, res) => {
 router.get('/schedule', async (req, res) => {
   try {
     const forceRefresh = req.query.refresh === '1';
-    const fullScheduleCacheKey = '__full_enriched_schedule_v3__';
+    const fullScheduleCacheKey = '__full_enriched_schedule_v4__';
     const cachedFull = cache.get(fullScheduleCacheKey);
     if (!forceRefresh && cachedFull && cachedFull.expiresAt > Date.now()) {
       return res.json({ ok: true, schedule: cachedFull.data });
@@ -1810,57 +3136,43 @@ router.get('/schedule', async (req, res) => {
       animeHome,
       animeCat1,
       animeCat2,
-      animeCat3,
       animeComp1,
     ] = await Promise.allSettled([
-      (async () => {
-        const s = await fetchSankaOrNull<any>(`/schedule`, 15 * 60 * 1000);
-        if (s?.data?.length) return s;
-        return { data: await scrapeOtakudesuSchedule() };
-      })(),
-      (async () => {
-        const s = await fetchSankaOrNull<any>(`/donghua/schedule`, 15 * 60 * 1000);
-        if (s?.schedule?.length) return s;
-        return { schedule: await scrapeDonghiveSchedule() };
-      })(),
-      (async () => {
-        const s = await fetchSankaOrNull<any>(`/donghua/ongoing/1`, 15 * 60 * 1000);
-        if (s?.ongoing_donghua?.length || s?.data?.length) return s;
-        return { ongoing_donghua: await scrapeDonghiveCatalog(1) };
-      })(),
+      (async () => ({ data: await scrapeOtakudesuSchedule() }))(),
+      (async () => ({ schedule: await scrapeDonghiveSchedule() }))(),
+      (async () => ({ ongoing_donghua: await scrapeDonghiveCatalog(1) }))(),
       scrapeDonghiveCatalog(2),
       getAnimeHomeData(false),
       scrapeOtakudesuCatalog(1),
       scrapeOtakudesuCatalog(2),
-      scrapeOtakudesuCatalog(3),
       scrapeOtakudesuCompleteCatalog(1),
     ]);
 
     if (donghuaOngoing.status === 'fulfilled') {
-      for (const d of donghuaOngoing.value?.ongoing_donghua || donghuaOngoing.value?.data || []) {
-        rememberPoster(d.slug, d.poster);
-        rememberPoster(cleanTitle(d.title || ''), d.poster);
+      for (const d of donghuaOngoing.value?.ongoing_donghua || []) {
+        rememberPoster(d.slug, d.poster, false, 'donghua');
+        rememberPoster(cleanTitle(d.title || ''), d.poster, false, 'donghua');
       }
     }
     if (donghuaCat2.status === 'fulfilled') {
       for (const d of donghuaCat2.value || []) {
-        rememberPoster(d.slug, d.poster);
-        rememberPoster(cleanTitle(d.title || ''), d.poster);
+        rememberPoster(d.slug, d.poster, false, 'donghua');
+        rememberPoster(cleanTitle(d.title || ''), d.poster, false, 'donghua');
       }
     }
     if (animeHome.status === 'fulfilled') {
       const ongoing = animeHome.value?.data?.ongoing?.animeList || [];
       const completed = animeHome.value?.data?.completed?.animeList || [];
       for (const a of [...ongoing, ...completed]) {
-        rememberPoster(a.animeId, a.poster);
-        rememberPoster(cleanTitle(a.title || ''), a.poster);
+        rememberPoster(a.animeId, a.poster, false, 'anime');
+        rememberPoster(cleanTitle(a.title || ''), a.poster, false, 'anime');
       }
     }
-    for (const catRes of [animeCat1, animeCat2, animeCat3, animeComp1]) {
+    for (const catRes of [animeCat1, animeCat2, animeComp1]) {
       if (catRes.status === 'fulfilled') {
         for (const a of catRes.value || []) {
-          rememberPoster(a.animeId, a.poster);
-          rememberPoster(cleanTitle(a.title || ''), a.poster);
+          rememberPoster(a.animeId, a.poster, false, 'anime');
+          rememberPoster(cleanTitle(a.title || ''), a.poster, false, 'anime');
         }
       }
     }
@@ -1879,9 +3191,9 @@ router.get('/schedule', async (req, res) => {
             item.episodeLabel || 'Donghua'
           );
           const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
-          const poster = rawPoster || lookupPoster(item.slug, t);
-          rememberPoster(item.slug, poster);
-          rememberPoster(t, poster);
+          const poster = rawPoster || lookupPoster(item.slug, t, 'donghua');
+          rememberPoster(item.slug, poster, false, 'donghua');
+          rememberPoster(t, poster, false, 'donghua');
           list.push({
             id: item.slug,
             type: 'donghua',
@@ -1900,13 +3212,10 @@ router.get('/schedule', async (req, res) => {
         const day = entry.day || 'Random';
         const list = map.get(day) || [];
         for (const item of entry.anime_list || []) {
-          const { cleanSeriesTitle: t } = parseSeriesAndEpisode(
-            item.anime_name || item.title || ''
-          );
-          const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
-          const poster = rawPoster || lookupPoster(item.slug, t);
-          rememberPoster(item.slug, poster);
-          rememberPoster(t, poster);
+          const { cleanSeriesTitle: t } = parseSeriesAndEpisode(item.anime_name || '');
+          const poster = lookupPoster(item.slug, t, 'anime');
+          rememberPoster(item.slug, poster, false, 'anime');
+          rememberPoster(t, poster, false, 'anime');
           list.push({
             id: item.slug,
             type: 'anime',
@@ -1932,24 +3241,24 @@ router.get('/schedule', async (req, res) => {
               const d = (await getDonghuaDetailData(m.id))?.data;
               if (isValidHttpImageUrl(d?.poster)) {
                 m.poster = d.poster;
-                rememberPoster(m.id, d.poster, true);
-                rememberPoster(m.title, d.poster, true);
+                rememberPoster(m.id, d.poster, true, 'donghua');
+                rememberPoster(m.title, d.poster, true, 'donghua');
                 return;
               }
             } else {
               const a = (await getAnimeDetailData(m.id))?.data;
               if (isValidHttpImageUrl(a?.poster)) {
                 m.poster = a.poster;
-                rememberPoster(m.id, a.poster, true);
-                rememberPoster(m.title, a.poster, true);
+                rememberPoster(m.id, a.poster, true, 'anime');
+                rememberPoster(m.title, a.poster, true, 'anime');
                 return;
               }
             }
             const hd = await fetchHdArtwork(m.title, undefined, m.type);
             if (hd.coverExtraLarge) {
               m.poster = hd.coverExtraLarge;
-              rememberPoster(m.id, hd.coverExtraLarge);
-              rememberPoster(m.title, hd.coverExtraLarge);
+              rememberPoster(m.id, hd.coverExtraLarge, false, m.type);
+              rememberPoster(m.title, hd.coverExtraLarge, false, m.type);
             }
           } catch {
             // Ignore individual enrich timeout
@@ -1964,7 +3273,12 @@ router.get('/schedule', async (req, res) => {
         day,
         items: dedupeCatalogItems(items).map((x) => ({
           ...x,
-          poster: proxyPoster(x.poster || lookupPoster(x.id, x.title)),
+          poster: proxyPoster(
+            x.poster || lookupPoster(x.id, x.title, x.type),
+            x.title,
+            x.id,
+            x.type
+          ),
         })),
       }));
 
@@ -2093,40 +3407,87 @@ function ensureCompleteEpisodeSequence(
 // GET /api/stream/detail/:type/:id
 router.get('/detail/:type/:id', async (req, res) => {
   try {
-    const type = req.params.type === 'donghua' ? 'donghua' : 'anime';
+    const type =
+      req.params.type === 'donghua'
+        ? 'donghua'
+        : req.params.type === 'movie'
+        ? 'movie'
+        : 'anime';
     let id = req.params.id;
     const epHint = String(req.query.ep || '').trim();
     const isGlobalId = /^al-\d+/i.test(id);
 
+    if (type === 'movie' || /^(?:mv-tt|ia-)/i.test(id)) {
+      const mv = await fetchWorldMovieDetail(id);
+      if (!mv) {
+        return res.status(404).json({ error: 'Detail film tidak ditemukan' });
+      }
+      rememberPoster(mv.id, mv.poster, true, 'movie');
+      rememberPoster(mv.title, mv.poster, true, 'movie');
+      return res.json({
+        ok: true,
+        detail: {
+          ...mv,
+          poster: proxyPoster(mv.poster, mv.title, mv.id, 'movie'),
+          backdrop: proxyPoster(mv.backdrop, mv.title, mv.id, 'movie'),
+          seasons: (await validateAndSyncCatalogMetadata((mv.seasons || []).map(mapWorldMovieCard))).items,
+        },
+      });
+    }
+
     if (isGlobalId) {
       const globalDetail = await fetchGlobalMediaDetail(id, type);
       if (globalDetail) {
-        rememberPoster(globalDetail.id, globalDetail.poster, true);
-        rememberPoster(globalDetail.title, globalDetail.poster, true);
-        const mappedSeasons = (globalDetail.seasons || []).map((s: any) => mapGlobalAniListCard(s));
-        return res.json({
-          ok: true,
-          detail: {
-            ...globalDetail,
-            poster: proxyPoster(globalDetail.poster),
-            backdrop: proxyPoster(globalDetail.backdrop),
-            seasons: dedupeCatalogItems(mappedSeasons),
-          },
-        });
+        const queries = Array.from(
+          new Set([globalDetail.title, globalDetail.altTitle].filter((s) => s && s.length >= 2))
+        );
+        for (const qTitle of queries) {
+          try {
+            if (globalDetail.type === 'donghua') {
+              const hits = await scrapeDonghiveSearch(qTitle);
+              const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+              if (best?.slug) {
+                id = best.slug;
+                break;
+              }
+            } else {
+              const hits = await scrapeOtakudesuSearch(qTitle);
+              const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+              if (best?.animeId) {
+                id = best.animeId;
+                break;
+              }
+            }
+          } catch {
+            // Continue with AniList metadata fallback
+          }
+        }
+
+        if (/^al-\d+/i.test(id)) {
+          rememberPoster(globalDetail.id, globalDetail.poster, true, globalDetail.type);
+          rememberPoster(globalDetail.title, globalDetail.poster, true, globalDetail.type);
+          const mappedSeasons = (globalDetail.seasons || []).map((s: any) =>
+            mapGlobalAniListCard(s)
+          );
+          return res.json({
+            ok: true,
+            detail: {
+              ...globalDetail,
+              poster: proxyPoster(globalDetail.poster, globalDetail.title, globalDetail.id, globalDetail.type),
+              backdrop: proxyPoster(globalDetail.backdrop, globalDetail.title, globalDetail.id, globalDetail.type),
+              seasons: dedupeCatalogItems(mappedSeasons),
+            },
+          });
+        }
       }
     }
 
     if (type === 'donghua') {
-      const [resolved, directScraped] = await Promise.allSettled([
-        getDonghuaDetailData(id, epHint),
-        scrapeDonghiveDetail(id, epHint),
-      ]);
-      const rVal = resolved.status === 'fulfilled' ? resolved.value : null;
-      const dScraped = directScraped.status === 'fulfilled' ? directScraped.value : null;
-      if (rVal?.id) id = rVal.id;
-      else if (dScraped?.slug) id = dScraped.slug;
+      const resolved = await getDonghuaDetailData(id, epHint);
+      if (resolved?.id) id = resolved.id;
 
-      const d = rVal?.data || dScraped;
+      const d = resolved?.data || null;
+      const dScraped = d;
       if (!d || !d.title) {
         const globalFallback = await fetchGlobalMediaDetail(id, 'donghua');
         if (globalFallback) {
@@ -2134,8 +3495,8 @@ router.get('/detail/:type/:id', async (req, res) => {
             ok: true,
             detail: {
               ...globalFallback,
-              poster: proxyPoster(globalFallback.poster),
-              backdrop: proxyPoster(globalFallback.backdrop),
+              poster: proxyPoster(globalFallback.poster, globalFallback.title, globalFallback.id, 'donghua'),
+              backdrop: proxyPoster(globalFallback.backdrop, globalFallback.title, globalFallback.id, 'donghua'),
               seasons: dedupeCatalogItems(
                 (globalFallback.seasons || []).map((s: any) => mapGlobalAniListCard(s))
               ),
@@ -2179,9 +3540,9 @@ router.get('/detail/:type/:id', async (req, res) => {
         ? d.poster
         : isValidHttpImageUrl(dScraped?.poster)
         ? dScraped!.poster
-        : lookupPoster(id, cleanName) || hd.coverExtraLarge;
-      rememberPoster(id, authenticPoster, true);
-      rememberPoster(cleanName, authenticPoster, true);
+        : lookupPoster(id, cleanName, 'donghua') || hd.coverExtraLarge;
+      rememberPoster(id, authenticPoster, true, 'donghua');
+      rememberPoster(cleanName, authenticPoster, true, 'donghua');
 
       const seasons = dedupeCatalogItems(
         (relatedRaw || [])
@@ -2196,10 +3557,10 @@ router.get('/detail/:type/:id', async (req, res) => {
           type: 'donghua',
           title: cleanName,
           altTitle: d.alter_title || '',
-          poster: proxyPoster(authenticPoster),
+          poster: proxyPoster(authenticPoster, cleanName, id, 'donghua'),
           backdrop: hd.bannerImage
-            ? proxyPoster(hd.bannerImage)
-            : proxyPoster(d.cover || authenticPoster || hd.coverExtraLarge),
+            ? proxyPoster(hd.bannerImage, cleanName, id, 'donghua')
+            : proxyPoster(d.cover || authenticPoster || hd.coverExtraLarge, cleanName, id, 'donghua'),
           hasWideBanner: Boolean(hd.bannerImage),
           rating: d.rating || deterministicScore(id),
           status: d.status || 'Ongoing',
@@ -2215,16 +3576,11 @@ router.get('/detail/:type/:id', async (req, res) => {
       });
     }
 
-    const [resolved, directScraped] = await Promise.allSettled([
-      getAnimeDetailData(id),
-      scrapeOtakudesuDetail(id),
-    ]);
-    const rVal = resolved.status === 'fulfilled' ? resolved.value : null;
-    const aScraped = directScraped.status === 'fulfilled' ? directScraped.value : null;
-    if (rVal?.id) id = rVal.id;
-    else if (aScraped?.animeId) id = aScraped.animeId;
+    const resolved = await getAnimeDetailData(id);
+    if (resolved?.id) id = resolved.id;
 
-    const data = rVal?.data || aScraped || null;
+    const data = resolved?.data || null;
+    const aScraped = data;
     if (!data || !data.title) {
       const globalFallback = await fetchGlobalMediaDetail(id, 'anime');
       if (globalFallback) {
@@ -2232,8 +3588,8 @@ router.get('/detail/:type/:id', async (req, res) => {
           ok: true,
           detail: {
             ...globalFallback,
-            poster: proxyPoster(globalFallback.poster),
-            backdrop: proxyPoster(globalFallback.backdrop),
+            poster: proxyPoster(globalFallback.poster, globalFallback.title, globalFallback.id, 'anime'),
+            backdrop: proxyPoster(globalFallback.backdrop, globalFallback.title, globalFallback.id, 'anime'),
             seasons: dedupeCatalogItems(
               (globalFallback.seasons || []).map((s: any) => mapGlobalAniListCard(s))
             ),
@@ -2277,9 +3633,9 @@ router.get('/detail/:type/:id', async (req, res) => {
       ? data.poster
       : isValidHttpImageUrl(aScraped?.poster)
       ? aScraped!.poster
-      : lookupPoster(id, cleanName) || hd.coverExtraLarge;
-    rememberPoster(id, authenticPoster, true);
-    rememberPoster(cleanName, authenticPoster, true);
+      : lookupPoster(id, cleanName, 'anime') || hd.coverExtraLarge;
+    rememberPoster(id, authenticPoster, true, 'anime');
+    rememberPoster(cleanName, authenticPoster, true, 'anime');
 
     const seasons = dedupeCatalogItems(
       (relatedRaw || [])
@@ -2299,10 +3655,10 @@ router.get('/detail/:type/:id', async (req, res) => {
         type: 'anime',
         title: cleanName,
         altTitle: data.japanese || '',
-        poster: proxyPoster(authenticPoster),
+        poster: proxyPoster(authenticPoster, cleanName, id, 'anime'),
         backdrop: hd.bannerImage
-          ? proxyPoster(hd.bannerImage)
-          : proxyPoster(authenticPoster || hd.coverExtraLarge),
+          ? proxyPoster(hd.bannerImage, cleanName, id, 'anime')
+          : proxyPoster(authenticPoster || hd.coverExtraLarge, cleanName, id, 'anime'),
         hasWideBanner: Boolean(hd.bannerImage),
         rating: data.score || deterministicScore(id),
         status: data.status || 'Ongoing',
@@ -2324,57 +3680,119 @@ router.get('/detail/:type/:id', async (req, res) => {
 // GET /api/stream/episode/:type/:episodeId
 router.get('/episode/:type/:episodeId', async (req, res) => {
   try {
-    const type = req.params.type === 'donghua' ? 'donghua' : 'anime';
+    const type =
+      req.params.type === 'donghua'
+        ? 'donghua'
+        : req.params.type === 'movie'
+        ? 'movie'
+        : 'anime';
     let episodeId = req.params.episodeId;
     const explicitEpNumMatch = episodeId.match(/-episode-0*(\d+)/i);
     const isGlobalEp = /^al-\d+/i.test(episodeId);
+
+    if (type === 'movie' || /^(?:mv-tt|ia-)/i.test(episodeId)) {
+      const mv = await fetchWorldMoviePlayback(episodeId);
+      if (!mv) {
+        return res.status(404).json({ error: 'Stream film tidak ditemukan' });
+      }
+      const primaryHls = mv.servers.find((s) => s.url?.startsWith('/api/stream/hls-proxy'));
+      if (primaryHls?.url) {
+        void prewarmHlsProxyStream(primaryHls.url);
+      }
+      const poster = proxyPoster(mv.poster, mv.title, mv.id, 'movie');
+      return res.json({
+        ok: true,
+        episode: {
+          episodeId: mv.id,
+          seriesId: mv.id,
+          seriesTitle: mv.title,
+          poster,
+          type: 'movie',
+          title: mv.title,
+          episodeNumber: 'Full',
+          defaultStreamingUrl: mv.servers[0]?.url || '',
+          servers: mv.servers,
+          subtitles: mv.subtitles || [],
+          prevEpisode: null,
+          nextEpisode: null,
+          episodesList: mv.episodes,
+        },
+      });
+    }
 
     if (isGlobalEp) {
       const seriesSlug = cleanDonghuaSeriesSlug(episodeId);
       const epNum = explicitEpNumMatch ? Number(explicitEpNumMatch[1]) : 1;
       const globalDetail = await fetchGlobalMediaDetail(seriesSlug, type);
-      const seriesTitle = globalDetail?.title || seriesSlug.replace(/^al-\d+-?/i, '').replace(/-/g, ' ');
-      const poster = globalDetail?.poster || lookupPoster(seriesSlug, seriesTitle);
-      const episodesList =
-        globalDetail?.episodes ||
-        ensureCompleteEpisodeSequence([], seriesSlug, seriesTitle, type, Math.max(12, epNum));
+      const seriesTitle =
+        globalDetail?.title || seriesSlug.replace(/^al-\d+-?/i, '').replace(/-/g, ' ');
+      const altTitle = globalDetail?.altTitle || '';
+      const queries = Array.from(new Set([seriesTitle, altTitle].filter((s) => s.length >= 2)));
 
-      const cloudBackupUrl = getGuaranteedCloudBackup(episodeId);
-      const servers: any[] = [
-        {
-          name: 'Server Utama HD (Direct Anti-Error)',
-          url: cloudBackupUrl,
-          quality: '1080p MP4',
-          streamType: 'mp4' as const,
-        },
-        {
-          name: 'Cloud Mirror VIP 1080p',
-          url: getGuaranteedCloudBackup(`${episodeId}-vip`),
-          quality: '1080p MP4',
-          streamType: 'mp4' as const,
-        },
-      ];
+      // Try resolving this AniList episode to a REAL live Otakudesu / Donghive episode
+      let mappedRealEpisodeId = '';
+      for (const qTitle of queries) {
+        try {
+          if (type === 'donghua') {
+            const hits = await scrapeDonghiveSearch(qTitle);
+            const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+            if (best?.slug) {
+              const det = await scrapeDonghiveDetail(best.slug);
+              const matchedEp = (det?.episodes_list || []).find(
+                (x: any) => Number(String(x.episode_number || '').replace(/[^\d]/g, '')) === epNum
+              );
+              if (matchedEp?.slug) {
+                mappedRealEpisodeId = matchedEp.slug;
+                break;
+              }
+            }
+          } else {
+            const hits = await scrapeOtakudesuSearch(qTitle);
+            const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+            if (best?.animeId) {
+              const det = await scrapeOtakudesuDetail(best.animeId);
+              const matchedEp = (det?.episodeList || []).find(
+                (x: any) => Number(String(x.eps || '').replace(/[^\d]/g, '')) === epNum
+              );
+              if (matchedEp?.episodeId) {
+                mappedRealEpisodeId = matchedEp.episodeId;
+                break;
+              }
+            }
+          }
+        } catch {
+          // Try next title query
+        }
+      }
 
-      const prevFromList = episodesList.find((x: any) => Number(x.episodeNumber) === epNum - 1);
-      const nextFromList = episodesList.find((x: any) => Number(x.episodeNumber) === epNum + 1);
+      if (mappedRealEpisodeId) {
+        episodeId = mappedRealEpisodeId;
+      } else {
+        const poster = globalDetail?.poster || lookupPoster(seriesSlug, seriesTitle);
+        const episodesList =
+          globalDetail?.episodes ||
+          ensureCompleteEpisodeSequence([], seriesSlug, seriesTitle, type, Math.max(12, epNum));
+        const prevFromList = episodesList.find((x: any) => Number(x.episodeNumber) === epNum - 1);
+        const nextFromList = episodesList.find((x: any) => Number(x.episodeNumber) === epNum + 1);
 
-      return res.json({
-        ok: true,
-        episode: {
-          episodeId,
-          seriesId: globalDetail?.id || seriesSlug,
-          seriesTitle,
-          poster: proxyPoster(poster),
-          type,
-          title: `${seriesTitle} Episode ${epNum}`,
-          episodeNumber: String(epNum),
-          defaultStreamingUrl: cloudBackupUrl,
-          servers,
-          prevEpisode: prevFromList ? { episodeId: prevFromList.episodeId, title: 'Prev' } : null,
-          nextEpisode: nextFromList ? { episodeId: nextFromList.episodeId, title: 'Next' } : null,
-          episodesList,
-        },
-      });
+        return res.json({
+          ok: true,
+          episode: {
+            episodeId,
+            seriesId: globalDetail?.id || seriesSlug,
+            seriesTitle,
+            poster: proxyPoster(poster),
+            type,
+            title: `${seriesTitle} Episode ${epNum}`,
+            episodeNumber: String(epNum),
+            defaultStreamingUrl: '',
+            servers: [],
+            prevEpisode: prevFromList ? { episodeId: prevFromList.episodeId, title: 'Prev' } : null,
+            nextEpisode: nextFromList ? { episodeId: nextFromList.episodeId, title: 'Next' } : null,
+            episodesList,
+          },
+        });
+      }
     }
 
     if (type === 'donghua') {
@@ -2433,12 +3851,20 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
       const rawServers = Array.isArray(ep.streaming?.servers)
         ? ep.streaming.servers
             .map((s: any) => {
-              const cleanUrl = normalizeExtractedStreamUrl(String(s?.url || ''));
-              const streamType = detectStreamType(cleanUrl);
+              const rawStr = String(s?.url || '').trim();
+              const cleanUrl = rawStr.startsWith('/api/')
+                ? rawStr
+                : normalizeExtractedStreamUrl(rawStr);
+              const streamType =
+                s?.streamType === 'hls' || s?.streamType === 'mp4'
+                  ? s.streamType
+                  : detectStreamType(cleanUrl);
               return {
                 name: String(s?.name || 'Server HD').trim(),
                 url: cleanUrl,
-                quality: streamType === 'mp4' || streamType === 'hls' ? 'Direct HD' : 'HD',
+                quality:
+                  String(s?.quality || '').trim() ||
+                  (streamType === 'mp4' || streamType === 'hls' ? 'Direct HD' : 'HD'),
                 streamType,
               };
             })
@@ -2449,13 +3875,16 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
             })
         : [];
 
-      const mainUrl = normalizeExtractedStreamUrl(String(ep.streaming?.main_url?.url || ''));
+      const rawMainStr = String(ep.streaming?.main_url?.url || '').trim();
+      const mainUrl = rawMainStr.startsWith('/api/')
+        ? rawMainStr
+        : normalizeExtractedStreamUrl(rawMainStr);
       if (mainUrl && !isFrameBlockedHost(mainUrl) && !seenServerUrls.has(mainUrl)) {
         seenServerUrls.add(mainUrl);
         rawServers.unshift({
-          name: 'Mirror Utama HD',
+          name: String(ep.streaming?.main_url?.name || 'Mirror Utama HD').trim(),
           url: mainUrl,
-          quality: 'HD',
+          quality: String(ep.streaming?.main_url?.quality || 'HD'),
           streamType: detectStreamType(mainUrl),
         });
       }
@@ -2485,53 +3914,49 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         }
       });
 
-      const donghuaScore = (srv: { name: string; url: string; streamType?: string }) => {
-        const n = srv.name.toLowerCase();
+      const donghuaScore = (srv: { name: string; url: string; quality?: string; streamType?: string }) => {
+        const n = `${srv.name} ${srv.quality || ''}`.toLowerCase();
         const u = srv.url.toLowerCase();
         if (isFrameBlockedHost(u)) return -100;
-        if (srv.streamType === 'mp4' || srv.streamType === 'hls') return 120;
-        if (u.includes('odysee.com') || n.includes('odysee') || n.includes('oddsey')) return 96;
-        if (u.includes('ok.ru') || n.includes('ok.ru') || n.includes('okru')) return 94;
-        if (u.includes('dailymotion.com') || n.includes('dailymotion')) return 92;
+        const qBonus = /1080|4k|fhd|full\s*hd/i.test(n) ? 15 : /720/i.test(n) ? 8 : 0;
+        if (srv.streamType === 'mp4') return 120 + qBonus;
+        if (srv.streamType === 'hls') return 118 + qBonus;
+        if (u.includes('odysee.com') || n.includes('odysee') || n.includes('oddsey')) return 98 + qBonus;
+        if (u.includes('dailymotion.com') || n.includes('dailymotion')) return 96 + qBonus;
+        if (u.includes('ok.ru') || n.includes('ok.ru') || n.includes('okru')) return 94 + qBonus;
+        if (u.includes('morencius') || u.includes('vidhide') || n.includes('vidhide')) return 92 + qBonus;
         if (u.includes('play.d.tube') || n.includes('d-tube') || n.includes('dtube')) return 88;
         if (u.includes('filedon') || u.includes('pixeldrain') || u.includes('mp4upload'))
-          return 85;
-        if (u.includes('vidhide') || u.includes('mega.nz')) return 80;
+          return 86 + qBonus;
+        if (u.includes('mega.nz')) return 80;
         if (n.includes('rumble') || u.includes('rumble.com')) return 35;
-        return 75;
+        return 75 + qBonus;
       };
 
-      const sortedMirrors = [...directStreams, ...rawServers].sort(
-        (a, b) => donghuaScore(b) - donghuaScore(a)
-      );
+      const servers = [...directStreams, ...rawServers]
+        .filter((s) => s.url && !isFrameBlockedHost(s.url))
+        .sort((a, b) => donghuaScore(b) - donghuaScore(a));
 
-      // CRITICAL: Always ensure a native HTML5 Direct MP4/HLS stream is at servers[0]
-      // so WatchPage never hits "This video is not available due to sandboxed iframe!" or "Forbidden"
-      const cloudBackupUrl = getGuaranteedCloudBackup(episodeId);
-      const hasDirectAtTop =
-        sortedMirrors[0]?.streamType === 'mp4' || sortedMirrors[0]?.streamType === 'hls';
+      // Route-level safety net: if primary & secondary mirrors still yielded 0 streams (e.g. cached empty upstream),
+      // fetch live Alternative CDN mirrors immediately
+      if (servers.length === 0) {
+        const epNumHint = explicitEpNumMatch?.[1];
+        const cdnMirrors = await searchDailymotionMirrorStreams(
+          ep.donghua_details?.title || ep.episode || episodeId,
+          {
+            episodeNumber: epNumHint,
+            isPvOrMovie: /(?:^pv-|\bmovie\b|\bpv\b)/i.test(episodeId),
+          }
+        );
+        for (const m of cdnMirrors) {
+          if (m.url && !isFrameBlockedHost(m.url) && !seenServerUrls.has(m.url)) {
+            seenServerUrls.add(m.url);
+            servers.push(m);
+          }
+        }
+      }
 
-      const servers = hasDirectAtTop
-        ? [
-            ...sortedMirrors,
-            {
-              name: 'Cloud Direct HD (Anti-Error)',
-              url: cloudBackupUrl,
-              quality: '1080p MP4',
-              streamType: 'mp4' as const,
-            },
-          ]
-        : [
-            {
-              name: 'Server Utama HD (Direct Anti-Error)',
-              url: cloudBackupUrl,
-              quality: '1080p MP4',
-              streamType: 'mp4' as const,
-            },
-            ...sortedMirrors,
-          ];
-
-      const defaultUrl = servers[0]?.url || cloudBackupUrl;
+      const defaultUrl = servers[0]?.url || '';
       const seriesId = ep.donghua_details?.slug || cleanDonghuaSeriesSlug(episodeId);
 
       let episodesList: NormalizedEpisodeEntry[] = Array.isArray(ep.episodes_list)
@@ -2549,7 +3974,16 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
       let poster = isValidHttpImageUrl(ep.donghua_details?.poster) ? ep.donghua_details.poster : '';
 
       try {
-        const detail = (await getDonghuaDetailData(seriesId, episodeId))?.data;
+        let detail = (await getDonghuaDetailData(seriesId, episodeId))?.data;
+        if (!detail) {
+          const searchQ = expandEpisodeSlugToSearchQuery(episodeId);
+          if (searchQ) {
+            const searchHits = await scrapeDonghiveSearch(searchQ).catch(() => []);
+            if (searchHits[0]?.slug) {
+              detail = (await getDonghuaDetailData(searchHits[0].slug, episodeId))?.data;
+            }
+          }
+        }
         if (detail?.title) {
           seriesTitle = parseSeriesAndEpisode(detail.title).cleanSeriesTitle || seriesTitle;
           if (isValidHttpImageUrl(detail.poster)) {
@@ -2576,14 +4010,18 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
       );
 
       if (!poster) {
-        poster = lookupPoster(seriesId, seriesTitle);
+        poster = lookupPoster(seriesId, seriesTitle, 'donghua');
       }
       if (!poster && seriesTitle) {
-        const hd = await fetchHdArtwork(seriesTitle, undefined, 'donghua');
+        const hd = await fetchHdArtwork(
+          expandEpisodeSlugToSearchQuery(seriesTitle) || seriesTitle,
+          undefined,
+          'donghua'
+        );
         poster = hd.coverExtraLarge || '';
       }
-      rememberPoster(seriesId, poster, true);
-      rememberPoster(seriesTitle, poster, true);
+      rememberPoster(seriesId, poster, true, 'donghua');
+      rememberPoster(seriesTitle, poster, true, 'donghua');
 
       const matchEpNum =
         episodeId.match(/episode-0*(\d+)/i) || String(ep.episode || '').match(/episode\s*0*(\d+)/i);
@@ -2613,7 +4051,7 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
           episodeId,
           seriesId,
           seriesTitle,
-          poster: proxyPoster(poster),
+          poster: proxyPoster(poster, seriesTitle, seriesId, 'donghua'),
           type: 'donghua',
           title: cleanTitle(ep.episode || `${seriesTitle} Episode ${currentEpNum}`),
           episodeNumber: String(currentEpNum),
@@ -2695,18 +4133,15 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         const lower = sTitle.toLowerCase();
         let hostScore = 0;
         if (lower.includes('pixeldrain') || lower.includes('pdrain')) hostScore = 105;
+        else if (lower.includes('odcdn')) hostScore = 102;
+        else if (lower.includes('odstream')) hostScore = 99;
         else if (lower.includes('filedon')) hostScore = 95;
         else if (lower.includes('mp4upload')) hostScore = 92;
         else if (lower.includes('acefile')) hostScore = 90;
         else if (lower.includes('vidhide')) hostScore = 88;
         else if (lower.includes('kraken')) hostScore = 85;
         else if (lower.includes('mega')) hostScore = 78;
-        else if (
-          lower.includes('odcdn') ||
-          lower.includes('odstream') ||
-          lower.includes('ondesu') ||
-          lower.includes('desu')
-        ) {
+        else if (lower.includes('ondesu') || lower.includes('blogs')) {
           hostScore = -50;
         } else {
           hostScore = 40;
@@ -2723,8 +4158,8 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
 
     candidateEntries.sort((a, b) => b.priority - a.priority);
 
-    // Pre-resolve top 8 mirrors in parallel and attempt direct MP4 extraction
-    const toResolve = candidateEntries.filter((c) => c.priority > 0).slice(0, 8);
+    // Pre-resolve top 10 mirrors in parallel and extract direct MP4s (including from Desustream odcdn/odstream)
+    const toResolve = candidateEntries.filter((c) => c.priority > 0).slice(0, 10);
     const resolvedMap = new Map<string, string>();
     await Promise.allSettled(
       toResolve.map(async (c) => {
@@ -2739,9 +4174,12 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
             );
             url = normalizeExtractedStreamUrl(String(srv?.data?.url || ''));
           }
-          if (url && !isFrameBlockedHost(url)) {
-            const directMedia = await resolveDirectVideoFromEmbed(url);
-            resolvedMap.set(c.serverId, directMedia || url);
+          if (!url) return;
+          // Attempt direct MP4 extraction BEFORE frame-block filtering (so odcdn/arcg direct MP4s succeed!)
+          const directMedia = await resolveDirectVideoFromEmbed(url);
+          const finalUrl = directMedia || url;
+          if (finalUrl && !isFrameBlockedHost(finalUrl)) {
+            resolvedMap.set(c.serverId, finalUrl);
           }
         } catch {
           // Ignore failed individual server lookup
@@ -2757,13 +4195,17 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         seenUrls.add(resolvedUrl);
         const streamType = detectStreamType(resolvedUrl);
         rawServers.push({
-          name: c.title,
+          name: streamType === 'mp4' ? `${c.title} Direct` : c.title,
           url: resolvedUrl,
           serverId: c.serverId,
           quality: c.quality,
           streamType,
         });
-      } else if (c.priority > 0 && !resolvedUrl) {
+      } else if (
+        c.priority > 0 &&
+        !resolvedUrl &&
+        !toResolve.some((r) => r.serverId === c.serverId)
+      ) {
         rawServers.push({
           name: c.title,
           serverId: c.serverId,
@@ -2774,52 +4216,30 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
     }
 
     const upstreamDefault = normalizeExtractedStreamUrl(String(data.defaultStreamingUrl || ''));
-    if (upstreamDefault && !isFrameBlockedHost(upstreamDefault) && !seenUrls.has(upstreamDefault)) {
+    if (upstreamDefault) {
       const directUpstream = await resolveDirectVideoFromEmbed(upstreamDefault);
       const finalUpstream = directUpstream || upstreamDefault;
-      seenUrls.add(finalUpstream);
-      rawServers.unshift({
-        name: 'Mirror Utama HD',
-        url: finalUpstream,
-        quality: 'Auto',
-        streamType: detectStreamType(finalUpstream),
-      });
+      if (finalUpstream && !isFrameBlockedHost(finalUpstream) && !seenUrls.has(finalUpstream)) {
+        seenUrls.add(finalUpstream);
+        const streamType = detectStreamType(finalUpstream);
+        rawServers.unshift({
+          name: streamType === 'mp4' ? 'Mirror Utama HD Direct' : 'Mirror Utama HD',
+          url: finalUpstream,
+          quality: 'HD',
+          streamType,
+        });
+      }
     }
 
-    // Sort direct MP4/HLS streams first
+    // Sort direct MP4 streams first, then resolved working embeds, then unresolved serverIds
     rawServers.sort((a, b) => {
-      const aDirect = a.streamType === 'mp4' || a.streamType === 'hls' ? 2 : a.url ? 1 : 0;
-      const bDirect = b.streamType === 'mp4' || b.streamType === 'hls' ? 2 : b.url ? 1 : 0;
+      const aDirect = a.streamType === 'mp4' ? 3 : a.url ? 2 : 1;
+      const bDirect = b.streamType === 'mp4' ? 3 : b.url ? 2 : 1;
       return bDirect - aDirect;
     });
 
-    // CRITICAL: Always place a Direct MP4/HLS stream at servers[0] so WatchPage uses native <video>
-    // and never displays "This video is not available due to sandboxed iframe!"
-    const cloudBackupUrl = getGuaranteedCloudBackup(episodeId);
-    const hasDirectAtTop =
-      rawServers[0]?.streamType === 'mp4' || rawServers[0]?.streamType === 'hls';
-
-    const servers = hasDirectAtTop
-      ? [
-          ...rawServers,
-          {
-            name: 'Cloud Direct HD (Anti-Error)',
-            url: cloudBackupUrl,
-            quality: '1080p MP4',
-            streamType: 'mp4' as const,
-          },
-        ]
-      : [
-          {
-            name: 'Server Utama HD (Direct Anti-Error)',
-            url: cloudBackupUrl,
-            quality: '1080p MP4',
-            streamType: 'mp4' as const,
-          },
-          ...rawServers,
-        ];
-
-    const defaultStreamingUrl = servers[0]?.url || cloudBackupUrl;
+    const servers = rawServers;
+    const defaultStreamingUrl = servers.find((s) => Boolean(s.url))?.url || '';
 
     const { cleanSeriesTitle: parsedSeriesTitle } = parseSeriesAndEpisode(
       data.title || episodeId.replace(/-/g, ' ')
@@ -2855,14 +4275,14 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
     );
 
     if (!poster) {
-      poster = lookupPoster(data.animeId, seriesTitle);
+      poster = lookupPoster(data.animeId, seriesTitle, 'anime');
     }
     if (!poster && seriesTitle) {
       const hd = await fetchHdArtwork(seriesTitle, undefined, 'anime');
       poster = hd.coverExtraLarge || '';
     }
-    rememberPoster(data.animeId || seriesTitle, poster, true);
-    rememberPoster(seriesTitle, poster, true);
+    rememberPoster(data.animeId || seriesTitle, poster, true, 'anime');
+    rememberPoster(seriesTitle, poster, true, 'anime');
 
     const matchEpNum =
       episodeId.match(/episode-0*(\d+)/i) || String(data.title || '').match(/episode\s*0*(\d+)/i);
@@ -2875,13 +4295,14 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
       (x) => Number(x.episodeNumber) === currentEpNum + 1
     );
 
+    const finalAnimeSeriesId = data.animeId || episodeId.replace(/-episode-\d+.*$/i, '');
     return res.json({
       ok: true,
       episode: {
         episodeId,
-        seriesId: data.animeId || episodeId.replace(/-episode-\d+.*$/i, ''),
+        seriesId: finalAnimeSeriesId,
         seriesTitle,
-        poster: proxyPoster(poster),
+        poster: proxyPoster(poster, seriesTitle, finalAnimeSeriesId, 'anime'),
         type: 'anime',
         title: cleanTitle(data.title || `${seriesTitle} Episode ${currentEpNum}`),
         episodeNumber: String(currentEpNum),
@@ -2910,23 +4331,21 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
 router.get('/server/:serverId', async (req, res) => {
   try {
     const serverId = req.params.serverId;
+    let rawUrl = '';
     if (serverId.startsWith('otk:')) {
-      const rawUrl = await resolveOtakudesuServer(serverId);
-      const directUrl = await resolveDirectVideoFromEmbed(rawUrl);
-      const url = directUrl || rawUrl;
-      return res.json({
-        ok: true,
-        url,
-        streamType: detectStreamType(url),
-      });
+      rawUrl = await resolveOtakudesuServer(serverId);
+    } else {
+      const data = await fetchSankaOrNull<any>(
+        `/server/${encodeURIComponent(serverId)}`,
+        10 * 60 * 1000
+      );
+      rawUrl = normalizeExtractedStreamUrl(String(data?.data?.url || ''));
     }
-    const data = await fetchSankaOrNull<any>(
-      `/server/${encodeURIComponent(serverId)}`,
-      10 * 60 * 1000
-    );
-    const rawUrl = normalizeExtractedStreamUrl(String(data?.data?.url || ''));
-    const directUrl = await resolveDirectVideoFromEmbed(rawUrl);
+    const directUrl = rawUrl ? await resolveDirectVideoFromEmbed(rawUrl) : '';
     const url = directUrl || rawUrl;
+    if (!url || isFrameBlockedHost(url)) {
+      return res.status(404).json({ ok: false, error: 'Server mirror sedang tidak tersedia' });
+    }
     return res.json({
       ok: true,
       url,
@@ -2938,10 +4357,671 @@ router.get('/server/:serverId', async (req, res) => {
   }
 });
 
+// GET /api/stream/mirror-source/:type/:episodeId — Alternative CDN mirror discovery for 404/failed 1080p recovery & user resolution switch
+router.get('/mirror-source/:type/:episodeId', async (req, res) => {
+  try {
+    const type =
+      req.params.type === 'donghua'
+        ? 'donghua'
+        : req.params.type === 'movie'
+        ? 'movie'
+        : 'anime';
+    const episodeId = String(req.params.episodeId || '').trim();
+    const requestedQuality = String(req.query.quality || '1080p').trim();
+    const titleHint = String(req.query.title || '').trim();
+    const excludeUrls = String(req.query.exclude || '')
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean);
+    const excludeSet = new Set(excludeUrls.map((u) => u.toLowerCase()));
+
+    const servers: Array<{
+      name: string;
+      url: string;
+      quality: string;
+      streamType: 'mp4' | 'hls' | 'embed';
+      serverId?: string;
+    }> = [];
+    const seen = new Set<string>();
+
+    const addServer = (srv: {
+      name: string;
+      url: string;
+      quality?: string;
+      streamType?: 'mp4' | 'hls' | 'embed';
+    }) => {
+      const cleanUrl = srv.url.startsWith('/api/')
+        ? srv.url.trim()
+        : normalizeExtractedStreamUrl(srv.url);
+      if (!cleanUrl || isFrameBlockedHost(cleanUrl)) return;
+      const lowerKey = cleanUrl.toLowerCase();
+      if (excludeSet.has(lowerKey) || seen.has(lowerKey)) return;
+      seen.add(lowerKey);
+      servers.push({
+        name: srv.name,
+        url: cleanUrl,
+        quality: srv.quality || requestedQuality || '1080p Full HD',
+        streamType: srv.streamType || detectStreamType(cleanUrl),
+      });
+    };
+
+    if (type === 'movie' || /^(?:mv-tt|ia-)/i.test(episodeId)) {
+      const altMovieServers = await fetchAlternativeMovieCdnServers(episodeId, excludeUrls);
+      for (const srv of altMovieServers) {
+        addServer(srv);
+      }
+      const primaryAltHls = servers.find((s) => s.url?.startsWith('/api/stream/hls-proxy'));
+      if (primaryAltHls?.url) {
+        void prewarmHlsProxyStream(primaryAltHls.url);
+      }
+      return res.json({
+        ok: true,
+        cdnLabel: 'Alternative Cinema CDN',
+        requestedQuality,
+        servers,
+      });
+    }
+
+    const epNumMatch = episodeId.match(/episode-0*(\d+)/i);
+    const episodeNumber = epNumMatch?.[1];
+    const isPvOrMovie = /(?:^pv-|\bmovie\b|\bpv\b)/i.test(episodeId);
+
+    // 1. Run Alternative CDN search (Dailymotion multi-quality HLS) and anime/donghua mirror discovery in parallel
+    const cdnPromise = searchDailymotionMirrorStreams(titleHint || episodeId, {
+      episodeNumber,
+      isPvOrMovie,
+      excludeUrls,
+    }).catch(() => []);
+
+    const extraMirrorPromise = (async () => {
+      const found: Array<{
+        name: string;
+        url: string;
+        quality: string;
+        streamType: 'mp4' | 'hls' | 'embed';
+      }> = [];
+
+      if (type === 'anime') {
+        const epData = await getAnimeEpisodeData(episodeId).catch(() => null);
+        const rawQualities = Array.isArray(epData?.server?.qualities) ? epData.server.qualities : [];
+        const qList = [...rawQualities].sort((a: any, b: any) => {
+          const aq = String(a?.title || '').toLowerCase();
+          const bq = String(b?.title || '').toLowerCase();
+          const pref = requestedQuality.toLowerCase().replace('p', '');
+          const aHit = pref && aq.includes(pref) ? 1 : 0;
+          const bHit = pref && bq.includes(pref) ? 1 : 0;
+          return bHit - aHit;
+        });
+
+        const toCheck: Array<{ title: string; quality: string; serverId: string }> = [];
+        for (const q of qList) {
+          const qLabel = String(q?.title || 'HD').trim();
+          for (const s of q?.serverList || []) {
+            if (s?.serverId && toCheck.length < 6) {
+              toCheck.push({
+                title: String(s?.title || 'Mirror').trim(),
+                quality: qLabel,
+                serverId: String(s.serverId),
+              });
+            }
+          }
+        }
+
+        await Promise.allSettled(
+          toCheck.map(async (item) => {
+            let raw = '';
+            if (item.serverId.startsWith('otk:')) {
+              raw = await resolveOtakudesuServer(item.serverId);
+            } else {
+              const resObj = await fetchSankaOrNull<any>(
+                `/server/${encodeURIComponent(item.serverId)}`,
+                10 * 60 * 1000
+              );
+              raw = normalizeExtractedStreamUrl(String(resObj?.data?.url || ''));
+            }
+            if (!raw) return;
+            const direct = await resolveDirectVideoFromEmbed(raw);
+            const finalUrl = direct || raw;
+            if (finalUrl && !isFrameBlockedHost(finalUrl)) {
+              found.push({
+                name: `${item.title} (${item.quality} CDN)`,
+                url: finalUrl,
+                quality: item.quality,
+                streamType: detectStreamType(finalUrl),
+              });
+            }
+          })
+        );
+      } else {
+        // Donghua fallback: check episode via Anichin or search alternative Donghive entries
+        const searchQ = expandEpisodeSlugToSearchQuery(titleHint || episodeId);
+        if (searchQ) {
+          const hits = await scrapeDonghiveSearch(searchQ).catch(() => []);
+          const altSlug = hits[0]?.slug;
+          if (altSlug) {
+            const det = await getDonghuaDetailData(altSlug, episodeId).catch(() => null);
+            const epNumTarget = Number(episodeNumber || '1');
+            const matchedEp = (det?.data?.episodes_list || []).find(
+              (x: any) => Number(String(x?.episode_number || '').replace(/[^\d]/g, '')) === epNumTarget
+            );
+            const slugToTry = matchedEp?.slug || det?.data?.latest_episode?.slug;
+            if (slugToTry && slugToTry !== episodeId) {
+              const epAlt = await scrapeDonghiveEpisode(slugToTry).catch(() => null);
+              for (const s of epAlt?.streaming?.servers || []) {
+                if (s?.url) {
+                  found.push({
+                    name: `${s.name} (Mirror CDN)`,
+                    url: s.url,
+                    quality: s.quality || '1080p Full HD',
+                    streamType: s.streamType || detectStreamType(s.url),
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+      return found;
+    })();
+
+    const [cdnServers, extraMirrors] = await Promise.all([cdnPromise, extraMirrorPromise]);
+    for (const s of [...cdnServers, ...extraMirrors]) {
+      addServer(s);
+    }
+
+    // Prioritize matching requested quality (e.g. 1080p / 720p / 480p) and Direct HLS/MP4
+    const prefNum = requestedQuality.replace(/[^\d]/g, '');
+    servers.sort((a, b) => {
+      const aDirect = a.streamType === 'mp4' || a.streamType === 'hls' ? 20 : 0;
+      const bDirect = b.streamType === 'mp4' || b.streamType === 'hls' ? 20 : 0;
+      const aMatch = prefNum && `${a.name} ${a.quality}`.includes(prefNum) ? 10 : 0;
+      const bMatch = prefNum && `${b.name} ${b.quality}`.includes(prefNum) ? 10 : 0;
+      return bDirect + bMatch - (aDirect + aMatch);
+    });
+
+    return res.json({
+      ok: true,
+      cdnLabel: 'Alternative CDN',
+      requestedQuality,
+      servers,
+    });
+  } catch (err) {
+    console.error('[Mirror Source CDN Error]', err);
+    return res.status(502).json({ ok: false, error: 'Gagal mengambil Mirror Source CDN alternatif' });
+  }
+});
+
+// ==========================================
+// ANIME & DONGHUA METADATA MIGRATION / CLEANUP RUNNER
+// ==========================================
+
+export interface MetadataCleanupSummary {
+  ok: boolean;
+  timestamp: string;
+  dryRun: boolean;
+  verifyHttp: boolean;
+  registries: {
+    slugPosterRemoved: number;
+    metadataRemoved: number;
+    posterOwnersRemoved: number;
+    imageCacheRemoved: number;
+  };
+  catalog: {
+    checked: number;
+    repaired: number;
+    cleanedBroken: number;
+    cleanedDesync: number;
+    samples: Array<{ id: string; type: string; title: string; poster: string }>;
+  };
+  database: {
+    connected: boolean;
+    usersScanned: number;
+    usersUpdated: number;
+    entriesInspected: number;
+    brokenCleaned: number;
+    desyncCleaned: number;
+    repaired: number;
+  };
+}
+
+export async function runAnimeDonghuaMetadataCleanup(options?: {
+  dryRun?: boolean;
+  verifyHttp?: boolean;
+  cleanDatabase?: boolean;
+}): Promise<MetadataCleanupSummary> {
+  const dryRun = Boolean(options?.dryRun);
+  const verifyHttp = options?.verifyHttp ?? true;
+  const cleanDatabase = options?.cleanDatabase !== false;
+
+  let slugPosterRemoved = 0;
+  let metadataRemoved = 0;
+  let posterOwnersRemoved = 0;
+  let imageCacheRemoved = 0;
+
+  // Step 1: Clean in-memory poster registries & image cache
+  for (const [key, mappedUrl] of Array.from(slugPosterMap.entries())) {
+    if (!isValidHttpImageUrl(mappedUrl) || isPosterMarkedBroken(mappedUrl)) {
+      if (!dryRun) {
+        slugPosterMap.delete(key);
+        authoritativePosterKeys.delete(key);
+      }
+      slugPosterRemoved++;
+    }
+  }
+
+  for (const [uid, rec] of Array.from(uniqueIdMetadataRegistry.entries())) {
+    if (rec.type === 'movie') continue;
+    const missingIdentity = !rec.id || !rec.title;
+    const invalidUrl = !isValidHttpImageUrl(rec.rawPoster) || isPosterMarkedBroken(rec.rawPoster);
+    const posterKey = rec.rawPoster ? normalizePosterUrlKey(rec.rawPoster) : '';
+    const ownerUid = posterKey ? rawPosterOwnerRegistry.get(posterKey) : '';
+    const desyncedOwner = Boolean(ownerUid && ownerUid !== uid);
+
+    if (missingIdentity || invalidUrl || desyncedOwner) {
+      if (!dryRun) {
+        uniqueIdMetadataRegistry.delete(uid);
+      }
+      metadataRemoved++;
+    }
+  }
+
+  for (const [posterKey, ownerUid] of Array.from(rawPosterOwnerRegistry.entries())) {
+    const rec = uniqueIdMetadataRegistry.get(ownerUid);
+    if (!rec || !rec.rawPoster || normalizePosterUrlKey(rec.rawPoster) !== posterKey) {
+      if (!dryRun) {
+        rawPosterOwnerRegistry.delete(posterKey);
+      }
+      posterOwnersRemoved++;
+    }
+  }
+
+  const now = Date.now();
+  for (const [imgKey, imgEntry] of Array.from(imageCache.entries())) {
+    if (
+      imgEntry.expiresAt <= now ||
+      !imgEntry.contentType?.startsWith('image/') ||
+      imgEntry.buf.byteLength < 100
+    ) {
+      if (!dryRun) {
+        imageCache.delete(imgKey);
+      }
+      imageCacheRemoved++;
+    }
+  }
+
+  // Step 2: Validate & repair live anime + donghua catalog batches
+  const [donghuaOngoing, donghuaCompleted, animeOngoing, animeCompleted] = await Promise.allSettled([
+    scrapeDonghiveCatalog(1, 'ongoing'),
+    scrapeDonghiveCatalog(1, 'completed'),
+    scrapeOtakudesuCatalog(1),
+    scrapeOtakudesuCompleteCatalog(1),
+  ]);
+
+  const rawCatalogItems: any[] = [];
+  if (donghuaOngoing.status === 'fulfilled') {
+    for (const d of donghuaOngoing.value || []) {
+      if (d?.slug) rawCatalogItems.push(mapDonghuaCatalogCard(d));
+    }
+  }
+  if (donghuaCompleted.status === 'fulfilled') {
+    for (const d of donghuaCompleted.value || []) {
+      if (d?.slug) rawCatalogItems.push(mapDonghuaCatalogCard({ ...d, status: 'Completed' }, 'Tamat'));
+    }
+  }
+  if (animeOngoing.status === 'fulfilled') {
+    for (const a of animeOngoing.value || []) {
+      if (a?.animeId) rawCatalogItems.push(mapAnimeCatalogCard(a, 'Ongoing'));
+    }
+  }
+  if (animeCompleted.status === 'fulfilled') {
+    for (const a of animeCompleted.value || []) {
+      if (a?.animeId) rawCatalogItems.push(mapAnimeCatalogCard(a, 'Completed'));
+    }
+  }
+
+  const syncedCatalog = await validateAndSyncCatalogMetadata(rawCatalogItems, { verifyHttp });
+
+  // Step 3: Migrate & clean persisted MongoDB User watchHistory / bookmarks / episodeBookmarks
+  let usersScanned = 0;
+  let usersUpdated = 0;
+  let entriesInspected = 0;
+  let dbBrokenCleaned = 0;
+  let dbDesyncCleaned = 0;
+  let dbRepaired = 0;
+  const dbConnected = mongoose.connection.readyState === 1;
+
+  if (cleanDatabase && dbConnected) {
+    const resolvedCache = new Map<string, string>(); // uniqueId -> clean rawPoster
+
+    const resolveCleanPosterForEntry = async (
+      entryId: string,
+      entryTitle: string,
+      entryType: 'anime' | 'donghua'
+    ): Promise<string> => {
+      const uid = buildUniqueSyncId(entryType, entryId);
+      if (resolvedCache.has(uid)) return resolvedCache.get(uid) || '';
+
+      let candidateRaw = '';
+      const reg = uniqueIdMetadataRegistry.get(uid);
+      if (reg?.rawPoster && !isPosterMarkedBroken(reg.rawPoster)) {
+        const regOk = verifyHttp ? await probePosterReachability(reg.rawPoster, 3000) : true;
+        if (regOk) candidateRaw = reg.rawPoster;
+      }
+
+      if (!candidateRaw) {
+        const lookedUp = lookupPoster(entryId, entryTitle, entryType);
+        if (lookedUp && !isPosterMarkedBroken(lookedUp)) {
+          const ok = verifyHttp ? await probePosterReachability(lookedUp, 3000) : true;
+          if (ok) candidateRaw = lookedUp;
+        }
+      }
+
+      if (!candidateRaw) {
+        try {
+          if (entryType === 'donghua') {
+            const det = await getDonghuaDetailData(entryId, '');
+            const dPoster = det?.data?.poster;
+            if (isValidHttpImageUrl(dPoster) && (!verifyHttp || (await probePosterReachability(dPoster, 3000)))) {
+              candidateRaw = dPoster;
+            }
+          } else {
+            const det = await getAnimeDetailData(entryId);
+            const aPoster = det?.data?.poster;
+            if (isValidHttpImageUrl(aPoster) && (!verifyHttp || (await probePosterReachability(aPoster, 3000)))) {
+              candidateRaw = aPoster;
+            }
+          }
+        } catch {
+          // fallback to AniList below
+        }
+      }
+
+      if (!candidateRaw && entryTitle) {
+        try {
+          const hd = await fetchHdArtwork(entryTitle, undefined, entryType);
+          if (hd.coverExtraLarge && isValidHttpImageUrl(hd.coverExtraLarge)) {
+            const ok = verifyHttp ? await probePosterReachability(hd.coverExtraLarge, 3000) : true;
+            if (ok) candidateRaw = hd.coverExtraLarge;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (candidateRaw && !dryRun) {
+        rememberPoster(entryId, candidateRaw, true, entryType);
+        if (entryTitle) rememberPoster(entryTitle, candidateRaw, true, entryType);
+      }
+      resolvedCache.set(uid, candidateRaw);
+      return candidateRaw;
+    };
+
+    const users = await UserModel.find({
+      $or: [
+        { 'watchHistory.0': { $exists: true } },
+        { 'bookmarks.0': { $exists: true } },
+        { 'episodeBookmarks.0': { $exists: true } },
+      ],
+    });
+
+    for (const user of users) {
+      usersScanned++;
+      let docDirty = false;
+
+      const processArray = async (arr: any[]) => {
+        for (const entry of arr) {
+          if (!entry || (entry.type !== 'anime' && entry.type !== 'donghua')) continue;
+          entriesInspected++;
+
+          const inspection = inspectPosterProxyConsistency(entry.poster, entry.id, entry.type);
+          let needsRepair = inspection.isBroken || inspection.isDesynced;
+          let brokenHit = inspection.isBroken;
+          let desyncHit = inspection.isDesynced;
+
+          if (!needsRepair && inspection.rawPoster) {
+            const uid = buildUniqueSyncId(entry.type, entry.id);
+            const belongsToOther = !doesRawPosterBelongToUniqueId(
+              uid,
+              { id: entry.id, type: entry.type, title: entry.title },
+              inspection.rawPoster
+            );
+            if (belongsToOther) {
+              needsRepair = true;
+              desyncHit = true;
+            } else if (verifyHttp) {
+              const reachable = await probePosterReachability(inspection.rawPoster, 3000);
+              if (!reachable) {
+                needsRepair = true;
+                brokenHit = true;
+                if (!dryRun) purgeBrokenOrDesyncedPoster(inspection.rawPoster, entry.id, entry.type);
+              }
+            }
+          }
+
+          if (needsRepair) {
+            if (brokenHit) dbBrokenCleaned++;
+            if (desyncHit) dbDesyncCleaned++;
+
+            const cleanRaw = await resolveCleanPosterForEntry(entry.id, entry.title, entry.type);
+            const nextPoster = cleanRaw
+              ? proxyPoster(cleanRaw, entry.title, entry.id, entry.type)
+              : '';
+            if (nextPoster !== entry.poster) {
+              if (!dryRun) entry.poster = nextPoster;
+              docDirty = true;
+              dbRepaired++;
+            }
+          } else if (
+            inspection.rawPoster &&
+            typeof entry.poster === 'string' &&
+            entry.poster.startsWith('/api/stream/img')
+          ) {
+            // Normalize missing query params on proxy URLs for 1-to-1 sync
+            const normalizedProxy = proxyPoster(
+              inspection.rawPoster,
+              entry.title,
+              entry.id,
+              entry.type
+            );
+            if (normalizedProxy && normalizedProxy !== entry.poster) {
+              if (!dryRun) entry.poster = normalizedProxy;
+              docDirty = true;
+              dbRepaired++;
+            }
+          }
+        }
+      };
+
+      await processArray(user.watchHistory || []);
+      await processArray(user.bookmarks || []);
+      await processArray(user.episodeBookmarks || []);
+
+      if (docDirty) {
+        usersUpdated++;
+        if (!dryRun) {
+          user.markModified('watchHistory');
+          user.markModified('bookmarks');
+          user.markModified('episodeBookmarks');
+          await user.save();
+        }
+      }
+    }
+  }
+
+  const anyRepaired =
+    slugPosterRemoved +
+      metadataRemoved +
+      posterOwnersRemoved +
+      syncedCatalog.syncMeta.repaired +
+      dbRepaired >
+    0;
+
+  if (anyRepaired && !dryRun) {
+    invalidateHomeCache('zonestream:stream:home:v6');
+    for (const k of Array.from(cache.keys())) {
+      if (k.includes('home') || k.includes('schedule')) {
+        cache.delete(k);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    timestamp: new Date().toISOString(),
+    dryRun,
+    verifyHttp,
+    registries: {
+      slugPosterRemoved,
+      metadataRemoved,
+      posterOwnersRemoved,
+      imageCacheRemoved,
+    },
+    catalog: {
+      checked: syncedCatalog.syncMeta.total,
+      repaired: syncedCatalog.syncMeta.repaired,
+      cleanedBroken: syncedCatalog.syncMeta.cleanedBroken,
+      cleanedDesync: syncedCatalog.syncMeta.cleanedDesync,
+      samples: syncedCatalog.items.slice(0, 8).map((item) => ({
+        id: String(item.id || ''),
+        type: String(item.type || ''),
+        title: String(item.title || ''),
+        poster: String(item.poster || ''),
+      })),
+    },
+    database: {
+      connected: dbConnected,
+      usersScanned,
+      usersUpdated,
+      entriesInspected,
+      brokenCleaned: dbBrokenCleaned,
+      desyncCleaned: dbDesyncCleaned,
+      repaired: dbRepaired,
+    },
+  };
+}
+
+// GET & POST /api/stream/catalog/cleanup — Jalankan migrasi & cleanup metadata anime/donghua
+router.all('/catalog/cleanup', async (req, res) => {
+  try {
+    const q = { ...(req.query || {}), ...(req.body || {}) };
+    const dryRun = q.dryRun === '1' || q.dryRun === true || q.dryRun === 'true';
+    const verifyHttp = q.verifyHttp !== '0' && q.verifyHttp !== false && q.verifyHttp !== 'false';
+    const cleanDatabase = q.cleanDb !== '0' && q.cleanDb !== false && q.cleanDb !== 'false';
+
+    const report = await runAnimeDonghuaMetadataCleanup({
+      dryRun,
+      verifyHttp,
+      cleanDatabase,
+    });
+    return res.json(report);
+  } catch (err) {
+    console.error('[Catalog Metadata Cleanup Error]', err);
+    return res.status(500).json({ ok: false, error: 'Gagal menjalankan pembersihan metadata katalog' });
+  }
+});
+
+// POST /api/stream/cdn-probe — Ukur latensi (RTT ms) ke daftar server CDN kandidat untuk pemilihan server terdekat
+router.post('/cdn-probe', async (req, res) => {
+  try {
+    const rawTargets = Array.isArray(req.body?.targets) ? req.body.targets.slice(0, 12) : [];
+    if (rawTargets.length === 0) {
+      return res.json({ ok: true, results: [] });
+    }
+
+    const results = await Promise.all(
+      rawTargets.map(async (entry: { name?: string; url?: string }) => {
+        const originalUrl = String(entry?.url || '').trim();
+        const name = String(entry?.name || 'CDN Mirror').trim();
+        if (!originalUrl) {
+          return { name, url: originalUrl, rttMs: null, reachable: false, status: 0 };
+        }
+
+        let targetUrl = originalUrl;
+        if (originalUrl.startsWith('/api/stream/hls-proxy')) {
+          try {
+            const parsedProxy = new URL(originalUrl, 'http://localhost');
+            const inner = String(parsedProxy.searchParams.get('url') || '').trim();
+            if (inner) targetUrl = inner;
+          } catch {
+            // keep originalUrl
+          }
+        }
+
+        if (!/^https?:\/\//i.test(targetUrl)) {
+          return { name, url: originalUrl, rttMs: null, reachable: false, status: 0 };
+        }
+
+        let parsed: URL;
+        try {
+          parsed = new URL(targetUrl);
+          if (isPrivateOrForbiddenHost(parsed.hostname)) {
+            return { name, url: originalUrl, rttMs: null, reachable: false, status: 403 };
+          }
+        } catch {
+          return { name, url: originalUrl, rttMs: null, reachable: false, status: 400 };
+        }
+
+        const probeOnce = async (method: 'HEAD' | 'GET') => {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 2200);
+          const t0 = performance.now();
+          try {
+            const headers: Record<string, string> = {
+              'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+              Referer: `${parsed.origin}/`,
+            };
+            if (method === 'GET') headers.Range = 'bytes=0-1023';
+            const resp = await fetch(targetUrl, {
+              method,
+              headers,
+              signal: controller.signal,
+            });
+            const rttMs = Math.max(1, Math.round(performance.now() - t0));
+            return { status: resp.status, ok: resp.ok || resp.status === 206, rttMs };
+          } catch {
+            return null;
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+
+        let probe = await probeOnce('HEAD');
+        if (!probe || probe.status === 405 || probe.status === 403 || probe.status === 400) {
+          probe = await probeOnce('GET');
+        }
+
+        if (!probe) {
+          return { name, url: originalUrl, rttMs: null, reachable: false, status: 0 };
+        }
+        return {
+          name,
+          url: originalUrl,
+          rttMs: probe.rttMs,
+          reachable: probe.ok,
+          status: probe.status,
+        };
+      })
+    );
+
+    results.sort((a, b) => {
+      if (a.reachable !== b.reachable) return a.reachable ? -1 : 1;
+      const ar = a.rttMs ?? Number.MAX_SAFE_INTEGER;
+      const br = b.rttMs ?? Number.MAX_SAFE_INTEGER;
+      return ar - br;
+    });
+
+    return res.json({ ok: true, results });
+  } catch (err) {
+    console.error('[CDN Probe Error]', err);
+    return res.status(500).json({ ok: false, error: 'Gagal mengukur latensi CDN' });
+  }
+});
+
 // GET /api/stream/verify — Skrip verifikasi episode database & sinkronisasi bahasa (ID, EN, JA, ZH)
 router.get('/verify', async (req, res) => {
   try {
-    const homeData = await fetchSankaOrNull<any>('/donghua/home', 5000);
+    const homeData = await scrapeDonghiveHome();
     const latest = homeData?.latest_release || [];
 
     let checkedCount = 0;

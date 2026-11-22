@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   Filter,
+  Globe,
   RotateCcw,
   Search,
   Sparkles,
@@ -25,8 +26,17 @@ const TYPE_TABS = [
   { id: 'all', label: 'Semua Konten' },
   { id: 'anime', label: 'Anime' },
   { id: 'donghua', label: 'Donghua' },
+  { id: 'movie', label: 'Film' },
   { id: 'completed', label: 'Tamat' },
-  { id: 'movie', label: 'Movie' },
+];
+
+const REGION_OPTIONS = [
+  { id: '', label: 'Semua Film' },
+  { id: 'modern', label: 'Terbaru 2024–2026' },
+  { id: 'hollywood', label: 'Hollywood' },
+  { id: 'asian', label: 'Asia' },
+  { id: 'europe', label: 'Eropa' },
+  { id: 'popular', label: 'Populer 2021–2023' },
 ];
 
 export interface GenreOption {
@@ -116,11 +126,13 @@ export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQ = searchParams.get('q') || '';
   const initialType = searchParams.get('type') || 'all';
+  const initialRegion = searchParams.get('region') || '';
   const initialGenres = parseGenreParam(searchParams.get('genre'));
   const initialSort = (searchParams.get('sort') as SortMode) || 'popular';
 
   const [query, setQuery] = useState(initialQ);
   const [type, setType] = useState(initialType);
+  const [region, setRegion] = useState(initialRegion);
   const [selectedGenres, setSelectedGenres] = useState<string[]>(initialGenres);
   const [sortBy, setSortBy] = useState<SortMode>(
     initialSort === 'rating' || initialSort === 'title' ? initialSort : 'popular'
@@ -139,10 +151,12 @@ export function CatalogPage() {
   useEffect(() => {
     const qParam = searchParams.get('q') || '';
     const typeParam = searchParams.get('type') || 'all';
+    const regionParam = searchParams.get('region') || '';
     const genreList = parseGenreParam(searchParams.get('genre'));
     const sortParam = searchParams.get('sort') as SortMode;
     setQuery(qParam);
     setType(typeParam);
+    setRegion(regionParam);
     setSelectedGenres(genreList);
     if (sortParam === 'rating' || sortParam === 'title' || sortParam === 'popular') {
       setSortBy(sortParam);
@@ -152,12 +166,14 @@ export function CatalogPage() {
   const syncUrlParams = (nextState: {
     q?: string;
     type?: string;
+    region?: string;
     genres?: string[];
     sort?: SortMode;
   }) => {
     const next = new URLSearchParams(searchParams);
     const nextQ = nextState.q !== undefined ? nextState.q : query;
     const nextType = nextState.type !== undefined ? nextState.type : type;
+    const nextRegion = nextState.region !== undefined ? nextState.region : region;
     const nextGenres = nextState.genres !== undefined ? nextState.genres : selectedGenres;
     const nextSort = nextState.sort !== undefined ? nextState.sort : sortBy;
 
@@ -166,6 +182,9 @@ export function CatalogPage() {
 
     if (nextType && nextType !== 'all') next.set('type', nextType);
     else next.delete('type');
+
+    if (nextRegion && nextType === 'movie') next.set('region', nextRegion);
+    else next.delete('region');
 
     if (nextGenres.length > 0) next.set('genre', nextGenres.join(','));
     else next.delete('genre');
@@ -194,6 +213,7 @@ export function CatalogPage() {
     const activeQ = searchParams.get('q') || '';
     if (activeQ.trim()) params.set('q', activeQ.trim());
     if (type !== 'all') params.set('type', type);
+    if (region && type === 'movie') params.set('region', region);
     if (genreParamKey) params.set('genre', genreParamKey);
     params.set('page', '1');
 
@@ -219,7 +239,7 @@ export function CatalogPage() {
     return () => {
       active = false;
     };
-  }, [type, genreParamKey, searchParams]);
+  }, [type, region, genreParamKey, searchParams]);
 
   const handleLoadMore = async () => {
     if (loadingMore) return;
@@ -230,6 +250,7 @@ export function CatalogPage() {
       const activeQ = searchParams.get('q') || '';
       if (activeQ.trim()) params.set('q', activeQ.trim());
       if (type !== 'all') params.set('type', type);
+      if (region && type === 'movie') params.set('region', region);
       if (genreParamKey) params.set('genre', genreParamKey);
       params.set('page', String(nextPage));
 
@@ -282,6 +303,7 @@ export function CatalogPage() {
   const handleClearFilters = () => {
     setQuery('');
     setType('all');
+    setRegion('');
     setSelectedGenres([]);
     setSortBy('popular');
     setSearchParams({}, { replace: true });
@@ -309,7 +331,7 @@ export function CatalogPage() {
   }, [items, sortBy]);
 
   const hasActiveFilters = Boolean(
-    query.trim() || type !== 'all' || selectedGenres.length > 0 || sortBy !== 'popular'
+    query.trim() || type !== 'all' || region || selectedGenres.length > 0 || sortBy !== 'popular'
   );
 
   return (
@@ -319,7 +341,7 @@ export function CatalogPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-3">
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
-              Katalog Anime &amp; Donghua Global
+              Katalog Anime, Donghua &amp; Film
             </h1>
             {loading ? (
               <SkeletonBlock className="h-5 w-20 rounded-full" />
@@ -346,7 +368,7 @@ export function CatalogPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari semua Anime & Donghua dunia (contoh: One Piece, Naruto, BTTH, JJK)..."
+              placeholder="Cari Anime, Donghua, atau Film (contoh: Dune, One Piece, BTTH, Spider-Man)..."
               className="w-full h-11 pl-10 pr-4 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:border-[#E84A18]"
             />
           </div>
@@ -428,6 +450,36 @@ export function CatalogPage() {
             </button>
           </div>
         </div>
+
+        {/* Movie Region Filter Bar (Shown when Film tab is active) */}
+        {type === 'movie' && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2.5 mb-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-gray-400 shrink-0 mr-1">
+              <Globe className="w-3.5 h-3.5 text-[#E84A18]" />
+              <span>Kategori:</span>
+            </span>
+            {REGION_OPTIONS.map((r) => {
+              const active = region === r.id;
+              return (
+                <button
+                  key={r.id || 'all-regions'}
+                  type="button"
+                  onClick={() => {
+                    setRegion(r.id);
+                    syncUrlParams({ region: r.id });
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
+                    active
+                      ? 'bg-[#2E90FA] text-white shadow-sm'
+                      : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 dark:bg-[#13151B] dark:text-[#9CA3AF] dark:hover:text-white dark:border-white/5'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Quick Horizontal Genre Filter Bar */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2.5 mb-3">

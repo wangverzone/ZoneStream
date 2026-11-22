@@ -7,8 +7,10 @@ import {
   signInWithRedirect,
   getRedirectResult,
   signOut as firebaseSignOut,
+  type User as FirebaseAuthUser,
 } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
+import { ensureFirestoreUserDoc, syncBookmarkToFirestore } from '../utils/firestoreData';
 import { isNativeCapacitorRuntime } from '../utils/apiBase';
 import { playSoundEffect } from '../utils/soundEffects';
 import { logSessionEvent } from '../utils/sessionLogger';
@@ -31,6 +33,8 @@ const TOKEN_STORAGE_KEY = 'zonestream_session_token_v1';
 const LEGACY_TOKEN_KEY = 'donghive_session_token_v1';
 const GUEST_STORAGE_KEY = 'zonestream_guest_profile_v1';
 const USER_CACHE_KEY = 'zonestream_user_cache_v2';
+const LOCAL_SESSION_HISTORY_KEY = 'zonestream_local_session_history_v1';
+export const HISTORY_UPDATED_EVENT = 'zonestream:history-updated';
 
 function readStoredToken(): string {
   try {
@@ -157,6 +161,8 @@ function clearStoredTokens(reason: string, uid?: string) {
 
 interface AuthContextValue {
   user: UserProfile | null;
+  firebaseUser: FirebaseAuthUser | null;
+  firebaseAuthReady: boolean;
   isPremium: boolean;
   loading: boolean;
   authError: string | null;
@@ -186,6 +192,19 @@ interface AuthContextValue {
   }) => Promise<boolean>;
   toggleFounderAdPreview: () => Promise<boolean>;
   recordWatchHistory: (item: Omit<WatchHistoryItem, 'updatedAt'>) => Promise<WatchHistoryReward>;
+  updateWatchProgress: (patch: {
+    id: string;
+    type: 'anime' | 'donghua' | 'movie';
+    episodeId: string;
+    title?: string;
+    poster?: string;
+    episodeTitle?: string;
+    episodeNumber?: string;
+    progress: number;
+    currentTimeSec?: number;
+    durationSec?: number;
+  }) => void;
+  removeLocalHistoryItem: (seriesId: string, type?: string) => void;
   recordWatchDuration: (
     minutes: number,
     meta?: { title?: string }
@@ -201,6 +220,84 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function clampProgress(val: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.min(100, Math.max(0, Math.round(val)));
+}
+
+function readLocalSessionHistory(): WatchHistoryItem[] {
+  try {
+    const raw =
+      localStorage.getItem(LOCAL_SESSION_HISTORY_KEY) ||
+      sessionStorage.getItem(LOCAL_SESSION_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as WatchHistoryItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalSessionHistory(items: WatchHistoryItem[]) {
+  const sliced = items.slice(0, 30);
+  const serialized = JSON.stringify(sliced);
+  try {
+    localStorage.setItem(LOCAL_SESSION_HISTORY_KEY, serialized);
+  } catch {
+    // ignore localStorage quota issues
+  }
+  try {
+    sessionStorage.setItem(LOCAL_SESSION_HISTORY_KEY, serialized);
+  } catch {
+    // ignore sessionStorage issues
+  }
+  try {
+    window.dispatchEvent(new CustomEvent(HISTORY_UPDATED_EVENT));
+  } catch {
+    // ignore SSR/event errors
+  }
+}
+
+function mergeHistoryLists(...lists: Array<WatchHistoryItem[] | undefined>): WatchHistoryItem[] {
+  const bySeriesKey = new Map<string, WatchHistoryItem>();
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      if (!entry || !entry.id) continue;
+      const seriesKey = `${entry.type || 'anime'}:${entry.id}`;
+      const existing = bySeriesKey.get(seriesKey);
+      if (!existing) {
+        bySeriesKey.set(seriesKey, {
+          ...entry,
+          progress: clampProgress(entry.progress),
+        });
+        continue;
+      }
+      const existingTs = new Date(existing.updatedAt || 0).getTime() || 0;
+      const nextTs = new Date(entry.updatedAt || 0).getTime() || 0;
+      const newer = nextTs >= existingTs ? entry : existing;
+      const older = nextTs >= existingTs ? existing : entry;
+      const sameEpisode = newer.episodeId === older.episodeId;
+      bySeriesKey.set(seriesKey, {
+        ...newer,
+        poster: newer.poster || older.poster || '',
+        progress: sameEpisode
+          ? clampProgress(Math.max(newer.progress || 0, older.progress || 0))
+          : clampProgress(newer.progress),
+        currentTimeSec:
+          newer.currentTimeSec ?? (sameEpisode ? older.currentTimeSec : undefined),
+        durationSec:
+          newer.durationSec ?? (sameEpisode ? older.durationSec : undefined),
+      });
+    }
+  }
+  return Array.from(bySeriesKey.values()).sort((a, b) => {
+    const ta = new Date(a.updatedAt || 0).getTime() || 0;
+    const tb = new Date(b.updatedAt || 0).getTime() || 0;
+    return tb - ta;
+  });
+}
 
 function readGuestData(): {
   history: WatchHistoryItem[];
@@ -495,10 +592,14 @@ export const PROFILE_THEMES: Record<string, ProfileThemeDef> = {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<UserProfile | null>(readCachedUser);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseAuthUser | null>(() => auth.currentUser);
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [guestData, setGuestData] = useState(readGuestData);
   const [lastClanInviteResult, setLastClanInviteResult] = useState<ClanInviteResolveResult | null>(null);
+  const userRef = useRef<UserProfile | null>(user);
+  userRef.current = user;
   const resolvingInviteRef = useRef<string | null>(null);
   const lastKnownLevelRef = useRef<{ uid: string; level: number } | null>(null);
   const sessionEpochRef = useRef<number>(0);
@@ -761,9 +862,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
 
     // Monitor Firebase Auth state cleanly: recover Google sessions if JWT is missing,
-    // and NEVER wipe Email/Password JWT sessions when fbUser is null.
+    // sync verified Google profile to Firestore, and NEVER wipe Email/Password JWT sessions when fbUser is null.
     const unsubscribeAuth = onAuthStateChanged(auth, (fbUser) => {
       if (!active) return;
+      setFirebaseUser(fbUser);
+      setFirebaseAuthReady(true);
       const currentJwt = readStoredToken();
       logSessionEvent('firebase_auth_state_changed', {
         hasJwt: Boolean(currentJwt),
@@ -774,6 +877,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           explicitLogout: explicitLogoutRef.current,
         },
       });
+
+      if (fbUser && fbUser.emailVerified) {
+        void ensureFirestoreUserDoc(userRef.current).catch((err) => {
+          console.warn('[Firestore Profile Sync]', err);
+        });
+      }
 
       if (fbUser && !currentJwt && !explicitLogoutRef.current) {
         void (async () => {
@@ -1206,6 +1315,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const [localSessionHistory, setLocalSessionHistory] = useState<WatchHistoryItem[]>(
+    readLocalSessionHistory
+  );
+
+  const upsertLocalHistoryState = useCallback(
+    (entry: WatchHistoryItem) => {
+      setLocalSessionHistory((prev) => {
+        const filtered = prev.filter(
+          (h) => !(h.id === entry.id && (h.type || 'anime') === (entry.type || 'anime'))
+        );
+        const next = [entry, ...filtered].slice(0, 30);
+        writeLocalSessionHistory(next);
+        return next;
+      });
+    },
+    []
+  );
+
   const recordWatchHistory = async (
     item: Omit<WatchHistoryItem, 'updatedAt'>
   ): Promise<WatchHistoryReward> => {
@@ -1217,6 +1344,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       newLevel: user?.level || 1,
       isDoubleExp: false,
     };
+
+    const existingSameEp = readLocalSessionHistory().find(
+      (h) => h.id === item.id && h.episodeId === item.episodeId
+    );
+    const initialProgress = clampProgress(
+      existingSameEp && existingSameEp.progress > (item.progress || 0)
+        ? existingSameEp.progress
+        : item.progress || 5
+    );
+    const localEntry: WatchHistoryItem = {
+      ...item,
+      progress: Math.max(1, initialProgress),
+      currentTimeSec: item.currentTimeSec ?? existingSameEp?.currentTimeSec,
+      durationSec: item.durationSec ?? existingSameEp?.durationSec,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Always persist immediately in local session history
+    upsertLocalHistoryState(localEntry);
+
     const token = getToken();
     if (token) {
       try {
@@ -1226,11 +1373,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify(item),
+          body: JSON.stringify({ ...item, progress: localEntry.progress }),
         });
         const json = await resp.json();
         if (resp.ok && json.user) {
-          setUser(json.user);
+          const latestLocal = readLocalSessionHistory().find(
+            (h) => h.id === item.id && h.episodeId === item.episodeId
+          );
+          const mergedUser: UserProfile = {
+            ...json.user,
+            watchHistory: mergeHistoryLists(
+              latestLocal ? [latestLocal] : [],
+              json.user.watchHistory || []
+            ),
+          };
+          setUser(mergedUser);
           return {
             expGained: Number(json.expGained) || 0,
             dailyBonusGained: Number(json.dailyBonusGained) || 0,
@@ -1249,16 +1406,102 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const filtered = guestData.history.filter((h) => h.id !== item.id);
-    const nextHistory = [
-      { ...item, updatedAt: new Date().toISOString() },
-      ...filtered,
-    ].slice(0, 20);
+    const filtered = guestData.history.filter(
+      (h) => !(h.id === item.id && (h.type || 'anime') === (item.type || 'anime'))
+    );
+    const nextHistory = [localEntry, ...filtered].slice(0, 30);
     const next = { ...guestData, history: nextHistory };
     setGuestData(next);
     writeGuestData(next);
     return emptyReward;
   };
+
+  const updateWatchProgress = useCallback(
+    (patch: {
+      id: string;
+      type: 'anime' | 'donghua' | 'movie';
+      episodeId: string;
+      title?: string;
+      poster?: string;
+      episodeTitle?: string;
+      episodeNumber?: string;
+      progress: number;
+      currentTimeSec?: number;
+      durationSec?: number;
+    }) => {
+      const nextProgress = Math.max(1, clampProgress(patch.progress));
+      const nowIso = new Date().toISOString();
+      const existing = readLocalSessionHistory().find(
+        (h) => h.id === patch.id && (h.type || 'anime') === (patch.type || 'anime')
+      );
+      const updatedEntry: WatchHistoryItem = {
+        id: patch.id,
+        type: patch.type,
+        title: patch.title || existing?.title || 'Video',
+        poster: patch.poster || existing?.poster || '',
+        episodeId: patch.episodeId,
+        episodeTitle:
+          patch.episodeTitle || existing?.episodeTitle || `Episode ${patch.episodeNumber || '1'}`,
+        episodeNumber: patch.episodeNumber || existing?.episodeNumber || '1',
+        progress: nextProgress,
+        currentTimeSec: patch.currentTimeSec,
+        durationSec: patch.durationSec,
+        updatedAt: nowIso,
+      };
+
+      upsertLocalHistoryState(updatedEntry);
+
+      setGuestData((prev) => {
+        const filtered = prev.history.filter(
+          (h) => !(h.id === patch.id && (h.type || 'anime') === (patch.type || 'anime'))
+        );
+        const next = { ...prev, history: [updatedEntry, ...filtered].slice(0, 30) };
+        writeGuestData(next);
+        return next;
+      });
+
+      setUserState((prev) => {
+        if (!prev) return prev;
+        const filtered = (prev.watchHistory || []).filter(
+          (h) => !(h.id === patch.id && (h.type || 'anime') === (patch.type || 'anime'))
+        );
+        const nextUser: UserProfile = {
+          ...prev,
+          watchHistory: [updatedEntry, ...filtered].slice(0, 30),
+        };
+        writeCachedUser(nextUser);
+        return nextUser;
+      });
+    },
+    [upsertLocalHistoryState]
+  );
+
+  const removeLocalHistoryItem = useCallback((seriesId: string, mediaType?: string) => {
+    const matchTarget = (h: WatchHistoryItem) =>
+      h.id === seriesId && (!mediaType || (h.type || 'anime') === mediaType);
+
+    setLocalSessionHistory((prev) => {
+      const next = prev.filter((h) => !matchTarget(h));
+      writeLocalSessionHistory(next);
+      return next;
+    });
+
+    setGuestData((prev) => {
+      const next = { ...prev, history: prev.history.filter((h) => !matchTarget(h)) };
+      writeGuestData(next);
+      return next;
+    });
+
+    setUserState((prev) => {
+      if (!prev) return prev;
+      const nextUser: UserProfile = {
+        ...prev,
+        watchHistory: (prev.watchHistory || []).filter((h) => !matchTarget(h)),
+      };
+      writeCachedUser(nextUser);
+      return nextUser;
+    });
+  }, []);
 
   const recordWatchDuration = async (
     minutes: number,
@@ -1333,6 +1576,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (resp.ok && json.user) {
           setUser(json.user);
           window.dispatchEvent(new CustomEvent('zonestream:bookmarks-changed'));
+          void syncBookmarkToFirestore(item, Boolean(json.bookmarked), json.user).catch((err) => {
+            console.warn('[Firestore Bookmark Sync]', err);
+          });
           return Boolean(json.bookmarked);
         }
       } catch {
@@ -1388,7 +1634,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return !exists;
   };
 
-  const getLocalHistory = () => (user ? user.watchHistory : guestData.history);
+  const getLocalHistory = useCallback(() => {
+    return mergeHistoryLists(
+      localSessionHistory,
+      user ? user.watchHistory : guestData.history
+    );
+  }, [localSessionHistory, user, guestData.history]);
   const getLocalBookmarks = () => (user ? user.bookmarks : guestData.bookmarks);
   const getLocalEpisodeBookmarks = () =>
     user ? user.episodeBookmarks || [] : guestData.episodeBookmarks || [];
@@ -1399,6 +1650,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
+        firebaseUser,
+        firebaseAuthReady,
         isPremium,
         loading,
         authError,
@@ -1411,6 +1664,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updateProfile,
         toggleFounderAdPreview,
         recordWatchHistory,
+        updateWatchProgress,
+        removeLocalHistoryItem,
         recordWatchDuration,
         applyUserSnapshot,
         toggleBookmark,

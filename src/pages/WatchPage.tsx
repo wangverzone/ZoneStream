@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Hls from 'hls.js';
+import type { ErrorData as HlsErrorData } from 'hls.js';
 import {
   ArrowLeft,
   Bookmark,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Crown,
+  Download,
   ExternalLink,
-  Film,
   Flame,
+  Gauge,
   Globe,
+  Layers,
   RefreshCw,
   Server,
+  SlidersHorizontal,
   Sparkles,
   Subtitles,
   Timer,
@@ -28,6 +34,12 @@ import { AdsterraBanner300x250 } from '../components/AdsterraAds';
 import { WatchAdsModal } from '../components/WatchAdsModal';
 import { CommentSection } from '../components/CommentSection';
 import { CountryFlagBadge } from '../components/CountryFlag';
+import {
+  StreamDiagnosticsOverlay,
+  type CdnLatencyProbeResult,
+  type DiagnosticEventLevel,
+  type StreamDiagnosticEvent,
+} from '../components/StreamDiagnosticsOverlay';
 import { useAuth } from '../context/AuthContext';
 import {
   APP_LANGUAGES,
@@ -37,45 +49,183 @@ import {
 } from '../utils/language';
 import { resolveApiUrl } from '../utils/apiBase';
 import { resolveFallbackPosterUrl } from '../components/MediaCard';
+import {
+  getStreamCacheStatus,
+  precacheStreamForOffline,
+  subscribeStreamPrecacheProgress,
+} from '../utils/streamOfflineCache';
+import {
+  QualitySelectorDrawer,
+  formatBitrate,
+  type HlsQualityLevel,
+  type ResolutionOption,
+} from '../components/QualitySelectorDrawer';
 import type { EpisodeStreamData, StreamServer, WatchHistoryReward } from '../types';
 
 const MIDROLL_INTERVAL_SECONDS = 120; // Iklan muncul setiap 2 menit untuk user gratis
+const STREAM_LOAD_TIMEOUT_MS = 14_000; // Batas waktu muat MP4/embed sebelum Auto-Switch Source aktif
+const HLS_IDLE_TIMEOUT_MS = 24_000; // Batas diam jaringan HLS (diselaraskan dengan fragLoadingTimeOut 26s)
+const HLS_HARD_CAP_MS = 40_000; // Batas maksimum inisialisasi segmen 1080p sebelum Auto-Switch Source
+const REBUFFER_SWITCH_THRESHOLD_MS = 3_000; // Pindah otomatis ke CDN terdekat jika rebuffering > 3 detik
+
+type PlaybackErrorCategory =
+  | 'episode_fetch'
+  | 'server_resolve'
+  | 'hls_network'
+  | 'hls_media'
+  | 'hls_other'
+  | 'media_element'
+  | 'load_timeout'
+  | 'rebuffering_timeout'
+  | 'iframe_error'
+  | 'blocked_host'
+  | 'unsupported_hls';
+
+interface PlaybackErrorDetails {
+  category: PlaybackErrorCategory;
+  reason: string;
+  serverName?: string;
+  serverQuality?: string;
+  streamType?: 'mp4' | 'hls' | 'embed';
+  sourceUrl?: string;
+  httpStatus?: number;
+  mediaErrorCode?: number;
+  mediaErrorLabel?: string;
+  networkState?: number;
+  readyState?: number;
+  hlsErrorType?: string;
+  hlsErrorDetails?: string;
+  hlsFatal?: boolean;
+  rawError?: unknown;
+}
+
+function getServerKey(srv: Pick<StreamServer, 'name' | 'url' | 'serverId'>, index = 0): string {
+  return `${srv.name || 'server'}::${srv.url || srv.serverId || index}`;
+}
+
+function describeMediaError(err?: MediaError | null): {
+  code: number;
+  label: string;
+  userMessage: string;
+} {
+  const code = err?.code || 0;
+  switch (code) {
+    case 1:
+      return {
+        code,
+        label: 'MEDIA_ERR_ABORTED',
+        userMessage: 'Pemutaran video dibatalkan sebelum selesai dimuat',
+      };
+    case 2:
+      return {
+        code,
+        label: 'MEDIA_ERR_NETWORK',
+        userMessage: 'Koneksi ke server video terputus',
+      };
+    case 3:
+      return {
+        code,
+        label: 'MEDIA_ERR_DECODE',
+        userMessage: 'Stream video korup atau gagal didekode browser',
+      };
+    case 4:
+      return {
+        code,
+        label: 'MEDIA_ERR_SRC_NOT_SUPPORTED',
+        userMessage: 'Format atau sumber stream tidak didukung/tidak ditemukan',
+      };
+    default:
+      return {
+        code,
+        label: 'MEDIA_ERR_UNKNOWN',
+        userMessage: err?.message || 'Terjadi kesalahan pemutaran video',
+      };
+  }
+}
 
 function isFrameBlockedHost(url?: string): boolean {
   const u = String(url || '').toLowerCase();
   return (
+    u.includes('youtube.com') ||
+    u.includes('youtu.be') ||
+    u.includes('youtube-nocookie.com') ||
+    u.includes('commondatastorage.googleapis.com/gtv-videos-bucket') ||
     u.includes('desustream.net') ||
     u.includes('desustream.com') ||
     u.includes('desustream.info') ||
     u.includes('ondesuhd') ||
-    u.includes('odcdn')
+    u.includes('odcdn') ||
+    u.includes('blogger.com/video.g') ||
+    u.includes('googlevideo.com/videoplayback') ||
+    // Anti-sandbox movie embeds that throw "can't be embedded in a sandboxed frame"
+    u.includes('vidfast.pro') ||
+    u.includes('vidlink.pro') ||
+    u.includes('moviesapi.to') ||
+    u.includes('vidsrc.sh') ||
+    u.includes('vidsrc.me') ||
+    u.includes('vidsrc.su') ||
+    u.includes('2embed.cc') ||
+    u.includes('2embed.skin') ||
+    u.includes('cinemaos.tech') ||
+    u.includes('vidrock.net') ||
+    u.includes('vidnest.fun') ||
+    u.includes('autoembed.me')
   );
 }
 
-function isDirectVideoFile(url?: string, streamType?: string): boolean {
-  if (streamType === 'mp4' || streamType === 'hls') return true;
+function isHlsStream(url?: string, streamType?: string): boolean {
+  if (streamType === 'hls') return true;
   const u = String(url || '').toLowerCase();
-  return (
-    /\.mp4(\?|$)/i.test(u) ||
-    /\.m3u8(\?|$)/i.test(u) ||
-    u.includes('googlevideo.com/videoplayback') ||
-    u.includes('pixeldrain.com/api/file/')
-  );
+  return /\.m3u8(\?|#|$)/i.test(u) || u.includes('/api/stream/hls-proxy');
+}
+
+function isDirectMp4File(url?: string, streamType?: string): boolean {
+  if (streamType === 'mp4') return true;
+  const u = String(url || '').toLowerCase();
+  return /\.mp4(\?|$)/i.test(u) || u.includes('pixeldrain.com/api/file/');
+}
+
+function detectStreamKind(url?: string, streamType?: string): 'mp4' | 'hls' | 'embed' {
+  if (isHlsStream(url, streamType)) return 'hls';
+  if (isDirectMp4File(url, streamType)) return 'mp4';
+  return 'embed';
+}
+
+function is1080pServer(srv?: Pick<StreamServer, 'name' | 'quality' | 'url'> | null): boolean {
+  if (!srv) return false;
+  const label = `${srv.name || ''} ${srv.quality || ''} ${srv.url || ''}`.toLowerCase();
+  return /\b(1080p?|fhd|full\s*hd|2160p?|4k)\b/i.test(label);
 }
 
 function scoreServerQuality(srv: StreamServer): number {
   if (!srv.url && !srv.serverId) return -999;
   if (srv.url && isFrameBlockedHost(srv.url)) return -500;
   let score = 0;
-  if (srv.url && isDirectVideoFile(srv.url, srv.streamType)) score += 200;
-  else if (srv.url) score += 60;
 
+  // Strongly prioritize 1080p / Full HD streams automatically over lower resolutions
   const label = `${srv.name || ''} ${srv.quality || ''}`.toLowerCase();
-  if (label.includes('1080') || label.includes('fhd')) score += 50;
-  else if (label.includes('720') || label.includes('hd')) score += 35;
-  else if (label.includes('480')) score += 15;
-  else if (label.includes('360')) score += 5;
-  else score += 20;
+  if (/\b(2160p?|4k)\b/i.test(label)) score += 340;
+  else if (/\b(1080p?|fhd|full\s*hd)\b/i.test(label)) score += 300;
+  else if (/\b720p?\b/i.test(label) || /\bhd\b/i.test(label)) score += 140;
+  else if (/\b480p?\b/i.test(label)) score += 60;
+  else if (/\b360p?\b/i.test(label)) score += 20;
+  else score += 90;
+
+  // Always prioritize native HTML5 Direct HLS / MP4 (100% sandbox-proof, zero pop-ups) over third-party iframes,
+  // while ranking 1080p Full HD highest within each tier
+  if (srv.url && isHlsStream(srv.url, srv.streamType)) score += 420;
+  else if (srv.url && isDirectMp4File(srv.url, srv.streamType)) score += 400;
+  else if (srv.url) score += 40;
+
+  const u = String(srv.url || '').toLowerCase();
+  if (u.includes('/api/stream/hls-proxy')) score += 40;
+  else if (u.includes('nontongo.win')) score += 30;
+  else if (u.includes('111movies.net')) score += 26;
+  else if (u.includes('2embed.stream')) score += 22;
+  else if (u.includes('odysee.com')) score += 24;
+  else if (u.includes('dailymotion.com')) score += 22;
+  else if (u.includes('ok.ru')) score += 20;
+  else if (u.includes('filedon') || u.includes('morencius') || u.includes('vidhide')) score += 18;
 
   return score;
 }
@@ -94,8 +244,10 @@ export function WatchPage() {
     isPremium,
     loading: authLoading,
     recordWatchHistory,
+    updateWatchProgress,
     recordWatchDuration,
     toggleEpisodeBookmark,
+    getLocalHistory,
     getLocalEpisodeBookmarks,
   } = useAuth();
   const { lang, subLang, changeSubtitle } = useAppLanguage();
@@ -112,11 +264,12 @@ export function WatchPage() {
 
     await toggleEpisodeBookmark({
       id: seriesId,
-      type: type === 'donghua' ? 'donghua' : 'anime',
+      type: type === 'donghua' ? 'donghua' : type === 'movie' ? 'movie' : 'anime',
       title: seriesTitle,
       poster: posterUrl,
       episodeId: episodeId,
-      episodeTitle: stream?.title || `Episode ${epNumber}`,
+      episodeTitle:
+        stream?.title || (type === 'movie' ? 'Full Movie HD' : `Episode ${epNumber}`),
       episodeNumber: String(epNumber),
     });
   };
@@ -136,11 +289,186 @@ export function WatchPage() {
   const [activeUrl, setActiveUrl] = useState('');
   const [activeStreamType, setActiveStreamType] = useState<'mp4' | 'hls' | 'embed'>('embed');
   const [activeServerName, setActiveServerName] = useState('');
+  const [activeServerQuality, setActiveServerQuality] = useState('');
   const [switchingMirror, setSwitchingMirror] = useState(false);
+  const [fetchingMirrorSource, setFetchingMirrorSource] = useState(false);
+  const [qualityDrawerOpen, setQualityDrawerOpen] = useState(false);
+  const [selectedResolution, setSelectedResolution] = useState<ResolutionOption>('1080p');
+  const [hlsLevels, setHlsLevels] = useState<HlsQualityLevel[]>([]);
+  const [activeHlsLevelIndex, setActiveHlsLevelIndex] = useState<number>(-1);
+  const [autoSwitchNotice, setAutoSwitchNotice] = useState<string | null>(null);
+  const [allSourcesExhausted, setAllSourcesExhausted] = useState(false);
+  const [diagnosticEvents, setDiagnosticEvents] = useState<StreamDiagnosticEvent[]>([]);
+  const [failedServersCount, setFailedServersCount] = useState(0);
+  const [failedServerKeys, setFailedServerKeys] = useState<string[]>([]);
+  const [hlsLevelLabel, setHlsLevelLabel] = useState('-');
+  const [hlsBandwidthKbps, setHlsBandwidthKbps] = useState(0);
+  const [measuredThroughputKbps, setMeasuredThroughputKbps] = useState(0);
+  const [streamRttMs, setStreamRttMs] = useState<number | null>(null);
+  const [streamAvgRttMs, setStreamAvgRttMs] = useState<number | null>(null);
+  const [lastRttSource, setLastRttSource] = useState<string>('-');
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [connectionType, setConnectionType] = useState<string>('unknown');
+  const [downlinkMbps, setDownlinkMbps] = useState<number | null>(null);
+  const [isRebuffering, setIsRebuffering] = useState(false);
+  const [rebufferingElapsedMs, setRebufferingElapsedMs] = useState(0);
+  const [rebufferSwitchCount, setRebufferSwitchCount] = useState(0);
+  const [nearestCdnSummary, setNearestCdnSummary] = useState('');
+  const [cdnProbes, setCdnProbes] = useState<CdnLatencyProbeResult[]>([]);
   const [loading, setLoading] = useState(true);
+  const [offlineCaching, setOfflineCaching] = useState(false);
+  const [offlineManifestCached, setOfflineManifestCached] = useState(false);
+  const [offlineCachedSegments, setOfflineCachedSegments] = useState(0);
+  const [offlineTargetSegments, setOfflineTargetSegments] = useState(0);
   const [adUnlocked, setAdUnlocked] = useState(isPremium || alreadyUnlockedByNav);
   const [nextAdSeconds, setNextAdSeconds] = useState(MIDROLL_INTERVAL_SECONDS);
   const [reward, setReward] = useState<WatchHistoryReward | null>(null);
+
+  // Refs for stale-closure-safe error logging and Auto-Switch Source coordination
+  const streamRef = useRef<EpisodeStreamData | null>(null);
+  const activeServerKeyRef = useRef<string>('');
+  const activeServerNameRef = useRef<string>('');
+  const activeServerQualityRef = useRef<string>('');
+  const activeUrlRef = useRef<string>('');
+  const activeStreamTypeRef = useRef<'mp4' | 'hls' | 'embed'>('embed');
+  const failedServerKeysRef = useRef<Set<string>>(new Set());
+  const mirrorCdnFetchedKeysRef = useRef<Set<string>>(new Set());
+  const selectedResolutionRef = useRef<ResolutionOption>('1080p');
+  const autoSwitchInProgressRef = useRef<boolean>(false);
+  const playbackReadyRef = useRef<boolean>(false);
+  const lastNetworkActivityAtRef = useRef<number>(Date.now());
+  const rttSamplesRef = useRef<number[]>([]);
+  const rebufferingStartedAtRef = useRef<number | null>(null);
+  const lastResumeTimeRef = useRef<number>(0);
+  const rebufferProbeInFlightRef = useRef<boolean>(false);
+  const lastProgressSyncAtRef = useRef<number>(0);
+
+  const recordRttSample = useCallback((elapsedMs: number, sourceLabel: string) => {
+    if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
+    const rounded = Math.max(1, Math.round(elapsedMs));
+    const nextSamples = [...rttSamplesRef.current, rounded].slice(-10);
+    rttSamplesRef.current = nextSamples;
+    const avg = Math.round(nextSamples.reduce((sum, v) => sum + v, 0) / nextSamples.length);
+    setStreamRttMs(rounded);
+    setStreamAvgRttMs(avg);
+    setLastRttSource(sourceLabel);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncNetworkInfo = () => {
+      setIsOnline(navigator.onLine);
+      const navConn = (
+        navigator as unknown as {
+          connection?: { effectiveType?: string; downlink?: number; rtt?: number };
+        }
+      ).connection;
+      if (navConn) {
+        if (navConn.effectiveType) setConnectionType(navConn.effectiveType);
+        if (typeof navConn.downlink === 'number' && Number.isFinite(navConn.downlink)) {
+          setDownlinkMbps(navConn.downlink);
+        }
+        if (
+          typeof navConn.rtt === 'number' &&
+          navConn.rtt > 0 &&
+          rttSamplesRef.current.length === 0
+        ) {
+          recordRttSample(navConn.rtt, 'NetInfo');
+        }
+      }
+    };
+
+    syncNetworkInfo();
+    window.addEventListener('online', syncNetworkInfo);
+    window.addEventListener('offline', syncNetworkInfo);
+    const navConn = (
+      navigator as unknown as {
+        connection?: { addEventListener?: (t: string, cb: () => void) => void; removeEventListener?: (t: string, cb: () => void) => void };
+      }
+    ).connection;
+    navConn?.addEventListener?.('change', syncNetworkInfo);
+
+    return () => {
+      window.removeEventListener('online', syncNetworkInfo);
+      window.removeEventListener('offline', syncNetworkInfo);
+      navConn?.removeEventListener?.('change', syncNetworkInfo);
+    };
+  }, [recordRttSample]);
+
+  const pushDiagnosticEvent = useCallback(
+    (entry: {
+      level: DiagnosticEventLevel;
+      category: string;
+      message: string;
+      serverName?: string;
+      httpStatus?: number;
+      code?: string | number;
+      url?: string;
+    }) => {
+      if (!import.meta.env.DEV) return;
+      const item: StreamDiagnosticEvent = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: new Date().toISOString(),
+        ...entry,
+      };
+      setDiagnosticEvents((prev) => [item, ...prev].slice(0, 35));
+    },
+    []
+  );
+
+  useEffect(() => {
+    streamRef.current = stream;
+  }, [stream]);
+
+  useEffect(() => {
+    activeServerNameRef.current = activeServerName;
+    activeServerQualityRef.current = activeServerQuality;
+    activeUrlRef.current = activeUrl;
+    activeStreamTypeRef.current = activeStreamType;
+  }, [activeServerName, activeServerQuality, activeUrl, activeStreamType]);
+
+  useEffect(() => {
+    selectedResolutionRef.current = selectedResolution;
+  }, [selectedResolution]);
+
+  const logPlaybackError = useCallback(
+    (details: PlaybackErrorDetails) => {
+      const payload = {
+        timestamp: new Date().toISOString(),
+        episodeId,
+        mediaType: type,
+        category: details.category,
+        reason: details.reason,
+        serverName: details.serverName ?? activeServerNameRef.current ?? 'unknown',
+        serverQuality: details.serverQuality ?? activeServerQualityRef.current ?? '',
+        streamType: details.streamType ?? activeStreamTypeRef.current,
+        sourceUrl: details.sourceUrl ?? activeUrlRef.current,
+        httpStatus: details.httpStatus,
+        mediaErrorCode: details.mediaErrorCode,
+        mediaErrorLabel: details.mediaErrorLabel,
+        networkState: details.networkState,
+        readyState: details.readyState,
+        hlsErrorType: details.hlsErrorType,
+        hlsErrorDetails: details.hlsErrorDetails,
+        hlsFatal: details.hlsFatal,
+        failedServersCount: failedServerKeysRef.current.size,
+        totalServers: streamRef.current?.servers?.length ?? 0,
+      };
+      console.error('[WatchPage:PlaybackError]', payload, details.rawError ?? '');
+      pushDiagnosticEvent({
+        level: 'error',
+        category: details.category,
+        message: details.reason,
+        serverName: payload.serverName,
+        httpStatus: details.httpStatus,
+        code: details.mediaErrorLabel || details.hlsErrorDetails || details.mediaErrorCode,
+        url: payload.sourceUrl,
+      });
+    },
+    [episodeId, type, pushDiagnosticEvent]
+  );
   const searchParams = new URLSearchParams(location.search);
   const initialNobarOpen = searchParams.get('nobar') === '1' || Boolean(searchParams.get('room'));
   const customRoomId = searchParams.get('room') || undefined;
@@ -176,12 +504,109 @@ export function WatchPage() {
     return () => clearInterval(timer);
   }, [authLoading, isPremium, adUnlocked, loading]);
 
+  const [reloadNonce, setReloadNonce] = useState(0);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch(`/api/stream/episode/${type}/${encodeURIComponent(episodeId)}`)
-      .then((r) => r.json())
-      .then((json) => {
+    setActiveUrl('');
+    setAutoSwitchNotice(null);
+    setAllSourcesExhausted(false);
+    setFailedServersCount(0);
+    setFailedServerKeys([]);
+    setHlsLevels([]);
+    setActiveHlsLevelIndex(-1);
+    setHlsLevelLabel('-');
+    setHlsBandwidthKbps(0);
+    setMeasuredThroughputKbps(0);
+    setStreamRttMs(null);
+    setStreamAvgRttMs(null);
+    setLastRttSource('-');
+    setIsRebuffering(false);
+    setRebufferingElapsedMs(0);
+    setRebufferSwitchCount(0);
+    setNearestCdnSummary('');
+    setCdnProbes([]);
+    setSelectedResolution('1080p');
+    setQualityDrawerOpen(false);
+    if (import.meta.env.DEV) setDiagnosticEvents([]);
+    failedServerKeysRef.current.clear();
+    mirrorCdnFetchedKeysRef.current.clear();
+    rttSamplesRef.current = [];
+    rebufferingStartedAtRef.current = null;
+    lastResumeTimeRef.current = 0;
+    rebufferProbeInFlightRef.current = false;
+    activeServerKeyRef.current = '';
+    autoSwitchInProgressRef.current = false;
+    playbackReadyRef.current = false;
+
+    const tryAlternativeCdnBootstrap = async (reasonText: string, existingEp?: EpisodeStreamData) => {
+      try {
+        const titleHint =
+          existingEp?.seriesTitle ||
+          existingEp?.title ||
+          navState?.seriesTitle ||
+          '';
+        const qs = new URLSearchParams({
+          quality: '1080p',
+          ...(titleHint ? { title: titleHint } : {}),
+        });
+        mirrorCdnFetchedKeysRef.current.add(`${episodeId}::1080p`);
+        const t0 = performance.now();
+        const cdnRes = await fetch(
+          `/api/stream/mirror-source/${type}/${encodeURIComponent(episodeId)}?${qs.toString()}`
+        );
+        if (active) recordRttSample(performance.now() - t0, 'Mirror CDN API');
+        const cdnJson = await cdnRes.json().catch(() => null);
+        if (!active || !cdnRes.ok || !cdnJson?.ok) return null;
+        const cdnServers: StreamServer[] = Array.isArray(cdnJson.servers)
+          ? cdnJson.servers.filter(
+              (s: StreamServer) => (s.url || s.serverId) && !(s.url && isFrameBlockedHost(s.url))
+            )
+          : [];
+        if (cdnServers.length === 0) return null;
+        pushDiagnosticEvent({
+          level: 'info',
+          category: 'mirror_cdn_hit',
+          message: `Bootstrap Alternative CDN recovered ${cdnServers.length} stream(s) (${reasonText})`,
+          serverName: cdnServers[0].name,
+          url: cdnServers[0].url,
+        });
+        return cdnServers;
+      } catch {
+        return null;
+      }
+    };
+
+    const episodeEndpointUrl = `/api/stream/episode/${type}/${encodeURIComponent(episodeId)}`;
+    const fetchEpisodePayload = async (): Promise<{
+      status: number;
+      json: { ok?: boolean; episode?: EpisodeStreamData; error?: string };
+    }> => {
+      const epFetchStart = performance.now();
+      let resp = await fetch(episodeEndpointUrl);
+      if (active) recordRttSample(performance.now() - epFetchStart, 'Episode API');
+
+      if (!resp.ok && (resp.status === 502 || resp.status === 503 || resp.status === 504)) {
+        pushDiagnosticEvent({
+          level: 'warn',
+          category: 'episode_retry',
+          message: `Episode API HTTP ${resp.status} — mencoba ulang langsung (cache: no-store)`,
+          url: episodeEndpointUrl,
+        });
+        await new Promise((r) => setTimeout(r, 350));
+        if (!active) return { status: resp.status, json: { ok: false } };
+        const retryStart = performance.now();
+        resp = await fetch(episodeEndpointUrl, { cache: 'no-store' });
+        if (active) recordRttSample(performance.now() - retryStart, 'Episode API Retry');
+      }
+
+      const parsed = await resp.json().catch(() => ({ ok: false }));
+      return { status: resp.status, json: parsed || { ok: false } };
+    };
+
+    fetchEpisodePayload()
+      .then(async ({ status: httpStatus, json }) => {
         if (!active) return;
         if (json.ok && json.episode) {
           const ep: EpisodeStreamData = json.episode;
@@ -191,25 +616,185 @@ export function WatchPage() {
           if (!ep.seriesTitle && navState?.seriesTitle) {
             ep.seriesTitle = navState.seriesTitle;
           }
-          setStream(ep);
 
-          // Prioritize highest HD direct MP4/HLS server first, then cleanest HD embed server
-          const rankedServers = [...(ep.servers || [])]
+          // Filter out any blocked/YouTube/demo mirrors and sort with 1080p Full HD streams first
+          let cleanServers = (ep.servers || [])
             .filter((s) => (s.url || s.serverId) && !(s.url && isFrameBlockedHost(s.url)))
             .sort((a, b) => scoreServerQuality(b) - scoreServerQuality(a));
-          const chosenSrv = rankedServers.find((s) => Boolean(s.url)) || rankedServers[0];
-          const candidateUrl =
-            chosenSrv?.url ||
-            (ep.defaultStreamingUrl && !isFrameBlockedHost(ep.defaultStreamingUrl)
-              ? ep.defaultStreamingUrl
-              : ep.servers?.[0]?.url || '');
+          ep.servers = cleanServers;
+          streamRef.current = ep;
+          setStream(ep);
 
+          // Automatically prioritize 1080p stream first (resolving its serverId if needed)
+          let chosenSrv: StreamServer | undefined;
+          let chosenKey = '';
+          let candidateUrl = '';
+          let candidateType: 'mp4' | 'hls' | 'embed' = 'embed';
+
+          for (let i = 0; i < cleanServers.length; i++) {
+            const srv = cleanServers[i];
+            const srvKey = getServerKey(srv, i);
+            if (srv.url && !isFrameBlockedHost(srv.url)) {
+              chosenSrv = srv;
+              chosenKey = srvKey;
+              candidateUrl = srv.url;
+              candidateType = detectStreamKind(srv.url, srv.streamType);
+              break;
+            }
+            if (srv.serverId) {
+              try {
+                const srvRes = await fetch(
+                  `/api/stream/server/${encodeURIComponent(srv.serverId)}`
+                );
+                const srvJson = await srvRes.json();
+                if (active && srvJson.ok && srvJson.url && !isFrameBlockedHost(srvJson.url)) {
+                  chosenSrv = srv;
+                  chosenKey = srvKey;
+                  candidateUrl = srvJson.url;
+                  candidateType = detectStreamKind(srvJson.url, srvJson.streamType);
+                  break;
+                }
+                failedServerKeysRef.current.add(srvKey);
+                logPlaybackError({
+                  category: 'server_resolve',
+                  reason: `Server mirror ${srv.name} mengembalikan URL tidak valid atau diblokir`,
+                  serverName: srv.name,
+                  serverQuality: srv.quality,
+                  httpStatus: srvRes.status,
+                  sourceUrl: srvJson?.url || srv.serverId,
+                });
+              } catch (err) {
+                failedServerKeysRef.current.add(srvKey);
+                logPlaybackError({
+                  category: 'server_resolve',
+                  reason: `Gagal menghubungi endpoint server mirror ${srv.name}`,
+                  serverName: srv.name,
+                  serverQuality: srv.quality,
+                  sourceUrl: srv.serverId,
+                  rawError: err,
+                });
+              }
+            }
+          }
+
+          if (!candidateUrl && ep.defaultStreamingUrl && !isFrameBlockedHost(ep.defaultStreamingUrl)) {
+            candidateUrl = ep.defaultStreamingUrl;
+            candidateType = detectStreamKind(candidateUrl);
+          }
+
+          // If primary episode endpoint returned 0 active streams, automatically query Alternative CDN
+          if (!candidateUrl && active) {
+            const cdnRecovered = await tryAlternativeCdnBootstrap(
+              'Primary episode source returned 0 streams',
+              ep
+            );
+            if (active && cdnRecovered && cdnRecovered.length > 0) {
+              cleanServers = [...cdnRecovered, ...cleanServers].sort(
+                (a, b) => scoreServerQuality(b) - scoreServerQuality(a)
+              );
+              ep.servers = cleanServers;
+              streamRef.current = { ...ep, servers: cleanServers };
+              setStream({ ...ep, servers: cleanServers });
+              chosenSrv = cdnRecovered[0];
+              chosenKey = getServerKey(chosenSrv, 0);
+              candidateUrl = chosenSrv.url || '';
+              candidateType = detectStreamKind(candidateUrl, chosenSrv.streamType);
+              setAutoSwitchNotice(
+                `Mirror Source CDN: Menggunakan server alternatif ${chosenSrv.name} (${chosenSrv.quality || 'HD'})`
+              );
+            }
+          }
+
+          if (!active) return;
+          if (!candidateUrl) {
+            logPlaybackError({
+              category: 'episode_fetch',
+              reason: 'Tidak ada URL stream aktif yang tersedia untuk episode ini',
+            });
+          }
+          activeServerKeyRef.current = chosenKey;
           setActiveUrl(candidateUrl);
-          setActiveStreamType(
-            isDirectVideoFile(candidateUrl, chosenSrv?.streamType) ? 'mp4' : 'embed'
+          setActiveStreamType(candidateType);
+          setActiveServerName(chosenSrv?.name || cleanServers[0]?.name || 'Server Utama HD');
+          setActiveServerQuality(chosenSrv?.quality || cleanServers[0]?.quality || '');
+        } else {
+          // Even if episode metadata failed/503ed/404ed, attempt Alternative CDN recovery before failing
+          const cdnRecovered = await tryAlternativeCdnBootstrap(
+            `Episode metadata unavailable (HTTP ${httpStatus})`
           );
-          setActiveServerName(chosenSrv?.name || ep.servers?.[0]?.name || 'Server Utama HD');
+          if (active && cdnRecovered && cdnRecovered.length > 0) {
+            const fallbackEp: EpisodeStreamData = {
+              episodeId,
+              seriesId: episodeId.replace(/-episode-\d+.*$/i, ''),
+              seriesTitle: navState?.seriesTitle || episodeId.replace(/-/g, ' '),
+              poster: navState?.poster || '',
+              type: type === 'donghua' ? 'donghua' : type === 'movie' ? 'movie' : 'anime',
+              title: navState?.seriesTitle || episodeId.replace(/-/g, ' '),
+              episodeNumber: episodeId.match(/episode-0*(\d+)/i)?.[1] || '1',
+              defaultStreamingUrl: cdnRecovered[0].url || '',
+              servers: cdnRecovered,
+              prevEpisode: null,
+              nextEpisode: null,
+              episodesList: [],
+            };
+            streamRef.current = fallbackEp;
+            setStream(fallbackEp);
+            const firstSrv = cdnRecovered[0];
+            activeServerKeyRef.current = getServerKey(firstSrv, 0);
+            setActiveUrl(firstSrv.url || '');
+            setActiveStreamType(detectStreamKind(firstSrv.url, firstSrv.streamType));
+            setActiveServerName(firstSrv.name);
+            setActiveServerQuality(firstSrv.quality || '1080p Full HD');
+            setAutoSwitchNotice(`Mirror Source CDN: Menggunakan server alternatif ${firstSrv.name}`);
+            return;
+          }
+          logPlaybackError({
+            category: 'episode_fetch',
+            reason:
+              json?.error ||
+              (httpStatus >= 400
+                ? `Gagal mengambil data stream episode (HTTP ${httpStatus})`
+                : 'Respons API episode tidak valid'),
+            httpStatus: httpStatus >= 400 ? httpStatus : undefined,
+            sourceUrl: episodeEndpointUrl,
+          });
         }
+      })
+      .catch(async (err) => {
+        if (!active) return;
+        const cdnRecovered = await tryAlternativeCdnBootstrap('Episode API network exception');
+        if (active && cdnRecovered && cdnRecovered.length > 0) {
+          const fallbackEp: EpisodeStreamData = {
+            episodeId,
+            seriesId: episodeId.replace(/-episode-\d+.*$/i, ''),
+            seriesTitle: navState?.seriesTitle || episodeId.replace(/-/g, ' '),
+            poster: navState?.poster || '',
+            type: type === 'donghua' ? 'donghua' : type === 'movie' ? 'movie' : 'anime',
+            title: navState?.seriesTitle || episodeId.replace(/-/g, ' '),
+            episodeNumber: episodeId.match(/episode-0*(\d+)/i)?.[1] || '1',
+            defaultStreamingUrl: cdnRecovered[0].url || '',
+            servers: cdnRecovered,
+            prevEpisode: null,
+            nextEpisode: null,
+            episodesList: [],
+          };
+          streamRef.current = fallbackEp;
+          setStream(fallbackEp);
+          const firstSrv = cdnRecovered[0];
+          activeServerKeyRef.current = getServerKey(firstSrv, 0);
+          setActiveUrl(firstSrv.url || '');
+          setActiveStreamType(detectStreamKind(firstSrv.url, firstSrv.streamType));
+          setActiveServerName(firstSrv.name);
+          setActiveServerQuality(firstSrv.quality || '1080p Full HD');
+          setAutoSwitchNotice(`Mirror Source CDN: Menggunakan server alternatif ${firstSrv.name}`);
+          return;
+        }
+        logPlaybackError({
+          category: 'episode_fetch',
+          reason: 'Gagal memuat metadata episode karena error jaringan',
+          sourceUrl: episodeEndpointUrl,
+          rawError: err,
+        });
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -217,12 +802,30 @@ export function WatchPage() {
     return () => {
       active = false;
     };
-  }, [type, episodeId]);
+  }, [type, episodeId, reloadNonce, logPlaybackError, pushDiagnosticEvent]);
 
   useEffect(() => {
     if (!adUnlocked || !stream) return;
     const finalPoster = stream.poster || navState?.poster || '';
     const finalSeriesTitle = stream.seriesTitle || navState?.seriesTitle || stream.title;
+    const savedHistoryEntry = getLocalHistory().find(
+      (h) => h.episodeId === stream.episodeId || (h.id === (stream.seriesId || episodeId) && h.episodeId === episodeId)
+    );
+    if (
+      lastResumeTimeRef.current <= 0 &&
+      savedHistoryEntry?.currentTimeSec &&
+      savedHistoryEntry.currentTimeSec > 5 &&
+      (!savedHistoryEntry.durationSec ||
+        savedHistoryEntry.currentTimeSec < savedHistoryEntry.durationSec - 10)
+    ) {
+      lastResumeTimeRef.current = savedHistoryEntry.currentTimeSec;
+    }
+
+    const initialProgress =
+      savedHistoryEntry && savedHistoryEntry.progress > 0 && savedHistoryEntry.progress < 99
+        ? savedHistoryEntry.progress
+        : 5;
+
     recordWatchHistory({
       id: stream.seriesId || episodeId,
       type: stream.type,
@@ -231,7 +834,9 @@ export function WatchPage() {
       episodeId: stream.episodeId,
       episodeTitle: stream.title,
       episodeNumber: stream.episodeNumber || '1',
-      progress: 45,
+      progress: initialProgress,
+      currentTimeSec: savedHistoryEntry?.currentTimeSec,
+      durationSec: savedHistoryEntry?.durationSec,
     }).then((res) => {
       if (res.expGained > 0) setReward(res);
     });
@@ -293,42 +898,1299 @@ export function WatchPage() {
     });
   };
 
-  const handleSelectServer = async (srv: StreamServer) => {
-    setActiveServerName(srv.name);
-    if (srv.url) {
-      setActiveUrl(srv.url);
-      setActiveStreamType(isDirectVideoFile(srv.url, srv.streamType) ? 'mp4' : 'embed');
+  const activateServer = useCallback(
+    async (
+      srv: StreamServer,
+      srvKey: string,
+      opts?: { manual?: boolean; noticeMessage?: string | null }
+    ): Promise<boolean> => {
+      if (opts?.manual) {
+        failedServerKeysRef.current.clear();
+        setFailedServersCount(0);
+        setFailedServerKeys([]);
+        setAllSourcesExhausted(false);
+        setAutoSwitchNotice(null);
+      } else if (opts?.noticeMessage !== undefined) {
+        setAutoSwitchNotice(opts.noticeMessage);
+      }
+
+      playbackReadyRef.current = false;
+
+      if (srv.url) {
+        if (isFrameBlockedHost(srv.url)) {
+          logPlaybackError({
+            category: 'blocked_host',
+            reason: `Host server ${srv.name} diblokir untuk pemutaran embedded`,
+            serverName: srv.name,
+            serverQuality: srv.quality,
+            sourceUrl: srv.url,
+          });
+          return false;
+        }
+        activeServerKeyRef.current = srvKey;
+        setActiveServerName(srv.name);
+        setActiveServerQuality(srv.quality || '');
+        setActiveUrl(srv.url);
+        setActiveStreamType(detectStreamKind(srv.url, srv.streamType));
+        return true;
+      }
+
+      if (srv.serverId) {
+        setSwitchingMirror(true);
+        try {
+          const res = await fetch(`/api/stream/server/${encodeURIComponent(srv.serverId)}`);
+          const json = await res.json();
+          if (res.ok && json.ok && json.url && !isFrameBlockedHost(json.url)) {
+            activeServerKeyRef.current = srvKey;
+            setActiveServerName(srv.name);
+            setActiveServerQuality(srv.quality || '');
+            setActiveUrl(json.url);
+            setActiveStreamType(detectStreamKind(json.url, json.streamType));
+            return true;
+          }
+          logPlaybackError({
+            category: 'server_resolve',
+            reason: `Mirror ${srv.name} gagal mengembalikan URL stream valid (HTTP ${res.status})`,
+            serverName: srv.name,
+            serverQuality: srv.quality,
+            httpStatus: res.status,
+            sourceUrl: json?.url || srv.serverId,
+          });
+          return false;
+        } catch (err) {
+          logPlaybackError({
+            category: 'server_resolve',
+            reason: `Gagal menghubungi server mirror ${srv.name}`,
+            serverName: srv.name,
+            serverQuality: srv.quality,
+            sourceUrl: srv.serverId,
+            rawError: err,
+          });
+          return false;
+        } finally {
+          setSwitchingMirror(false);
+        }
+      }
+
+      return false;
+    },
+    [logPlaybackError]
+  );
+
+  const fetchMirrorSourceFromAlternativeCdn = useCallback(
+    async (opts?: {
+      targetQuality?: string;
+      reason?: string;
+      autoActivate?: boolean;
+      forceManual?: boolean;
+    }): Promise<StreamServer[]> => {
+      const targetQuality =
+        opts?.targetQuality ||
+        (selectedResolutionRef.current === 'auto' ? '1080p' : selectedResolutionRef.current);
+      const dedupKey = `${episodeId}::${targetQuality}`;
+      if (!opts?.forceManual && mirrorCdnFetchedKeysRef.current.has(dedupKey)) {
+        return [];
+      }
+      mirrorCdnFetchedKeysRef.current.add(dedupKey);
+      setFetchingMirrorSource(true);
+
+      const currentServers = streamRef.current?.servers || [];
+      const excludeUrls = Array.from(
+        new Set([
+          ...currentServers.map((s) => s.url).filter((u): u is string => Boolean(u)),
+          ...(activeUrlRef.current ? [activeUrlRef.current] : []),
+        ])
+      );
+      const titleParam =
+        streamRef.current?.seriesTitle ||
+        streamRef.current?.title ||
+        navState?.seriesTitle ||
+        '';
+
+      pushDiagnosticEvent({
+        level: 'switch',
+        category: 'mirror_cdn_fetch',
+        message: `Fetching alternative CDN (${targetQuality})${opts?.reason ? `: ${opts.reason}` : ''}`,
+        serverName: activeServerNameRef.current || 'Primary',
+      });
+
+      try {
+        const qs = new URLSearchParams({
+          quality: targetQuality,
+          ...(titleParam ? { title: titleParam } : {}),
+          ...(excludeUrls.length > 0 ? { exclude: excludeUrls.join(',') } : {}),
+        });
+        const t0 = performance.now();
+        const res = await fetch(
+          `/api/stream/mirror-source/${type}/${encodeURIComponent(episodeId)}?${qs.toString()}`
+        );
+        recordRttSample(performance.now() - t0, 'Mirror CDN API');
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) {
+          logPlaybackError({
+            category: 'server_resolve',
+            reason: json?.error || `Mirror Source CDN gagal merespons (HTTP ${res.status})`,
+            httpStatus: res.status,
+            sourceUrl: `/api/stream/mirror-source/${type}/${episodeId}`,
+          });
+          return [];
+        }
+
+        const incoming: StreamServer[] = Array.isArray(json.servers)
+          ? json.servers.filter(
+              (s: StreamServer) => (s.url || s.serverId) && !(s.url && isFrameBlockedHost(s.url))
+            )
+          : [];
+
+        if (incoming.length === 0) {
+          if (opts?.forceManual) {
+            setAutoSwitchNotice(
+              `Semua server CDN alternatif (${targetQuality}) sudah dicoba atau sedang tidak tersedia.`
+            );
+          }
+          pushDiagnosticEvent({
+            level: 'warn',
+            category: 'mirror_cdn_empty',
+            message: `Alternative CDN returned 0 new streams for ${targetQuality}`,
+          });
+          return [];
+        }
+
+        const existingUrls = new Set(
+          (streamRef.current?.servers || [])
+            .map((s) => (s.url || '').toLowerCase())
+            .filter(Boolean)
+        );
+        const uniqueNew = incoming.filter(
+          (s) => !s.url || !existingUrls.has(s.url.toLowerCase())
+        );
+
+        if (streamRef.current) {
+          const updated: EpisodeStreamData = {
+            ...streamRef.current,
+            servers: [...uniqueNew, ...streamRef.current.servers],
+          };
+          streamRef.current = updated;
+          setStream(updated);
+        }
+
+        const candidate = uniqueNew[0] || incoming[0];
+        pushDiagnosticEvent({
+          level: 'info',
+          category: 'mirror_cdn_hit',
+          message: `Alternative CDN ready: ${candidate.name} (${candidate.quality || targetQuality})`,
+          serverName: candidate.name,
+          url: candidate.url,
+        });
+
+        if (opts?.autoActivate !== false && candidate) {
+          const candidateKey = `cdn::${getServerKey(candidate, 0)}`;
+          await activateServer(candidate, candidateKey, {
+            noticeMessage: `Mirror Source CDN: Beralih ke server alternatif ${candidate.name} (${candidate.quality || targetQuality})`,
+          });
+          setAllSourcesExhausted(false);
+        }
+
+        return incoming;
+      } catch (err) {
+        logPlaybackError({
+          category: 'server_resolve',
+          reason: 'Gagal menghubungi Mirror Source CDN alternatif',
+          rawError: err,
+        });
+        return [];
+      } finally {
+        setFetchingMirrorSource(false);
+      }
+    },
+    [
+      episodeId,
+      type,
+      navState?.seriesTitle,
+      activateServer,
+      logPlaybackError,
+      pushDiagnosticEvent,
+    ]
+  );
+
+  // Auto-Switch Source: marks failed stream, logs specific cause, checks alternative CDN for 1080p 404/init failures, and advances to next healthy mirror
+  const triggerAutoSwitchSource = useCallback(
+    async (errorDetails: PlaybackErrorDetails) => {
+      const currentKey = activeServerKeyRef.current;
+      const failedName = errorDetails.serverName || activeServerNameRef.current || 'Server Utama';
+      const failedQuality = errorDetails.serverQuality || activeServerQualityRef.current || '';
+      const wasPrimary1080 =
+        selectedResolutionRef.current === '1080p' ||
+        is1080pServer({ name: failedName, quality: failedQuality, url: errorDetails.sourceUrl });
+
+      if (currentKey) {
+        failedServerKeysRef.current.add(currentKey);
+        setFailedServersCount(failedServerKeysRef.current.size);
+        setFailedServerKeys(Array.from(failedServerKeysRef.current));
+      }
+
+      logPlaybackError({
+        ...errorDetails,
+        serverName: failedName,
+        serverQuality: failedQuality,
+      });
+
+      if (autoSwitchInProgressRef.current) return;
+      autoSwitchInProgressRef.current = true;
+
+      try {
+        const servers = streamRef.current?.servers || [];
+        const hasUntried1080Local = servers.some(
+          (candidate, i) =>
+            !failedServerKeysRef.current.has(getServerKey(candidate, i)) && is1080pServer(candidate)
+        );
+
+        // If primary 1080p returned 404 or failed to initialize and no other 1080p mirror is in the initial list,
+        // automatically fetch 1080p from an alternative CDN before falling back to lower resolutions
+        const is404OrInitFailure =
+          errorDetails.httpStatus === 404 ||
+          errorDetails.category === 'hls_network' ||
+          errorDetails.category === 'hls_media' ||
+          errorDetails.category === 'media_element' ||
+          errorDetails.category === 'load_timeout' ||
+          errorDetails.category === 'server_resolve';
+
+        if (wasPrimary1080 && !hasUntried1080Local && is404OrInitFailure) {
+          const cdnServers = await fetchMirrorSourceFromAlternativeCdn({
+            targetQuality: '1080p',
+            reason: `Primary 1080p ${errorDetails.httpStatus === 404 ? '404' : 'init failed'}`,
+            autoActivate: true,
+          });
+          if (cdnServers.length > 0) {
+            return;
+          }
+        }
+
+        for (let i = 0; i < servers.length; i++) {
+          const candidate = servers[i];
+          const candidateKey = getServerKey(candidate, i);
+          if (failedServerKeysRef.current.has(candidateKey)) continue;
+
+          // If current browser doesn't support HLS at all, skip remaining HLS-only mirrors
+          if (
+            errorDetails.category === 'unsupported_hls' &&
+            candidate.url &&
+            isHlsStream(candidate.url, candidate.streamType)
+          ) {
+            failedServerKeysRef.current.add(candidateKey);
+            setFailedServersCount(failedServerKeysRef.current.size);
+            setFailedServerKeys(Array.from(failedServerKeysRef.current));
+            continue;
+          }
+
+          console.warn('[WatchPage:AutoSwitch]', {
+            fromServer: failedName,
+            toServer: candidate.name,
+            reason: errorDetails.reason,
+            category: errorDetails.category,
+            remainingCandidates: servers.length - failedServerKeysRef.current.size,
+          });
+          pushDiagnosticEvent({
+            level: 'switch',
+            category: 'auto_switch',
+            message: `${failedName} -> ${candidate.name} (${errorDetails.reason})`,
+            serverName: candidate.name,
+          });
+
+          const ok = await activateServer(candidate, candidateKey, {
+            noticeMessage: `Auto-Switch: ${failedName} gagal dimuat, beralih ke ${candidate.name}...`,
+          });
+          if (ok) {
+            setAllSourcesExhausted(false);
+            return;
+          }
+          failedServerKeysRef.current.add(candidateKey);
+          setFailedServersCount(failedServerKeysRef.current.size);
+          setFailedServerKeys(Array.from(failedServerKeysRef.current));
+        }
+
+        // Last-chance Alternative CDN recovery before marking all sources exhausted
+        const lastChanceCdn = await fetchMirrorSourceFromAlternativeCdn({
+          targetQuality: selectedResolutionRef.current === 'auto' ? '1080p' : selectedResolutionRef.current,
+          reason: `All local mirrors failed (${errorDetails.reason})`,
+          autoActivate: true,
+        });
+        if (lastChanceCdn.length > 0) {
+          return;
+        }
+
+        // All mirrors failed
+        setAutoSwitchNotice(null);
+        setAllSourcesExhausted(true);
+        console.error('[WatchPage:AutoSwitchExhausted]', {
+          episodeId,
+          mediaType: type,
+          triedCount: failedServerKeysRef.current.size,
+          lastCategory: errorDetails.category,
+          lastReason: errorDetails.reason,
+        });
+        pushDiagnosticEvent({
+          level: 'error',
+          category: 'sources_exhausted',
+          message: `All ${failedServerKeysRef.current.size} sources failed. Last: ${errorDetails.reason}`,
+          serverName: failedName,
+        });
+      } finally {
+        autoSwitchInProgressRef.current = false;
+      }
+    },
+    [
+      activateServer,
+      episodeId,
+      fetchMirrorSourceFromAlternativeCdn,
+      logPlaybackError,
+      pushDiagnosticEvent,
+      type,
+    ]
+  );
+
+  const handleSelectServer = async (srv: StreamServer, idx = 0) => {
+    const key = getServerKey(srv, idx);
+    const ok = await activateServer(srv, key, { manual: true });
+    if (!ok) {
+      failedServerKeysRef.current.add(key);
+      setFailedServersCount(failedServerKeysRef.current.size);
+      setFailedServerKeys(Array.from(failedServerKeysRef.current));
+      await triggerAutoSwitchSource({
+        category: 'server_resolve',
+        reason: `Server ${srv.name} tidak dapat dimuat saat dipilih`,
+        serverName: srv.name,
+        serverQuality: srv.quality,
+        sourceUrl: srv.url || srv.serverId,
+      });
+    }
+  };
+
+  const handleSelectHlsLevel = (levelIndex: number) => {
+    const target = hlsLevels.find((l) => l.index === levelIndex);
+    if (!hlsRef.current || !target) return;
+    hlsRef.current.currentLevel = levelIndex;
+    setActiveHlsLevelIndex(levelIndex);
+    if (target.height >= 1000) {
+      setSelectedResolution('1080p');
+      setActiveServerQuality('1080p Full HD');
+    } else if (target.height >= 680) {
+      setSelectedResolution('720p');
+      setActiveServerQuality('720p HD');
+    } else if (target.height > 0) {
+      setSelectedResolution('480p');
+      setActiveServerQuality(`${target.height}p`);
+    }
+    if (target.bitrate > 0) {
+      setHlsBandwidthKbps(Math.round(target.bitrate / 1000));
+    }
+    setHlsLevelLabel(
+      target.width && target.height ? `${target.width}x${target.height}` : target.label
+    );
+    setAutoSwitchNotice(
+      `Kualitas dikunci ke ${target.label}${
+        target.bitrate > 0 ? ` (${formatBitrate(target.bitrate, 'bps')})` : ''
+      }`
+    );
+    pushDiagnosticEvent({
+      level: 'info',
+      category: 'resolution_switch',
+      message: `Switched HLS level to ${target.label} (${formatBitrate(target.bitrate, 'bps')})`,
+      serverName: activeServerNameRef.current,
+    });
+  };
+
+  const handleSelectResolution = async (resOpt: ResolutionOption) => {
+    setSelectedResolution(resOpt);
+    const prefNum = resOpt === 'auto' ? '' : resOpt.replace(/[^\d]/g, '');
+
+    // 1. If an HLS multi-bitrate player is active and has the requested level, switch cleanly in-place
+    if (hlsRef.current && hlsLevels.length > 0 && activeStreamType === 'hls') {
+      if (resOpt === 'auto') {
+        hlsRef.current.currentLevel = -1;
+        setActiveHlsLevelIndex(-1);
+        setActiveServerQuality('Auto HD');
+        setAutoSwitchNotice('Resolusi diubah ke Auto (Adaptive Bitrate)');
+        return;
+      }
+      const targetH = Number(prefNum);
+      const matchedLevel = hlsLevels.find((lvl) => Math.abs(lvl.height - targetH) <= 140);
+      if (matchedLevel) {
+        hlsRef.current.currentLevel = matchedLevel.index;
+        setActiveHlsLevelIndex(matchedLevel.index);
+        if (matchedLevel.bitrate > 0) {
+          setHlsBandwidthKbps(Math.round(matchedLevel.bitrate / 1000));
+        }
+        setActiveServerQuality(
+          resOpt === '1080p' ? '1080p Full HD' : `${resOpt} HD`
+        );
+        setAutoSwitchNotice(
+          `Resolusi video dikunci ke ${resOpt}${
+            matchedLevel.bitrate > 0 ? ` (${formatBitrate(matchedLevel.bitrate, 'bps')})` : ''
+          }`
+        );
+        pushDiagnosticEvent({
+          level: 'info',
+          category: 'resolution_switch',
+          message: `Switched HLS level to ${matchedLevel.label} (${resOpt})`,
+          serverName: activeServerNameRef.current,
+        });
+        return;
+      }
+    }
+
+    // 2. Otherwise search local servers for a mirror matching that resolution
+    const localServers = stream?.servers || [];
+    const matchedServerIdx =
+      resOpt === 'auto'
+        ? 0
+        : localServers.findIndex((s) =>
+            `${s.name || ''} ${s.quality || ''}`.toLowerCase().includes(prefNum)
+          );
+
+    if (matchedServerIdx >= 0 && localServers[matchedServerIdx]) {
+      const targetSrv = localServers[matchedServerIdx];
+      if (targetSrv.name !== activeServerName || targetSrv.url !== activeUrl) {
+        await handleSelectServer(targetSrv, matchedServerIdx);
+        return;
+      }
+      // If active server already matches (e.g. 1080p) and user explicitly clicked it, nothing broken
+      if (resOpt !== '1080p' || isFullHdActive) return;
+    }
+
+    // 3. No local mirror matches requested resolution (e.g. missing 1080p) -> fetch from Alternative CDN
+    await fetchMirrorSourceFromAlternativeCdn({
+      targetQuality: resOpt === 'auto' ? '1080p' : resOpt,
+      reason: `Pengguna memilih resolusi ${resOpt}`,
+      autoActivate: true,
+      forceManual: true,
+    });
+  };
+
+  const handleCycleMirror = async () => {
+    if (!stream?.servers?.length) {
+      await fetchMirrorSourceFromAlternativeCdn({
+        targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
+        reason: 'User cycled mirror with empty server list',
+        autoActivate: true,
+        forceManual: true,
+      });
       return;
     }
-    if (srv.serverId) {
-      setSwitchingMirror(true);
+    const currentIdx = stream.servers.findIndex((s) => s.name === activeServerName);
+    const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % stream.servers.length : 0;
+    await handleSelectServer(stream.servers[nextIdx], nextIdx);
+  };
+
+  const probeNearestCdnAndSwitch = useCallback(
+    async (stalledMs: number) => {
+      if (rebufferProbeInFlightRef.current || autoSwitchInProgressRef.current) return;
+      rebufferProbeInFlightRef.current = true;
+      rebufferingStartedAtRef.current = null;
+      setIsRebuffering(false);
+      setRebufferingElapsedMs(0);
+
+      const stalledSec = (stalledMs / 1000).toFixed(1);
+      const currentKey = activeServerKeyRef.current;
+      const failedName = activeServerNameRef.current || 'Server Aktif';
+      const resumePos =
+        videoRef.current && Number.isFinite(videoRef.current.currentTime)
+          ? videoRef.current.currentTime
+          : 0;
+      if (resumePos > 1) {
+        lastResumeTimeRef.current = resumePos;
+      }
+
+      if (currentKey) {
+        failedServerKeysRef.current.add(currentKey);
+        setFailedServersCount(failedServerKeysRef.current.size);
+        setFailedServerKeys(Array.from(failedServerKeysRef.current));
+      }
+
+      logPlaybackError({
+        category: 'rebuffering_timeout',
+        reason: `Rebuffering selama ${stalledSec}s (>3s) pada ${failedName} — mengukur latensi CDN terdekat`,
+        serverName: failedName,
+        serverQuality: activeServerQualityRef.current,
+        streamType: activeStreamTypeRef.current,
+        sourceUrl: activeUrlRef.current,
+        networkState: videoRef.current?.networkState,
+        readyState: videoRef.current?.readyState,
+      });
+
       try {
-        const res = await fetch(`/api/stream/server/${encodeURIComponent(srv.serverId)}`);
-        const json = await res.json();
-        if (json.ok && json.url) {
-          setActiveUrl(json.url);
-          setActiveStreamType(
-            isDirectVideoFile(json.url, json.streamType) ? 'mp4' : 'embed'
+        // Ensure alternative CDN candidates are available if local untried direct mirrors are scarce
+        let pool = streamRef.current?.servers || [];
+        let untried = pool
+          .map((srv, idx) => ({ srv, idx, key: getServerKey(srv, idx) }))
+          .filter(
+            ({ srv, key }) =>
+              !failedServerKeysRef.current.has(key) &&
+              srv.url &&
+              !isFrameBlockedHost(srv.url)
           );
+
+        if (untried.length < 2) {
+          const extraCdn = await fetchMirrorSourceFromAlternativeCdn({
+            targetQuality:
+              selectedResolutionRef.current === 'auto' ? '1080p' : selectedResolutionRef.current,
+            reason: `Rebuffering ${stalledSec}s > 3s`,
+            autoActivate: false,
+            forceManual: true,
+          });
+          if (extraCdn.length > 0) {
+            pool = streamRef.current?.servers || [];
+            untried = pool
+              .map((srv, idx) => ({ srv, idx, key: getServerKey(srv, idx) }))
+              .filter(
+                ({ srv, key }) =>
+                  !failedServerKeysRef.current.has(key) &&
+                  srv.url &&
+                  !isFrameBlockedHost(srv.url)
+              );
+          }
         }
-      } catch {
-        // Keep current url
+
+        if (untried.length > 0) {
+          const probeTargets = untried.slice(0, 8).map((c) => ({
+            name: c.srv.name,
+            url: c.srv.url!,
+          }));
+
+          const t0 = performance.now();
+          const probeResp = await fetch('/api/stream/cdn-probe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targets: probeTargets }),
+          });
+          recordRttSample(performance.now() - t0, 'CDN Probe');
+          const probeJson = await probeResp.json().catch(() => null);
+          const probeResults: CdnLatencyProbeResult[] = Array.isArray(probeJson?.results)
+            ? probeJson.results
+            : [];
+
+          if (probeResults.length > 0) {
+            setCdnProbes(probeResults);
+          }
+
+          const fastest = probeResults.find((p) => p.reachable && p.rttMs !== null);
+          const chosenCandidate = fastest
+            ? untried.find((c) => c.srv.url === fastest.url) || untried[0]
+            : untried[0];
+
+          if (chosenCandidate) {
+            const latencyLabel =
+              fastest?.rttMs !== null && fastest?.rttMs !== undefined
+                ? `${fastest.rttMs} ms`
+                : 'tercepat';
+            setNearestCdnSummary(`Nearest: ${chosenCandidate.srv.name} (${latencyLabel})`);
+            if (fastest?.rttMs) {
+              recordRttSample(fastest.rttMs, `Nearest CDN (${chosenCandidate.srv.name})`);
+            }
+            pushDiagnosticEvent({
+              level: 'switch',
+              category: 'nearest_cdn_switch',
+              message: `Rebuffer ${stalledSec}s -> Nearest CDN ${chosenCandidate.srv.name} (${latencyLabel})`,
+              serverName: chosenCandidate.srv.name,
+              url: chosenCandidate.srv.url,
+            });
+            setRebufferSwitchCount((c) => c + 1);
+
+            const switched = await activateServer(chosenCandidate.srv, chosenCandidate.key, {
+              noticeMessage: `Rebuffering > 3d terdeteksi — berpindah ke CDN terdekat: ${chosenCandidate.srv.name} (${latencyLabel})`,
+            });
+            if (switched) {
+              setAllSourcesExhausted(false);
+              return;
+            }
+          }
+        }
+
+        // Fallback to standard auto-switch chain if CDN probe had no reachable direct candidate
+        setRebufferSwitchCount((c) => c + 1);
+        await triggerAutoSwitchSource({
+          category: 'rebuffering_timeout',
+          reason: `Rebuffering > 3s (${stalledSec}s) pada ${failedName}`,
+          serverName: failedName,
+          serverQuality: activeServerQualityRef.current,
+          sourceUrl: activeUrlRef.current,
+        });
       } finally {
-        setSwitchingMirror(false);
+        rebufferProbeInFlightRef.current = false;
+      }
+    },
+    [
+      activateServer,
+      fetchMirrorSourceFromAlternativeCdn,
+      logPlaybackError,
+      pushDiagnosticEvent,
+      recordRttSample,
+      triggerAutoSwitchSource,
+    ]
+  );
+
+  const markRebufferingStart = useCallback(
+    (sourceHint: string) => {
+      if (!playbackReadyRef.current || switchingMirror || rebufferProbeInFlightRef.current) return;
+      const videoEl = videoRef.current;
+      if (videoEl && (videoEl.paused || videoEl.ended)) return;
+      if (rebufferingStartedAtRef.current === null) {
+        rebufferingStartedAtRef.current = Date.now();
+        setIsRebuffering(true);
+        setRebufferingElapsedMs(0);
+        pushDiagnosticEvent({
+          level: 'warn',
+          category: 'buffering',
+          message: `Rebuffering terdeteksi (${sourceHint}) — memantau ambang 3.0s`,
+          serverName: activeServerNameRef.current,
+        });
+      }
+    },
+    [pushDiagnosticEvent, switchingMirror]
+  );
+
+  const clearRebufferingState = useCallback(() => {
+    if (rebufferingStartedAtRef.current !== null) {
+      rebufferingStartedAtRef.current = null;
+      setIsRebuffering(false);
+      setRebufferingElapsedMs(0);
+    }
+  }, []);
+
+  const syncVideoPlaybackProgress = useCallback(
+    (force = false, completed = false) => {
+      if (!adUnlocked || !stream) return;
+      const videoEl = videoRef.current;
+      if (!videoEl) return;
+      const now = Date.now();
+      if (!force && now - lastProgressSyncAtRef.current < 4000) return;
+
+      const duration = videoEl.duration;
+      const currentTime = videoEl.currentTime;
+      if (!completed && (!Number.isFinite(duration) || duration <= 0 || currentTime < 1)) {
+        return;
+      }
+
+      lastProgressSyncAtRef.current = now;
+      const pct = completed
+        ? 100
+        : Math.min(99, Math.max(1, Math.round((currentTime / duration) * 100)));
+
+      updateWatchProgress({
+        id: stream.seriesId || episodeId,
+        type: stream.type,
+        episodeId: stream.episodeId,
+        title: stream.seriesTitle || navState?.seriesTitle || stream.title,
+        poster: stream.poster || navState?.poster || '',
+        episodeTitle: stream.title,
+        episodeNumber: stream.episodeNumber || '1',
+        progress: pct,
+        currentTimeSec: completed ? 0 : Math.floor(currentTime),
+        durationSec: Number.isFinite(duration) && duration > 0 ? Math.floor(duration) : undefined,
+      });
+    },
+    [adUnlocked, episodeId, navState?.poster, navState?.seriesTitle, stream, updateWatchProgress]
+  );
+
+  const handleNativeVideoError = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    clearRebufferingState();
+    const videoEl = e.currentTarget;
+    const info = describeMediaError(videoEl.error);
+    void triggerAutoSwitchSource({
+      category: 'media_element',
+      reason: `${info.label}: ${info.userMessage}`,
+      mediaErrorCode: info.code,
+      mediaErrorLabel: info.label,
+      networkState: videoEl.networkState,
+      readyState: videoEl.readyState,
+      streamType: activeStreamTypeRef.current,
+      sourceUrl: videoEl.currentSrc || activeUrlRef.current,
+    });
+  };
+
+  const handleNativeVideoReady = () => {
+    playbackReadyRef.current = true;
+    clearRebufferingState();
+    setAllSourcesExhausted(false);
+
+    if (
+      lastResumeTimeRef.current > 1 &&
+      videoRef.current &&
+      videoRef.current.readyState >= 1 &&
+      videoRef.current.currentTime < 1
+    ) {
+      const targetPos = lastResumeTimeRef.current;
+      lastResumeTimeRef.current = 0;
+      try {
+        videoRef.current.currentTime = targetPos;
+      } catch {
+        // ignore seek error on unseekable streams
+      }
+    }
+
+    if (activeStreamTypeRef.current === 'mp4' && activeUrlRef.current) {
+      const target = resolveApiUrl(activeUrlRef.current);
+      const entries = performance.getEntriesByName(target) as PerformanceResourceTiming[];
+      const last = entries[entries.length - 1];
+      if (last && last.requestStart > 0 && last.responseStart >= last.requestStart) {
+        recordRttSample(last.responseStart - last.requestStart, 'MP4 Stream');
       }
     }
   };
 
-  const handleCycleMirror = async () => {
-    if (!stream?.servers?.length) return;
-    const currentIdx = stream.servers.findIndex((s) => s.name === activeServerName);
-    const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % stream.servers.length : 0;
-    await handleSelectServer(stream.servers[nextIdx]);
-  };
+  // Auto-dismiss transient Auto-Switch banner after 5.5s so the interface stays clean
+  useEffect(() => {
+    if (!autoSwitchNotice) return;
+    const timer = window.setTimeout(() => setAutoSwitchNotice(null), 5500);
+    return () => window.clearTimeout(timer);
+  }, [autoSwitchNotice]);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hlsRef = useRef<Hls | null>(null);
 
   const isCurrentBlockedInIframe = Boolean(activeUrl && isFrameBlockedHost(activeUrl));
-  const useNativeVideoTag = Boolean(activeUrl && isDirectVideoFile(activeUrl, activeStreamType));
+  const useHlsEngine = Boolean(activeUrl && isHlsStream(activeUrl, activeStreamType));
+  const useNativeVideoTag = Boolean(
+    activeUrl && (useHlsEngine || isDirectMp4File(activeUrl, activeStreamType))
+  );
+
+  // If a blocked host somehow becomes active, automatically switch to next clean mirror
+  useEffect(() => {
+    if (!isCurrentBlockedInIframe || !activeUrl || loading || switchingMirror) return;
+    void triggerAutoSwitchSource({
+      category: 'blocked_host',
+      reason: 'Host embed tidak mendukung pemutaran di dalam frame',
+      sourceUrl: activeUrl,
+    });
+  }, [isCurrentBlockedInIframe, activeUrl, loading, switchingMirror, triggerAutoSwitchSource]);
+
+  // Attach hls.js to native <video> whenever a Direct HLS (.m3u8) stream is active
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (hlsRef.current) {
+      hlsRef.current.destroy();
+      hlsRef.current = null;
+    }
+    if (!videoEl || !activeUrl || !useHlsEngine || !adUnlocked || loading || switchingMirror) {
+      return;
+    }
+
+    const resolvedUrl = resolveApiUrl(activeUrl);
+    lastNetworkActivityAtRef.current = Date.now();
+    if (Hls.isSupported()) {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        maxBufferLength: 30,
+        maxMaxBufferLength: 60,
+        fragLoadingMaxRetry: 2,
+        manifestLoadingMaxRetry: 1,
+        manifestLoadingTimeOut: 18_000,
+        levelLoadingTimeOut: 18_000,
+        fragLoadingTimeOut: 26_000,
+        xhrSetup: (xhr) => {
+          const bumpActivity = () => {
+            lastNetworkActivityAtRef.current = Date.now();
+          };
+          xhr.addEventListener('loadstart', bumpActivity);
+          xhr.addEventListener('readystatechange', bumpActivity);
+          xhr.addEventListener('progress', bumpActivity);
+        },
+      });
+      hlsRef.current = hls;
+      hls.loadSource(resolvedUrl);
+      hls.attachMedia(videoEl);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
+        // Record available HLS resolution levels & bitrates; prioritize 1080p Full HD (or user-selected resolution)
+        if (data.levels && data.levels.length > 0) {
+          const parsedLevels: HlsQualityLevel[] = data.levels.map((lvl, idx) => ({
+            index: idx,
+            height: lvl.height || 0,
+            width: lvl.width || 0,
+            bitrate: lvl.bitrate || 0,
+            label: lvl.height ? `${lvl.height}p` : lvl.width ? `${lvl.width}px` : `L${idx}`,
+          }));
+          setHlsLevels(parsedLevels);
+
+          const highestIdx = data.levels.reduce(
+            (bestIdx, lvl, i, arr) =>
+              (lvl.height || lvl.width || 0) > (arr[bestIdx].height || arr[bestIdx].width || 0)
+                ? i
+                : bestIdx,
+            0
+          );
+
+          let desiredIdx = highestIdx;
+          const prefRes = selectedResolutionRef.current;
+          if (prefRes === 'auto') {
+            desiredIdx = -1;
+          } else {
+            const prefH = Number(prefRes.replace(/[^\d]/g, ''));
+            const exact = parsedLevels.find((l) => Math.abs(l.height - prefH) <= 140);
+            desiredIdx = exact ? exact.index : highestIdx;
+          }
+
+          if (data.levels.length > 1) {
+            hls.currentLevel = desiredIdx;
+          }
+          setActiveHlsLevelIndex(data.levels.length > 1 ? desiredIdx : 0);
+
+          const activeLvl =
+            desiredIdx >= 0 ? data.levels[desiredIdx] : data.levels[highestIdx];
+          if (activeLvl && (activeLvl.height || 0) >= 1000) {
+            setActiveServerQuality((prev) => (prev.includes('1080') ? prev : '1080p Full HD'));
+          }
+          if (activeLvl) {
+            const label =
+              activeLvl.width && activeLvl.height
+                ? `${activeLvl.width}x${activeLvl.height}`
+                : activeLvl.height
+                ? `${activeLvl.height}p`
+                : 'auto';
+            setHlsLevelLabel(label);
+            setHlsBandwidthKbps(Math.round((activeLvl.bitrate || 0) / 1000));
+            pushDiagnosticEvent({
+              level: 'info',
+              category: 'hls_manifest',
+              message: `Parsed ${data.levels.length} level(s), locked ${label}`,
+              serverName: activeServerNameRef.current,
+              url: resolvedUrl,
+            });
+          }
+        }
+        videoEl.play().catch(() => {
+          // Browser autoplay policy may require a click on play
+        });
+        // Trigger aggressive Service Worker precaching of manifest tree, keys, subtitles & initial segments
+        void precacheStreamForOffline({
+          manifestUrl: resolvedUrl,
+          episodeApiUrl: `/api/stream/episode/${type}/${encodeURIComponent(episodeId)}`,
+          subtitleUrls: (streamRef.current?.subtitles || []).map((s) => s.url),
+          maxSegments: 4,
+        });
+      });
+
+      hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => {
+        const lvl = hls.levels?.[data.level];
+        if (lvl) {
+          setHlsLevelLabel(
+            lvl.width && lvl.height
+              ? `${lvl.width}x${lvl.height}`
+              : lvl.height
+              ? `${lvl.height}p`
+              : `L${data.level}`
+          );
+          if ((lvl.bitrate || 0) > 0) {
+            setHlsBandwidthKbps(Math.round((lvl.bitrate || 0) / 1000));
+          }
+          if (hls.manualLevel >= 0) {
+            setActiveHlsLevelIndex(data.level);
+          }
+        }
+      });
+
+      hls.on(Hls.Events.MANIFEST_LOADED, (_evt, data) => {
+        lastNetworkActivityAtRef.current = Date.now();
+        const loadingStats = data.stats?.loading;
+        if (loadingStats && loadingStats.start > 0) {
+          const rtt =
+            loadingStats.first > loadingStats.start
+              ? loadingStats.first - loadingStats.start
+              : loadingStats.end - loadingStats.start;
+          if (rtt > 0) recordRttSample(rtt, 'HLS Manifest');
+        }
+      });
+
+      hls.on(Hls.Events.LEVEL_LOADED, (_evt, data) => {
+        lastNetworkActivityAtRef.current = Date.now();
+        const loadingStats = data.stats?.loading;
+        if (loadingStats && loadingStats.start > 0) {
+          const rtt =
+            loadingStats.first > loadingStats.start
+              ? loadingStats.first - loadingStats.start
+              : loadingStats.end - loadingStats.start;
+          if (rtt > 0) recordRttSample(rtt, 'HLS Playlist');
+        }
+      });
+
+      hls.on(Hls.Events.KEY_LOADED, () => {
+        lastNetworkActivityAtRef.current = Date.now();
+      });
+
+      hls.on(Hls.Events.FRAG_LOADING, () => {
+        lastNetworkActivityAtRef.current = Date.now();
+      });
+
+      hls.on(Hls.Events.FRAG_PARSING_INIT_SEGMENT, () => {
+        lastNetworkActivityAtRef.current = Date.now();
+      });
+
+      hls.on(Hls.Events.FRAG_PARSED, () => {
+        lastNetworkActivityAtRef.current = Date.now();
+      });
+
+      hls.on(Hls.Events.BUFFER_APPENDING, () => {
+        lastNetworkActivityAtRef.current = Date.now();
+      });
+
+      hls.on(Hls.Events.BUFFER_APPENDED, () => {
+        lastNetworkActivityAtRef.current = Date.now();
+      });
+
+      hls.on(Hls.Events.FRAG_LOADED, (_evt, data) => {
+        lastNetworkActivityAtRef.current = Date.now();
+        playbackReadyRef.current = true;
+        setAllSourcesExhausted(false);
+        const statsLoading = data.frag?.stats?.loading;
+        if (statsLoading) {
+          if (statsLoading.start > 0) {
+            const fragRtt =
+              statsLoading.first > statsLoading.start
+                ? statsLoading.first - statsLoading.start
+                : statsLoading.end - statsLoading.start;
+            if (fragRtt > 0) recordRttSample(fragRtt, 'HLS Segment');
+          }
+          if (data.frag?.stats?.loaded) {
+            const elapsedMs = Math.max(1, statsLoading.end - statsLoading.start);
+            const kbps = Math.round((data.frag.stats.loaded * 8) / elapsedMs);
+            if (Number.isFinite(kbps) && kbps > 0) {
+              setMeasuredThroughputKbps(kbps);
+              setHlsBandwidthKbps((prev) => (prev > 0 ? prev : kbps));
+            }
+          }
+        }
+      });
+
+      let mediaRecoveryAttempted = false;
+      let networkRecoveryAttempted = false;
+      hls.on(Hls.Events.ERROR, (_evt, data: HlsErrorData) => {
+        const httpStatus = data.response?.code;
+        const hlsCategory: PlaybackErrorCategory =
+          data.type === Hls.ErrorTypes.NETWORK_ERROR
+            ? 'hls_network'
+            : data.type === Hls.ErrorTypes.MEDIA_ERROR
+            ? 'hls_media'
+            : 'hls_other';
+
+        if (!data.fatal) {
+          if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
+            markRebufferingStart('HLS bufferStalledError');
+          }
+          console.warn('[WatchPage:HlsWarning]', {
+            episodeId,
+            serverName: activeServerNameRef.current,
+            hlsErrorType: data.type,
+            hlsErrorDetails: data.details,
+            httpStatus,
+          });
+          pushDiagnosticEvent({
+            level: 'warn',
+            category: hlsCategory,
+            message: `Non-fatal HLS warning: ${data.details}`,
+            serverName: activeServerNameRef.current,
+            httpStatus,
+            code: data.details,
+          });
+          return;
+        }
+
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveryAttempted) {
+          mediaRecoveryAttempted = true;
+          logPlaybackError({
+            category: hlsCategory,
+            reason: `HLS media error (${data.details}) — mencoba pemulihan media otomatis`,
+            hlsErrorType: data.type,
+            hlsErrorDetails: data.details,
+            hlsFatal: true,
+            httpStatus,
+            sourceUrl: data.url || resolvedUrl,
+          });
+          hls.recoverMediaError();
+          return;
+        }
+
+        if (
+          data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+          !networkRecoveryAttempted &&
+          (!httpStatus || httpStatus < 400 || httpStatus >= 500)
+        ) {
+          networkRecoveryAttempted = true;
+          logPlaybackError({
+            category: hlsCategory,
+            reason: `HLS network error (${data.details}, HTTP ${httpStatus || 'network'}) — mencoba muat ulang sekali`,
+            hlsErrorType: data.type,
+            hlsErrorDetails: data.details,
+            hlsFatal: true,
+            httpStatus,
+            sourceUrl: data.url || resolvedUrl,
+          });
+          hls.startLoad();
+          return;
+        }
+
+        if (
+          typeof navigator !== 'undefined' &&
+          navigator.onLine === false &&
+          data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+          videoEl.buffered.length > 0
+        ) {
+          setAutoSwitchNotice(
+            'Mode Offline: Memutar segmen video yang sudah tersimpan di cache Service Worker.'
+          );
+          pushDiagnosticEvent({
+            level: 'warn',
+            category: 'offline_buffer_end',
+            message: 'Reached end of offline-cached HLS segments while navigator.onLine=false',
+            serverName: activeServerNameRef.current,
+            httpStatus,
+          });
+          return;
+        }
+
+        hls.destroy();
+        if (hlsRef.current === hls) hlsRef.current = null;
+        void triggerAutoSwitchSource({
+          category: hlsCategory,
+          reason: `HLS fatal error: ${data.details}${httpStatus ? ` (HTTP ${httpStatus})` : ''}`,
+          hlsErrorType: data.type,
+          hlsErrorDetails: data.details,
+          hlsFatal: true,
+          httpStatus,
+          sourceUrl: data.url || resolvedUrl,
+        });
+      });
+
+      return () => {
+        hls.destroy();
+        if (hlsRef.current === hls) hlsRef.current = null;
+      };
+    }
+
+    // Native HLS fallback (Safari / iOS WebKit)
+    if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      videoEl.src = resolvedUrl;
+      videoEl.play().catch(() => {});
+      return;
+    }
+
+    void triggerAutoSwitchSource({
+      category: 'unsupported_hls',
+      reason: 'Browser tidak mendukung pemutaran HLS (MSE & native HLS tidak tersedia)',
+      sourceUrl: resolvedUrl,
+    });
+  }, [
+    activeUrl,
+    useHlsEngine,
+    adUnlocked,
+    loading,
+    switchingMirror,
+    episodeId,
+    logPlaybackError,
+    triggerAutoSwitchSource,
+  ]);
+
+  // Activity-Aware Load Timeout Watchdog: tracks XHR progress/HLS events and matches HLS segment timeouts
+  useEffect(() => {
+    if (
+      !adUnlocked ||
+      loading ||
+      switchingMirror ||
+      !activeUrl ||
+      !useNativeVideoTag ||
+      allSourcesExhausted
+    ) {
+      return;
+    }
+
+    const watchedUrl = activeUrl;
+    const watchedServerName = activeServerName;
+    const startedAt = Date.now();
+    lastNetworkActivityAtRef.current = startedAt;
+    const idleLimitMs = useHlsEngine ? HLS_IDLE_TIMEOUT_MS : STREAM_LOAD_TIMEOUT_MS;
+    const hardCapMs = useHlsEngine ? HLS_HARD_CAP_MS : 25_000;
+
+    const timer = window.setInterval(() => {
+      const videoEl = videoRef.current;
+      if (
+        playbackReadyRef.current ||
+        activeUrlRef.current !== watchedUrl ||
+        (videoEl && videoEl.readyState >= 2)
+      ) {
+        window.clearInterval(timer);
+        return;
+      }
+
+      const now = Date.now();
+      const idleMs = now - lastNetworkActivityAtRef.current;
+      const totalElapsedMs = now - startedAt;
+      if (idleMs >= idleLimitMs || totalElapsedMs >= hardCapMs) {
+        window.clearInterval(timer);
+        const waitSec = Math.round(Math.max(idleMs, totalElapsedMs >= hardCapMs ? totalElapsedMs : idleLimitMs) / 1000);
+        void triggerAutoSwitchSource({
+          category: 'load_timeout',
+          reason: `Stream ${watchedServerName} tidak merespons dalam ${waitSec} detik`,
+          serverName: watchedServerName,
+          sourceUrl: watchedUrl,
+          networkState: videoEl?.networkState,
+          readyState: videoEl?.readyState,
+        });
+      }
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    adUnlocked,
+    loading,
+    switchingMirror,
+    activeUrl,
+    activeServerName,
+    useHlsEngine,
+    useNativeVideoTag,
+    allSourcesExhausted,
+    triggerAutoSwitchSource,
+  ]);
+
+  // Mid-Playback Rebuffering (> 3 seconds) & Real-Time Latency Monitor -> switches to nearest CDN mirror
+  useEffect(() => {
+    if (
+      !adUnlocked ||
+      loading ||
+      switchingMirror ||
+      !activeUrl ||
+      !useNativeVideoTag ||
+      allSourcesExhausted
+    ) {
+      clearRebufferingState();
+      return;
+    }
+
+    const watchedUrl = activeUrl;
+    const timer = window.setInterval(() => {
+      if (activeUrlRef.current !== watchedUrl) return;
+      const videoEl = videoRef.current;
+      if (!videoEl || videoEl.paused || videoEl.ended) {
+        clearRebufferingState();
+        return;
+      }
+
+      if (playbackReadyRef.current && videoEl.readyState < 3 && videoEl.networkState === 2) {
+        if (rebufferingStartedAtRef.current === null) {
+          markRebufferingStart('readyState < 3 while playing');
+        }
+      } else if (videoEl.readyState >= 3 && !videoEl.paused) {
+        clearRebufferingState();
+      }
+
+      if (rebufferingStartedAtRef.current !== null) {
+        const elapsed = Date.now() - rebufferingStartedAtRef.current;
+        setRebufferingElapsedMs(elapsed);
+        if (elapsed >= REBUFFER_SWITCH_THRESHOLD_MS) {
+          window.clearInterval(timer);
+          void probeNearestCdnAndSwitch(elapsed);
+        }
+      }
+    }, 250);
+
+    return () => window.clearInterval(timer);
+  }, [
+    adUnlocked,
+    loading,
+    switchingMirror,
+    activeUrl,
+    useNativeVideoTag,
+    allSourcesExhausted,
+    clearRebufferingState,
+    markRebufferingStart,
+    probeNearestCdnAndSwitch,
+  ]);
+
+  // Sync Service Worker offline manifest & segment cache status for the active stream
+  useEffect(() => {
+    if (!activeUrl || !useHlsEngine) {
+      setOfflineManifestCached(false);
+      setOfflineCachedSegments(0);
+      setOfflineTargetSegments(0);
+      setOfflineCaching(false);
+      return;
+    }
+
+    let mounted = true;
+    const resolved = resolveApiUrl(activeUrl);
+    void getStreamCacheStatus(resolved).then((status) => {
+      if (!mounted) return;
+      setOfflineManifestCached(status.manifestCached);
+      if (status.totalCachedSegments > 0 && offlineCachedSegments === 0) {
+        setOfflineCachedSegments((prev) => Math.max(prev, Math.min(4, status.totalCachedSegments)));
+      }
+    });
+
+    const unsubscribe = subscribeStreamPrecacheProgress((progress) => {
+      if (!mounted) return;
+      if (progress.manifestUrl && !progress.manifestUrl.includes(encodeURIComponent(activeUrl)) && progress.manifestUrl !== resolved) {
+        // Also match relative paths safely
+        try {
+          const progUrl = new URL(progress.manifestUrl, window.location.origin).href;
+          const actUrl = new URL(resolved, window.location.origin).href;
+          if (progUrl !== actUrl) return;
+        } catch {
+          return;
+        }
+      }
+      setOfflineManifestCached(progress.manifestCached);
+      setOfflineCachedSegments(progress.cachedSegments);
+      setOfflineTargetSegments(progress.totalTargetSegments);
+      if (progress.done) {
+        setOfflineCaching(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [activeUrl, useHlsEngine]);
+
+  const handleSaveStreamOffline = async () => {
+    if (!activeUrl || !useHlsEngine || offlineCaching) return;
+    setOfflineCaching(true);
+    const resolved = resolveApiUrl(activeUrl);
+    const sent = await precacheStreamForOffline({
+      manifestUrl: resolved,
+      episodeApiUrl: `/api/stream/episode/${type}/${encodeURIComponent(episodeId)}`,
+      subtitleUrls: (streamRef.current?.subtitles || []).map((s) => s.url),
+      maxSegments: 20,
+    });
+    if (!sent) {
+      setOfflineCaching(false);
+      setAutoSwitchNotice('Service Worker belum aktif. Muat ulang halaman sekali untuk mengaktifkan cache offline.');
+    } else {
+      setAutoSwitchNotice('Menyimpan manifes stream & segmen ke cache offline...');
+    }
+  };
+
+  // Dynamically toggle active subtitle track on native <video> without restarting playback
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !useNativeVideoTag) return;
+    const applyTrackMode = () => {
+      const tracks = videoEl.textTracks;
+      for (let i = 0; i < tracks.length; i++) {
+        const track = tracks[i];
+        track.mode = subLang !== 'off' && track.language === subLang ? 'showing' : 'hidden';
+      }
+    };
+    applyTrackMode();
+    const timer = window.setTimeout(applyTrackMode, 400);
+    return () => window.clearTimeout(timer);
+  }, [subLang, activeUrl, useNativeVideoTag, stream?.subtitles]);
+
   const activeSubObj = APP_LANGUAGES.find((l) => l.code === subLang);
+  const isFullHdActive = is1080pServer({
+    name: activeServerName,
+    quality: activeServerQuality,
+    url: activeUrl,
+  });
 
   return (
     <Layout hideBottomNav>
@@ -468,19 +2330,9 @@ export function WatchPage() {
               ) : isCurrentBlockedInIframe ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-[#111319]">
                   <p className="text-xs sm:text-sm text-gray-200 font-semibold max-w-md">
-                    Server ini dibatasi oleh sandbox browser. Klik tombol di bawah untuk memutar dengan Server Cadangan HD atau pindah server:
+                    Mirror ini tidak mendukung pemutaran di dalam player. Silakan pindah ke server mirror lain:
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveUrl('https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4');
-                        setActiveStreamType('mp4');
-                      }}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-emerald-600/30"
-                    >
-                      <span>Putar Server Cadangan HD</span>
-                    </button>
                     {stream && stream.servers.length > 1 && (
                       <button
                         type="button"
@@ -491,42 +2343,115 @@ export function WatchPage() {
                         <span>Pindah Server Lain</span>
                       </button>
                     )}
-                    <a
-                      href={activeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => setReloadNonce((n) => n + 1)}
                       className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Buka di Tab Baru</span>
-                    </a>
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Muat Ulang Episode</span>
+                    </button>
+                  </div>
+                </div>
+              ) : allSourcesExhausted ? (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-[#111319]">
+                  <p className="text-xs sm:text-sm text-gray-200 font-semibold max-w-md">
+                    Semua sumber video gagal dimuat untuk episode ini. Silakan ambil Mirror Source dari CDN alternatif atau muat ulang episode.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      disabled={fetchingMirrorSource}
+                      onClick={() =>
+                        void fetchMirrorSourceFromAlternativeCdn({
+                          targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
+                          reason: 'Manual Mirror Source recovery from exhausted state',
+                          autoActivate: true,
+                          forceManual: true,
+                        })
+                      }
+                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Layers className={`w-3.5 h-3.5 ${fetchingMirrorSource ? 'animate-spin' : ''}`} />
+                      <span>{fetchingMirrorSource ? 'Mencari CDN...' : 'Mirror Source'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQualityDrawerOpen(true)}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Kualitas &amp; Mirror</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReloadNonce((n) => n + 1)}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Muat Ulang Episode</span>
+                    </button>
                   </div>
                 </div>
               ) : activeUrl && useNativeVideoTag ? (
                 <video
-                  key={`${activeUrl}-${subLang}`}
-                  src={activeUrl}
+                  ref={videoRef}
+                  key={activeUrl}
+                  src={useHlsEngine ? undefined : resolveApiUrl(activeUrl)}
+                  poster={
+                    stream?.poster
+                      ? resolveFallbackPosterUrl(
+                          stream.poster,
+                          0,
+                          stream.seriesTitle || stream.title,
+                          stream.episodeId || episodeId,
+                          stream.type
+                        )
+                      : undefined
+                  }
                   controls
                   playsInline
                   autoPlay
-                  onError={handleCycleMirror}
+                  crossOrigin="anonymous"
+                  onLoadedMetadata={handleNativeVideoReady}
+                  onCanPlay={handleNativeVideoReady}
+                  onPlaying={handleNativeVideoReady}
+                  onTimeUpdate={() => syncVideoPlaybackProgress(false, false)}
+                  onPause={() => {
+                    clearRebufferingState();
+                    syncVideoPlaybackProgress(true, false);
+                  }}
+                  onEnded={() => {
+                    clearRebufferingState();
+                    syncVideoPlaybackProgress(true, true);
+                  }}
+                  onWaiting={() => markRebufferingStart('video waiting event')}
+                  onStalled={() => markRebufferingStart('video stalled event')}
+                  onError={useHlsEngine && Hls.isSupported() ? undefined : handleNativeVideoError}
                   className="w-full h-full object-contain bg-black"
                 >
                   {subLang !== 'off' &&
-                    APP_LANGUAGES.map((l) => (
-                      <track
-                        key={l.code}
-                        kind="subtitles"
-                        srcLang={l.code}
-                        label={l.subLabel}
-                        default={subLang === l.code}
-                        src={buildWebVttDataUrl(
-                          l.code,
-                          stream?.seriesTitle || stream?.title || 'ZoneStream',
-                          stream?.episodeNumber || '1'
-                        )}
-                      />
-                    ))}
+                    APP_LANGUAGES.map((l) => {
+                      const realSub = stream?.subtitles?.find((s) => s.lang === l.code);
+                      return (
+                        <track
+                          key={`${l.code}-${realSub ? 'real' : 'gen'}`}
+                          kind="subtitles"
+                          srcLang={l.code}
+                          label={l.subLabel}
+                          default={subLang === l.code}
+                          src={
+                            realSub
+                              ? resolveApiUrl(realSub.url)
+                              : buildWebVttDataUrl(
+                                  l.code,
+                                  stream?.seriesTitle || stream?.title || 'ZoneStream',
+                                  stream?.episodeNumber || '1'
+                                )
+                          }
+                        />
+                      );
+                    })}
                 </video>
               ) : activeUrl ? (
                 <iframe
@@ -534,24 +2459,61 @@ export function WatchPage() {
                   src={activeUrl}
                   title={stream?.title || 'ZoneStream Player'}
                   allowFullScreen
+                  referrerPolicy="origin"
                   allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                  onLoad={handleNativeVideoReady}
+                  onError={() =>
+                    void triggerAutoSwitchSource({
+                      category: 'iframe_error',
+                      reason: 'Pemutar embed gagal dimuat di dalam frame',
+                      sourceUrl: activeUrl,
+                    })
+                  }
                   className="w-full h-full border-0"
                 />
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-xs text-gray-400 p-4 text-center">
-                  <p>
-                    Server utama sedang sibuk. Silakan klik tombol di bawah untuk beralih ke mirror cadangan:
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-xs text-gray-300 p-6 text-center bg-[#111319]">
+                  <p className="max-w-md font-medium">
+                    {stream && stream.servers.length > 0
+                      ? 'Server utama sedang sibuk. Silakan klik tombol di bawah untuk beralih ke mirror cadangan:'
+                      : 'Video untuk episode ini sedang diproses atau belum tersedia di server mirror saat ini.'}
                   </p>
-                  {stream && stream.servers.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
-                      onClick={handleCycleMirror}
-                      className="px-4 py-2 rounded-xl bg-[#E84A18] text-white font-bold inline-flex items-center gap-1.5"
+                      disabled={fetchingMirrorSource}
+                      onClick={() =>
+                        void fetchMirrorSourceFromAlternativeCdn({
+                          targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
+                          reason: 'Manual Mirror Source recovery from empty player',
+                          autoActivate: true,
+                          forceManual: true,
+                        })
+                      }
+                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Layers className={`w-3.5 h-3.5 ${fetchingMirrorSource ? 'animate-spin' : ''}`} />
+                      <span>{fetchingMirrorSource ? 'Mengambil Mirror CDN...' : 'Mirror Source'}</span>
+                    </button>
+                    {stream && stream.servers.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleCycleMirror}
+                        className="px-4 py-2 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white font-bold inline-flex items-center gap-1.5"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Coba Mirror Cadangan</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setReloadNonce((n) => n + 1)}
+                      className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold inline-flex items-center gap-1.5"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Coba Mirror Cadangan</span>
+                      <span>Muat Ulang</span>
                     </button>
-                  )}
+                  </div>
                 </div>
               )}
 
@@ -567,6 +2529,40 @@ export function WatchPage() {
               {adUnlocked && !loading && (
                 <DanmakuVideoOverlay bullets={danmakuBullets} enabled={danmakuEnabled} />
               )}
+
+              {/* Development-Only Stream Health Diagnostics Debug Overlay */}
+              {import.meta.env.DEV && (
+                <StreamDiagnosticsOverlay
+                  episodeId={episodeId}
+                  mediaType={type}
+                  activeServerName={activeServerName}
+                  activeServerQuality={activeServerQuality}
+                  activeStreamType={activeStreamType}
+                  activeUrl={activeUrl}
+                  totalServers={stream?.servers?.length ?? 0}
+                  failedServersCount={failedServersCount}
+                  allSourcesExhausted={allSourcesExhausted}
+                  loading={loading}
+                  switchingMirror={switchingMirror}
+                  videoRef={videoRef}
+                  hlsLevelLabel={hlsLevelLabel}
+                  hlsBandwidthKbps={hlsBandwidthKbps}
+                  streamRttMs={streamRttMs}
+                  streamAvgRttMs={streamAvgRttMs}
+                  lastRttSource={lastRttSource}
+                  isOnline={isOnline}
+                  connectionType={connectionType}
+                  downlinkMbps={downlinkMbps}
+                  isRebuffering={isRebuffering}
+                  rebufferingElapsedMs={rebufferingElapsedMs}
+                  rebufferThresholdMs={REBUFFER_SWITCH_THRESHOLD_MS}
+                  rebufferSwitchCount={rebufferSwitchCount}
+                  nearestCdnSummary={nearestCdnSummary}
+                  cdnProbes={cdnProbes}
+                  events={diagnosticEvents}
+                  onClearEvents={() => setDiagnosticEvents([])}
+                />
+              )}
             </div>
 
             {/* Live Danmaku (Bullet Comments) Control & Input Bar */}
@@ -579,44 +2575,154 @@ export function WatchPage() {
               />
             )}
 
-            {/* Quick Mirror, Server Status & 4-Language Subtitle Switcher Bar */}
+            {/* Stream Control Strip, Mobile-Friendly Quality Drawer Trigger & 4-Language Subtitle Bar */}
             {adUnlocked && !loading && (
               <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/[0.07] text-xs shadow-sm">
-                  <div className="flex items-center gap-2 text-slate-700 dark:text-gray-200 font-semibold">
-                    <Film className="w-4 h-4 text-[#E84A18]" />
-                    <span>
-                      Server Aktif: <strong className="text-[#E84A18]">{activeServerName}</strong>
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
-                      {useNativeVideoTag ? 'Direct MP4/HLS Anti-Error' : 'Official Embed HD'}
-                    </span>
+                {autoSwitchNotice && (
+                  <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold flex items-center gap-2">
+                    <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                    <span>{autoSwitchNotice}</span>
                   </div>
-                  <div className="flex items-center flex-wrap gap-2">
-                    {stream && stream.servers.length > 1 && (
+                )}
+
+                {/* Unified Stream Quality, Bitrate & Mirror Control Bar */}
+                <div className="rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/[0.07] p-3 sm:px-4 sm:py-3 shadow-sm space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    {/* Active Stream & Bitrate Readout (Tappable to open Quality Drawer on mobile) */}
+                    <button
+                      type="button"
+                      onClick={() => setQualityDrawerOpen(true)}
+                      className="min-h-[44px] flex items-center justify-between sm:justify-start gap-2.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-[#1A1D28] dark:hover:bg-[#232735] border border-slate-200/80 dark:border-white/[0.06] text-left transition-colors min-w-0"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <SlidersHorizontal className="w-4 h-4 text-[#E84A18] shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {activeServerName || 'Server Utama'}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-mono-tabular truncate">
+                            <span className="font-semibold text-[#E84A18]">
+                              {selectedResolution === 'auto' ? 'Auto' : selectedResolution}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {hlsBandwidthKbps > 0
+                                ? formatBitrate(hlsBandwidthKbps, 'kbps')
+                                : measuredThroughputKbps > 0
+                                ? formatBitrate(measuredThroughputKbps, 'kbps')
+                                : useHlsEngine
+                                ? 'Direct HLS'
+                                : useNativeVideoTag
+                                ? 'Direct MP4'
+                                : 'Mirror Embed'}
+                            </span>
+                            {stream && stream.servers.length > 0 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{stream.servers.length} mirror</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-bold text-[#E84A18] whitespace-nowrap shrink-0">
+                        Ubah
+                      </span>
+                    </button>
+
+                    {/* Thumb-Friendly Primary Controls (Min 44px touch targets) */}
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 shrink-0">
                       <button
                         type="button"
-                        disabled={switchingMirror}
-                        onClick={handleCycleMirror}
-                        className="px-3 py-1.5 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white font-bold inline-flex items-center gap-1.5 transition-colors shadow-sm"
+                        onClick={() => setQualityDrawerOpen(true)}
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                       >
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${switchingMirror ? 'animate-spin' : ''}`}
-                        />
-                        <span>Ganti Server Jika Video Macet</span>
+                        <Gauge className="w-4 h-4" />
+                        <span>Kualitas &amp; Mirror</span>
                       </button>
-                    )}
-                    {activeUrl && (
-                      <a
-                        href={activeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#1B1E26] dark:hover:bg-[#232732] text-slate-700 dark:text-gray-200 font-semibold inline-flex items-center gap-1.5 transition-colors"
+
+                      <button
+                        type="button"
+                        disabled={fetchingMirrorSource || switchingMirror}
+                        onClick={() =>
+                          void fetchMirrorSourceFromAlternativeCdn({
+                            targetQuality:
+                              selectedResolution === 'auto' ? '1080p' : selectedResolution,
+                            reason: 'Manual Mirror Source CDN button',
+                            autoActivate: true,
+                            forceManual: true,
+                          })
+                        }
+                        title="Ambil stream dari CDN alternatif jika server 1080p 404 atau gagal dimuat"
+                        className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-700 dark:text-sky-300 transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Player Eksternal</span>
-                      </a>
-                    )}
+                        <Layers
+                          className={`w-3.5 h-3.5 ${fetchingMirrorSource ? 'animate-spin' : ''}`}
+                        />
+                        <span>{fetchingMirrorSource ? 'Mencari CDN...' : 'Mirror Source'}</span>
+                      </button>
+
+                      {useHlsEngine && (
+                        <button
+                          type="button"
+                          disabled={offlineCaching}
+                          onClick={() => void handleSaveStreamOffline()}
+                          title="Simpan manifes & segmen video ke Service Worker untuk ditonton saat offline atau koneksi tidak stabil"
+                          className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors disabled:opacity-70 whitespace-nowrap shrink-0 ${
+                            offlineManifestCached && !offlineCaching
+                              ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700 dark:bg-[#1B1E26] dark:hover:bg-[#242834] dark:border-white/10 dark:text-gray-200'
+                          }`}
+                        >
+                          {offlineCaching ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>
+                                Cache {offlineCachedSegments}/{offlineTargetSegments || '...'}
+                              </span>
+                            </>
+                          ) : offlineManifestCached ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>
+                                Offline Ready
+                                {offlineCachedSegments > 0 ? ` (${offlineCachedSegments})` : ''}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Simpan Offline</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {(() => {
+                        const externalPlayerUrl = useHlsEngine
+                          ? stream?.servers?.find(
+                              (s) =>
+                                s.url &&
+                                /^https?:\/\//i.test(s.url) &&
+                                !isHlsStream(s.url, s.streamType)
+                            )?.url || ''
+                          : /^https?:\/\//i.test(activeUrl)
+                          ? activeUrl
+                          : '';
+                        if (!externalPlayerUrl) return null;
+                        return (
+                          <a
+                            href={externalPlayerUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#1B1E26] dark:hover:bg-[#232732] text-slate-700 dark:text-gray-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Eksternal</span>
+                          </a>
+                        );
+                      })()}
+                    </div>
                   </div>
                 </div>
 
@@ -626,7 +2732,7 @@ export function WatchPage() {
                     <Subtitles className="w-4 h-4 text-[#E84A18]" />
                     <span>{t.subtitleLabel}:</span>
                   </div>
-                  <div className="flex items-center flex-wrap gap-1.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
                     {APP_LANGUAGES.map((l) => {
                       const active = subLang === l.code;
                       return (
@@ -634,7 +2740,7 @@ export function WatchPage() {
                           key={l.code}
                           type="button"
                           onClick={() => changeSubtitle(l.code)}
-                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 transition-all ${
+                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${
                             active
                               ? 'bg-[#E84A18] text-white shadow-sm shadow-[#E84A18]/30'
                               : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-[#1B1E26] dark:hover:bg-[#242834] dark:text-gray-300'
@@ -648,7 +2754,7 @@ export function WatchPage() {
                     <button
                       type="button"
                       onClick={() => changeSubtitle('off')}
-                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-all ${
+                      className={`min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-all whitespace-nowrap shrink-0 ${
                         subLang === 'off'
                           ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
                           : 'bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-[#1B1E26] dark:text-gray-400'
@@ -672,7 +2778,8 @@ export function WatchPage() {
                         stream.poster,
                         0,
                         stream.seriesTitle || stream.title,
-                        stream.episodeId || episodeId
+                        stream.episodeId || episodeId,
+                        stream.type
                       )}
                       alt={stream.seriesTitle || stream.title}
                       decoding="async"
@@ -685,7 +2792,9 @@ export function WatchPage() {
                       {stream?.seriesTitle || stream?.title || episodeId}
                     </h1>
                     <p className="text-xs text-slate-500 dark:text-[#9CA3AF] font-medium mt-0.5">
-                      Episode {stream?.episodeNumber || '1'} • 40,5 rb x ditonton • Baru rilis
+                      {stream?.type === 'movie'
+                        ? 'Full Movie HD • Film • Siap Diputar'
+                        : `Episode ${stream?.episodeNumber || '1'} • Sub Indo HD • Update Real-Time`}
                     </p>
                   </div>
                 </div>
@@ -756,19 +2865,24 @@ export function WatchPage() {
               )}
             </div>
 
-            {/* Server Switcher */}
+            {/* Compact Quick Mirror Strip (Drawer handles detailed bitrate & full mirror list) */}
             {stream && stream.servers.length > 0 && (
-              <div className="rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 p-4 shadow-sm dark:shadow-none">
-                <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 p-3.5 sm:p-4 shadow-sm dark:shadow-none">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
                     <Server className="w-4 h-4 text-[#E84A18]" />
-                    <span>Pilih Server &amp; Kualitas ({stream.servers.length} Mirror Tersedia)</span>
+                    <span>Mirror Cepat ({stream.servers.length})</span>
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-gray-400">
-                    Klik mirror lain jika server pertama lambat
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQualityDrawerOpen(true)}
+                    className="text-xs font-bold text-[#E84A18] hover:underline inline-flex items-center gap-1"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Semua Kualitas &amp; Bitrate</span>
+                  </button>
                 </div>
-                <div className="flex items-center flex-wrap gap-2">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
                   {stream.servers.map((srv, idx) => {
                     const active = activeServerName === srv.name;
                     const qText =
@@ -778,8 +2892,8 @@ export function WatchPage() {
                       <button
                         key={`${srv.name}-${idx}`}
                         type="button"
-                        onClick={() => handleSelectServer(srv)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                        onClick={() => handleSelectServer(srv, idx)}
+                        className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${
                           active
                             ? 'bg-[#E84A18] text-white shadow-md shadow-[#E84A18]/25'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-[#1B1E26] dark:hover:bg-[#232732] dark:text-gray-200 border border-transparent dark:border-white/5'
@@ -787,15 +2901,7 @@ export function WatchPage() {
                       >
                         <span>{srv.name}</span>
                         {qText && !srv.name.toLowerCase().includes(qText.toLowerCase()) && (
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
-                              active
-                                ? 'bg-white/20 text-white'
-                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                            }`}
-                          >
-                            {qText}
-                          </span>
+                          <span className="text-[11px] font-semibold opacity-80">· {qText}</span>
                         )}
                       </button>
                     );
@@ -852,7 +2958,7 @@ export function WatchPage() {
             <WatchPartySidebar
               episodeId={episodeId}
               seriesTitle={stream?.seriesTitle || stream?.title || 'Watch Party'}
-              mediaType={type === 'anime' ? 'anime' : 'donghua'}
+              mediaType={type === 'anime' ? 'anime' : type === 'movie' ? 'movie' : 'donghua'}
               poster={stream?.poster || navState?.poster || ''}
               roomId={customRoomId}
               isOpen={showWatchParty}
@@ -861,6 +2967,37 @@ export function WatchPage() {
           )}
         </div>
       </div>
+
+      {/* Dedicated Quality & Mirror Selector Drawer (Mobile Bottom Sheet / Desktop Right Drawer) */}
+      <QualitySelectorDrawer
+        open={qualityDrawerOpen}
+        onClose={() => setQualityDrawerOpen(false)}
+        selectedResolution={selectedResolution}
+        onSelectResolution={(resOpt) => void handleSelectResolution(resOpt)}
+        onSelectHlsLevel={handleSelectHlsLevel}
+        activeHlsLevelIndex={activeHlsLevelIndex}
+        hlsLevels={hlsLevels}
+        hlsLevelLabel={hlsLevelLabel}
+        activeBitrateKbps={hlsBandwidthKbps}
+        measuredThroughputKbps={measuredThroughputKbps}
+        activeStreamType={activeStreamType}
+        activeServerName={activeServerName}
+        activeServerQuality={activeServerQuality}
+        servers={stream?.servers || []}
+        failedServerKeys={failedServerKeys}
+        switchingMirror={switchingMirror}
+        fetchingMirrorSource={fetchingMirrorSource}
+        onSelectServer={(srv, idx) => void handleSelectServer(srv, idx)}
+        onFetchMirrorSource={() =>
+          void fetchMirrorSourceFromAlternativeCdn({
+            targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
+            reason: 'Manual Mirror Source from Quality Drawer',
+            autoActivate: true,
+            forceManual: true,
+          })
+        }
+        onCycleMirror={() => void handleCycleMirror()}
+      />
 
       {/* Watch Ads Modal (10s timer + Clean 300x250) on initial start and every 2 minutes for free users */}
       <WatchAdsModal

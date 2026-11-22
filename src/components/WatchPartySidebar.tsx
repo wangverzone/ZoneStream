@@ -22,7 +22,7 @@ import { playSoundEffect } from '../utils/soundEffects';
 interface WatchPartySidebarProps {
   episodeId: string;
   seriesTitle: string;
-  mediaType?: 'anime' | 'donghua';
+  mediaType?: 'anime' | 'donghua' | 'movie';
   poster?: string;
   roomId?: string;
   isOpen: boolean;

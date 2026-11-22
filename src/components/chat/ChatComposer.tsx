@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  AudioLines,
   Check,
   Crown,
   Edit3,
@@ -18,6 +19,7 @@ import { Link } from 'react-router-dom';
 import { FREE_EMOJIS, VIP_EMOJIS } from '../VipEmojis';
 import type { ChatMessageItem } from '../../types';
 import { formatFileSize } from '../../utils/imageCompression';
+import { useAudioTranscriber } from '../../hooks/useAudioTranscriber';
 
 interface ChatComposerProps {
   mode: 'dm' | 'group' | 'global';
@@ -94,6 +96,31 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const darkSurface = mode === 'global';
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  const {
+    isRecording: isDictating,
+    isTranscribing: isTranscribingSpeech,
+    elapsedSeconds: dictateSeconds,
+    audioLevel: dictateAudioLevel,
+    error: dictateError,
+    clearError: clearDictateError,
+    startRecording: startDictation,
+    stopRecording: stopDictation,
+    cancelRecording: cancelDictation,
+  } = useAudioTranscriber({
+    mode: 'chat',
+    maxDurationSeconds: 45,
+    onTranscribed: (transcript) => {
+      const clean = transcript.trim();
+      if (!clean) return;
+      const existing = draftRef.current.trim();
+      const merged = existing ? `${existing} ${clean}` : clean;
+      onDraftChange(merged.slice(0, maxLength));
+      textareaRef.current?.focus();
+    },
+  });
 
   // Auto-grow textarea cleanly up to ~5 lines
   useEffect(() => {
@@ -248,11 +275,18 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         </div>
       )}
 
-      {/* Media Error */}
-      {mediaError && (
+      {/* Media / Dictation Error */}
+      {(mediaError || dictateError) && (
         <div className="px-4 py-2 bg-rose-500/15 border-t border-rose-500/30 flex items-center justify-between gap-2 text-xs text-rose-600 dark:text-rose-300 font-semibold">
-          <span>{mediaError}</span>
-          <button type="button" onClick={onClearMediaError} className="text-rose-500">
+          <span>{mediaError || dictateError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (mediaError) onClearMediaError();
+              if (dictateError) clearDictateError();
+            }}
+            className="text-rose-500"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -514,6 +548,37 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                   <span>Batal</span>
                 </button>
               </div>
+            ) : isDictating ? (
+              <div className="flex-1 flex items-center justify-between gap-2 h-8 px-2 text-[#E84A18] dark:text-amber-400 text-xs font-bold min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-0.5 h-4" aria-hidden="true">
+                    {[0.5, 1, 0.7, 0.9].map((w, idx) => (
+                      <span
+                        key={idx}
+                        style={{ height: `${Math.max(4, Math.round(4 + dictateAudioLevel * 12 * w))}px` }}
+                        className="w-1 rounded-full bg-[#E84A18] transition-all duration-75"
+                      />
+                    ))}
+                  </div>
+                  <span className="font-mono-tabular truncate">
+                    Dikte suara ({dictateSeconds}s)...
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={cancelDictation}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-500 inline-flex items-center gap-1 shrink-0"
+                  title="Batalkan dikte"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Batal</span>
+                </button>
+              </div>
+            ) : isTranscribingSpeech ? (
+              <div className="flex-1 flex items-center gap-2 h-8 px-2 text-sky-500 dark:text-sky-400 text-xs font-semibold">
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                <span>Mentranskripsi suara ke teks...</span>
+              </div>
             ) : (
               <textarea
                 ref={textareaRef}
@@ -532,7 +597,44 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               />
             )}
 
-            {!editTarget && (
+            {/* Speech-to-Text Dictation Button */}
+            {!isRecordingVn && (
+              isDictating ? (
+                <button
+                  type="button"
+                  onClick={stopDictation}
+                  className="w-8 h-8 rounded-full bg-[#E84A18] hover:bg-[#d64112] text-white flex items-center justify-center shrink-0 shadow"
+                  title="Selesai & Transkrip ke Teks"
+                  aria-label="Selesai dan transkrip suara ke teks"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isTranscribingSpeech}
+                  onClick={() => {
+                    clearDictateError();
+                    void startDictation();
+                  }}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors disabled:opacity-50 ${
+                    darkSurface
+                      ? 'text-gray-400 hover:text-amber-400'
+                      : 'text-slate-500 dark:text-gray-300 hover:text-[#E84A18] hover:bg-black/5 dark:hover:bg-white/10'
+                  }`}
+                  title="Transkrip Suara ke Teks (Dikte Mikrofon)"
+                  aria-label="Transkrip suara ke teks"
+                >
+                  {isTranscribingSpeech ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <AudioLines className="w-4 h-4" />
+                  )}
+                </button>
+              )
+            )}
+
+            {!editTarget && !isDictating && !isTranscribingSpeech && (
               isRecordingVn ? (
                 <button
                   type="button"

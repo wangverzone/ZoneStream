@@ -1,8 +1,10 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Loader2, Mic, Search, Square, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PredictiveSearchDropdown } from './PredictiveSearchDropdown';
+import { useAudioTranscriber } from '../hooks/useAudioTranscriber';
 import {
+  clearRecentSearches,
   ensureCatalogLoaded,
   fetchCatalogSuggestions,
   getCachedCatalogSnapshot,
@@ -46,6 +48,27 @@ export function HeaderSearch({
   const [recentSearches, setRecentSearches] = useState<string[]>(() =>
     getRecentSearches()
   );
+
+  const {
+    isRecording: isVoiceRecording,
+    isTranscribing: isVoiceTranscribing,
+    elapsedSeconds: voiceSeconds,
+    error: voiceError,
+    clearError: clearVoiceError,
+    toggleRecording: toggleVoiceRecording,
+  } = useAudioTranscriber({
+    mode: 'search',
+    maxDurationSeconds: 20,
+    onTranscribed: (transcript) => {
+      const clean = transcript.trim();
+      if (!clean) return;
+      setQuery(clean);
+      setIsOpen(true);
+      setActiveIndex(-1);
+      setRecentSearches(saveRecentSearch(clean));
+      inputRef.current?.focus();
+    },
+  });
 
   // Preload catalog index silently when header mounts so suggestions are instant on first keystroke
   useEffect(() => {
@@ -245,40 +268,92 @@ export function HeaderSearch({
           }}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={
+            isVoiceRecording
+              ? `Merekam suara (${voiceSeconds}d)... tekan Stop`
+              : isVoiceTranscribing
+              ? 'Mentranskripsi suara...'
+              : placeholder
+          }
           autoFocus={autoFocus}
           autoComplete="off"
           spellCheck={false}
           className={`w-full ${
             compact ? 'h-10 text-xs rounded-xl' : 'h-12 text-sm rounded-2xl'
-          } pl-10 pr-9 bg-[#181A20] hover:bg-[#1E2028] focus:bg-[#181A20] border border-white/[0.09] text-white placeholder-[#9CA3AF] focus:outline-none focus:border-[#2E90FA] focus:ring-2 focus:ring-[#2E90FA]/20 transition-colors`}
+          } pl-10 ${
+            query ? 'pr-[72px]' : 'pr-11'
+          } bg-[#181A20] hover:bg-[#1E2028] focus:bg-[#181A20] border ${
+            isVoiceRecording
+              ? 'border-rose-500/80 ring-2 ring-rose-500/20'
+              : 'border-white/[0.09] focus:border-[#2E90FA] focus:ring-2 focus:ring-[#2E90FA]/20'
+          } text-white placeholder-[#9CA3AF] focus:outline-none transition-colors`}
         />
-        {query ? (
+        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          {query && !isVoiceRecording && (
+            <button
+              type="button"
+              aria-label="Bersihkan pencarian"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQuery('');
+                setActiveIndex(-1);
+                inputRef.current?.focus();
+              }}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             type="button"
-            aria-label="Bersihkan pencarian"
+            disabled={isVoiceTranscribing}
+            aria-label={
+              isVoiceRecording
+                ? 'Hentikan rekaman & transkrip pencarian'
+                : 'Cari dengan suara (Transkrip Mikrofon)'
+            }
+            title={
+              isVoiceRecording
+                ? 'Tekan untuk berhenti & transkrip'
+                : 'Cari dengan mikrofon (Transkrip Suara)'
+            }
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
-              setQuery('');
-              setActiveIndex(-1);
-              inputRef.current?.focus();
+              clearVoiceError();
+              void toggleVoiceRecording();
             }}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+              isVoiceRecording
+                ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-sm shadow-rose-600/30'
+                : isVoiceTranscribing
+                ? 'bg-[#2E90FA]/20 text-[#60A5FA]'
+                : 'text-gray-400 hover:text-white hover:bg-white/10'
+            }`}
           >
-            <X className="w-3.5 h-3.5" />
+            {isVoiceTranscribing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : isVoiceRecording ? (
+              <Square className="w-3 h-3 fill-current" />
+            ) : (
+              <Mic className="w-3.5 h-3.5" />
+            )}
           </button>
-        ) : (
-          enableGlobalShortcut &&
-          !isOpen && (
-            <kbd
-              aria-hidden="true"
-              className="hidden xl:inline-flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 h-5 rounded border border-slate-300/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] text-[10px] font-mono text-slate-400 dark:text-gray-500 pointer-events-none"
-            >
-              /
-            </kbd>
-          )
-        )}
+        </div>
       </form>
+
+      {voiceError && (
+        <div className="mt-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-[11px] text-rose-200 flex items-center justify-between gap-2">
+          <span className="truncate">{voiceError}</span>
+          <button
+            type="button"
+            onClick={clearVoiceError}
+            aria-label="Tutup pesan suara"
+            className="shrink-0 text-rose-300 hover:text-white"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
 
       <PredictiveSearchDropdown
         query={query}
@@ -294,11 +369,18 @@ export function HeaderSearch({
         recentSearches={recentSearches}
         onSelectRecentSearch={(term) => {
           setQuery(term);
-          setIsOpen(true);
-          inputRef.current?.focus();
+          const next = saveRecentSearch(term);
+          setRecentSearches(next);
+          setIsOpen(false);
+          setActiveIndex(-1);
+          navigate(`/catalog?q=${encodeURIComponent(term)}`);
         }}
         onRemoveRecentSearch={(term) => {
           setRecentSearches(removeRecentSearch(term));
+        }}
+        onClearAllRecentSearches={() => {
+          clearRecentSearches();
+          setRecentSearches([]);
         }}
         onSelectItem={(item) => {
           setRecentSearches(saveRecentSearch(item.title));

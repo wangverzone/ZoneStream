@@ -1,16 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Crown,
+  Film,
   Flame,
   Gift,
+  Globe,
   Heart,
+  Layers,
+  LayoutGrid,
   MessageCircle,
   Play,
   RefreshCw,
+  Sparkles,
   Star,
   Trophy,
+  X,
   Zap,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -26,15 +34,15 @@ import {
   computeClientDailyRewardState,
 } from '../components/DailyRewardModal';
 import { MediaGridSkeleton } from '../components/SkeletonLoaders';
-import { useAuth } from '../context/AuthContext';
+import { HISTORY_UPDATED_EVENT, useAuth } from '../context/AuthContext';
 import { seedCatalogIndex } from '../utils/catalogSearch';
 import type { HeroSlide, MediaCardItem, ScheduleDay, WatchHistoryItem } from '../types';
-import heroFallbackImg from '../assets/images/donghua_hero_fallback_1794755348232.jpg';
 
 const GENRE_FILTERS = [
   { id: 'all', label: 'Semua' },
   { id: 'anime', label: 'Anime' },
   { id: 'donghua', label: 'Donghua' },
+  { id: 'movie', label: 'Film' },
   { id: 'action', label: 'Action' },
   { id: 'fantasy', label: 'Fantasy' },
   { id: 'adventure', label: 'Adventure' },
@@ -49,7 +57,7 @@ function getTodayIndonesianDay(): string {
 function normalizeLookupKey(raw?: string): string {
   return String(raw || '')
     .toLowerCase()
-    .replace(/\b(season|part|cour|episode|ep|sub|indo|subtitle|indonesia)\b/gi, '')
+    .replace(/\b(episode|ep|sub|indo|subtitle|indonesia)\b/gi, '')
     .replace(/[^a-z0-9]/g, '');
 }
 
@@ -60,24 +68,38 @@ function formatDotNumber(val: number): string {
 function ResilientPosterImage({
   src,
   alt,
+  mediaId,
+  mediaType,
   className,
-  fallbackSrc = heroFallbackImg,
 }: {
   src?: string;
   alt: string;
+  mediaId?: string;
+  mediaType?: string;
   className?: string;
-  fallbackSrc?: string;
 }) {
   const [stage, setStage] = useState(0);
 
   useEffect(() => {
     setStage(0);
-  }, [src]);
+  }, [src, mediaId, mediaType]);
 
-  const resolved = resolveFallbackPosterUrl(src, stage, alt) || fallbackSrc;
+  const resolved = resolveFallbackPosterUrl(src, stage, alt, mediaId, mediaType);
+
+  if (!resolved) {
+    return (
+      <div className="w-full h-full bg-gradient-to-br from-[#1C1F2B] via-[#13151E] to-[#0B0C10] flex flex-col items-center justify-center p-2 text-center">
+        <Film className="w-5 h-5 text-[#2E90FA] mb-1 shrink-0" />
+        <span className="text-[10px] font-bold text-gray-300 line-clamp-2 leading-tight">
+          {alt}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <img
+      key={`${mediaType || 'm'}:${mediaId || alt}:${resolved}`}
       src={resolved}
       alt={alt}
       loading="lazy"
@@ -85,6 +107,7 @@ function ResilientPosterImage({
       referrerPolicy="no-referrer"
       onError={() => {
         if (stage < 2) setStage((prev) => prev + 1);
+        else setStage(3);
       }}
       className={className}
     />
@@ -92,15 +115,22 @@ function ResilientPosterImage({
 }
 
 export function HomePage() {
-  const { user, isPremium, getLocalHistory, applyUserSnapshot } = useAuth();
+  const { user, isPremium, getLocalHistory, removeLocalHistoryItem, applyUserSnapshot } =
+    useAuth();
 
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>([]);
   const [latestEpisodes, setLatestEpisodes] = useState<MediaCardItem[]>([]);
   const [donghuaList, setDonghuaList] = useState<MediaCardItem[]>([]);
   const [animeList, setAnimeList] = useState<MediaCardItem[]>([]);
+  const [moviesList, setMoviesList] = useState<MediaCardItem[]>([]);
   const [todaySchedule, setTodaySchedule] = useState<MediaCardItem[]>([]);
   const [filteredEpisodes, setFilteredEpisodes] = useState<MediaCardItem[] | null>(null);
   const [activeGenre, setActiveGenre] = useState<string>('all');
+  const [isExpandedLatest, setIsExpandedLatest] = useState<boolean>(false);
+  const [homeViewTab, setHomeViewTab] = useState<'all' | 'donghua' | 'anime' | 'movie' | 'schedule'>('all');
+  const [donghuaDisplayMode, setDonghuaDisplayMode] = useState<'slider' | 'grid'>('slider');
+  const [animeDisplayMode, setAnimeDisplayMode] = useState<'slider' | 'grid'>('slider');
+  const [movieDisplayMode, setMovieDisplayMode] = useState<'slider' | 'grid'>('slider');
 
   // 5-Slide Real-Time Top & Spotlight Carousel:
   // Slide 0: TOP CHARISMA (ALL / 30D / 7D)
@@ -118,8 +148,29 @@ export function HomePage() {
   const [loading, setLoading] = useState(true);
   const [genreLoading, setGenreLoading] = useState(false);
   const [syncingFeed, setSyncingFeed] = useState(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
 
-  const history = getLocalHistory();
+  useEffect(() => {
+    const onHistorySync = () => setHistoryRevision((r) => r + 1);
+    const onStorageSync = (e: StorageEvent) => {
+      if (
+        !e.key ||
+        e.key.includes('history') ||
+        e.key.includes('guest_profile') ||
+        e.key.includes('user_cache')
+      ) {
+        setHistoryRevision((r) => r + 1);
+      }
+    };
+    window.addEventListener(HISTORY_UPDATED_EVENT, onHistorySync);
+    window.addEventListener('storage', onStorageSync);
+    return () => {
+      window.removeEventListener(HISTORY_UPDATED_EVENT, onHistorySync);
+      window.removeEventListener('storage', onStorageSync);
+    };
+  }, []);
+
+  const history = useMemo(() => getLocalHistory(), [getLocalHistory, historyRevision]);
 
   const getAuthHeaders = useCallback((): Record<string, string> => {
     const token =
@@ -177,11 +228,13 @@ export function HomePage() {
           const latest = homeRes.value.latestEpisodes || [];
           const donghua = homeRes.value.donghuaList || [];
           const anime = homeRes.value.animeList || [];
+          const movies = homeRes.value.moviesList || [];
           setHeroSlides(slides);
           setLatestEpisodes(latest);
           setDonghuaList(donghua);
           setAnimeList(anime);
-          seedCatalogIndex([...latest, ...donghua, ...anime, ...slides]);
+          setMoviesList(movies);
+          seedCatalogIndex([...latest, ...donghua, ...anime, ...movies, ...slides]);
         }
 
         if (schedRes.status === 'fulfilled' && schedRes.value?.ok) {
@@ -307,7 +360,7 @@ export function HomePage() {
     return list;
   }, [leaderboardUsers, user]);
 
-  // Poster lookup map for Watch History items
+  // Strictly type-namespaced poster lookup map for Watch History items (never cross-matches seasons/types)
   const posterLookupMap = useMemo(() => {
     const map = new Map<string, string>();
     const allSources = [
@@ -315,31 +368,30 @@ export function HomePage() {
       ...latestEpisodes,
       ...donghuaList,
       ...animeList,
+      ...moviesList,
       ...todaySchedule,
     ];
     for (const item of allSources) {
-      if (!item?.poster) continue;
-      if (item.id) map.set(item.id.toLowerCase(), item.poster);
-      const normId = normalizeLookupKey(item.id);
-      if (normId.length >= 3) map.set(normId, item.poster);
+      if (!item?.poster || item.poster.includes('donghua_hero_fallback')) continue;
+      const t = item.type || 'anime';
+      if (item.id) map.set(`${t}:id:${item.id.toLowerCase()}`, item.poster);
       const normTitle = normalizeLookupKey(item.title);
-      if (normTitle.length >= 3) map.set(normTitle, item.poster);
+      if (normTitle.length >= 4) map.set(`${t}:title:${normTitle}`, item.poster);
     }
     return map;
-  }, [heroSlides, latestEpisodes, donghuaList, animeList, todaySchedule]);
+  }, [heroSlides, latestEpisodes, donghuaList, animeList, moviesList, todaySchedule]);
 
   const resolveHistoryItemPoster = useCallback(
     (item: WatchHistoryItem): string => {
       if (item.poster && !item.poster.includes('donghua_hero_fallback')) {
         return item.poster;
       }
-      const byId = posterLookupMap.get(String(item.id || '').toLowerCase());
+      const t = item.type || 'anime';
+      const byId = posterLookupMap.get(`${t}:id:${String(item.id || '').toLowerCase()}`);
       if (byId) return byId;
-      const byNormId = posterLookupMap.get(normalizeLookupKey(item.id));
-      if (byNormId) return byNormId;
-      const byNormTitle = posterLookupMap.get(normalizeLookupKey(item.title));
+      const byNormTitle = posterLookupMap.get(`${t}:title:${normalizeLookupKey(item.title)}`);
       if (byNormTitle) return byNormTitle;
-      return item.poster || heroFallbackImg;
+      return '';
     },
     [posterLookupMap]
   );
@@ -423,21 +475,26 @@ export function HomePage() {
     : Math.min(100, Math.max(6, Math.round((currentExp / nextLevelExp) * 100)));
   const hasVipBadge = Boolean(user && (user.isVerified || isPremium || isFounder));
 
-  // Continue watching items
+  // Continue Watching: strictly sourced from the user's local session history (newest first, deduplicated per title)
   const continueWatchingItems: WatchHistoryItem[] = useMemo(() => {
-    if (history.length > 0) return history.slice(0, 8);
-    return latestEpisodes.slice(0, 4).map((ep, idx) => ({
-      id: ep.id,
-      type: ep.type,
-      title: ep.title,
-      poster: ep.poster,
-      episodeId: ep.episodeId || ep.id,
-      episodeTitle: ep.episodeLabel || `Episode ${idx + 1}`,
-      episodeNumber: String(Number(String(ep.episodeLabel || '').replace(/\D+/g, '')) || idx + 1),
-      updatedAt: new Date().toISOString(),
-      progress: idx === 0 ? 78 : idx === 1 ? 52 : 35,
-    }));
-  }, [history, latestEpisodes]);
+    if (!Array.isArray(history) || history.length === 0) return [];
+    const seen = new Set<string>();
+    const deduped: WatchHistoryItem[] = [];
+    const sorted = [...history].sort((a, b) => {
+      const ta = new Date(a.updatedAt || 0).getTime() || 0;
+      const tb = new Date(b.updatedAt || 0).getTime() || 0;
+      return tb - ta;
+    });
+    for (const entry of sorted) {
+      if (!entry?.id) continue;
+      const key = `${entry.type || 'anime'}:${entry.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(entry);
+      if (deduped.length >= 12) break;
+    }
+    return deduped;
+  }, [history]);
 
   const displayedEpisodes = filteredEpisodes ?? latestEpisodes;
 
@@ -946,6 +1003,8 @@ export function HomePage() {
                   <ResilientPosterImage
                     src={(slideItem as HeroSlide).backdrop || slideItem.poster}
                     alt={slideItem.title}
+                    mediaId={slideItem.id}
+                    mediaType={slideItem.type}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/15" />
@@ -1013,208 +1072,759 @@ export function HomePage() {
           <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
         </Link>
 
-        {/* 5. TERAKHIR DITONTON */}
-        <section className="mt-5">
+        {/* 5. CONTINUE WATCHING (Pulled from local session history) */}
+        <section aria-label="Continue Watching" className="mt-5">
           <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="text-base sm:text-lg font-extrabold text-white">
-              Terakhir Ditonton
-            </h2>
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
+                Continue Watching
+              </h2>
+              {continueWatchingItems.length > 0 && (
+                <span className="text-xs font-semibold text-gray-400 font-mono-tabular shrink-0">
+                  {continueWatchingItems.length} judul
+                </span>
+              )}
+            </div>
             <Link
               to="/library?tab=history"
               className="px-3.5 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors shrink-0"
             >
-              <span>Lihat Lainnya</span>
+              <span>Riwayat</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-            {continueWatchingItems.map((item, idx) => {
-              const resolvedPoster = resolveHistoryItemPoster(item);
-              const targetUrl = item.episodeId
-                ? `/watch/${item.type}/${encodeURIComponent(item.episodeId)}`
-                : `/detail/${item.type}/${encodeURIComponent(item.id)}`;
-              return (
-                <Link
-                  key={`cw-${item.id}-${idx}`}
-                  to={targetUrl}
-                  state={{
-                    backTo: '/',
-                    adUnlocked: isPremium,
-                    poster: resolvedPoster,
-                    seriesTitle: item.title,
-                  }}
-                  className="group w-36 sm:w-44 shrink-0 block"
-                >
-                  <div className="relative aspect-video rounded-xl overflow-hidden bg-[#181A20] border border-white/[0.08]">
-                    <ResilientPosterImage
-                      src={resolvedPoster}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-                    <span className="absolute bottom-2 left-2.5 text-xs font-extrabold text-white drop-shadow">
-                      Eps {item.episodeNumber || 1}
-                    </span>
-                    <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20">
-                      <div
-                        className="h-full bg-rose-600"
-                        style={{ width: `${item.progress || 65}%` }}
-                      />
-                    </div>
-                  </div>
-                  <p className="text-xs font-medium text-gray-300 truncate mt-1.5 group-hover:text-white transition-colors">
-                    {item.title}
+          {continueWatchingItems.length === 0 ? (
+            <div className="rounded-2xl bg-[#181A20] border border-white/[0.08] px-4 py-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#E84A18]/15 border border-[#E84A18]/30 flex items-center justify-center shrink-0">
+                  <Play className="w-4 h-4 text-[#E84A18] fill-current ml-0.5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-white truncate">
+                    Belum ada riwayat tontonan di sesi lokal
                   </p>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 6. COMPACT SINGLE-LINE GLOBAL CHAT BAR (Synced Sender Avatar & Border) */}
-        <Link
-          to={user ? '/chat?global=1' : '/profile'}
-          className="mt-4 rounded-2xl bg-[#181A20] hover:bg-[#1E2129] border border-white/[0.08] p-2.5 flex items-center justify-between gap-2.5 transition-colors"
-        >
-          <span className="px-2.5 py-1 rounded-xl bg-[#1E293B] text-sky-400 text-xs font-bold inline-flex items-center gap-1.5 shrink-0">
-            <MessageCircle className="w-3.5 h-3.5" />
-            <span>Global</span>
-          </span>
-
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            {(() => {
-              const senderUser = syncedUsers.find((u) => u.uid === latestGlobalMsg?.senderUid);
-              return (
-                <AvatarDecoration
-                  src={latestGlobalMsg?.senderPhoto || senderUser?.photoUrl}
-                  alt={latestGlobalMsg?.senderName || 'Global'}
-                  decorationId={latestGlobalMsg?.senderBorder || senderUser?.activeBorder}
-                  level={latestGlobalMsg?.senderLevel || senderUser?.level || 1}
-                  isFounder={
-                    latestGlobalMsg?.senderRole === 'founder' || senderUser?.role === 'founder'
-                  }
-                  size="xs"
-                />
-              );
-            })()}
-            <p className="text-xs text-gray-200 truncate">
-              <strong className="font-bold text-white">
-                {latestGlobalMsg?.senderName || 'Komunitas ZoneStream'}:
-              </strong>{' '}
-              <span>
-                {latestGlobalMsg?.text || 'Ngobrol & mabar bareng member lainnya di sini...'}
-              </span>
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center font-mono-tabular">
-              {globalMsgCount}
-            </span>
-            <ChevronRight className="w-4 h-4 text-gray-400" />
-          </div>
-        </Link>
-
-        {/* 7. NEW UPDATE ANIME & DONGHUA */}
-        <section className="mt-5">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
-                New Update Anime
-              </h2>
-              <button
-                type="button"
-                onClick={() => void loadHome(true)}
-                title="Perbarui Episode"
-                className="w-7 h-7 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.08] text-gray-300 flex items-center justify-center shrink-0"
+                  <p className="text-[11px] text-gray-400 truncate">
+                    Episode terakhir dan progres tontonanmu akan muncul otomatis di sini.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/catalog"
+                className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-xs font-semibold text-gray-200 shrink-0 transition-colors"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${syncingFeed ? 'animate-spin text-[#2E90FA]' : ''}`} />
-              </button>
+                Jelajahi
+              </Link>
             </div>
-            <Link
-              to="/schedule"
-              className="px-3.5 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors shrink-0"
-            >
-              <span>Lihat Jadwal</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {/* Clean Compact Genre Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3">
-            {GENRE_FILTERS.map((g) => {
-              const selected = activeGenre === g.id;
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => void handleGenreSelect(g.id)}
-                  className={`h-8 px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
-                    selected
-                      ? 'bg-[#2E90FA] text-white shadow-sm'
-                      : 'bg-[#181A20] hover:bg-[#22252F] text-gray-300 border border-white/[0.08]'
-                  }`}
-                >
-                  {g.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {loading || genreLoading ? (
-            <MediaGridSkeleton count={12} label="Memuat update terbaru..." />
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-              {displayedEpisodes.slice(0, 24).map((item, idx) => (
-                <MediaCard key={`latest-${item.type}-${item.id}-${idx}`} item={item} />
-              ))}
+            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 snap-x">
+              {continueWatchingItems.map((item) => {
+                const resolvedPoster = resolveHistoryItemPoster(item);
+                const targetUrl = item.episodeId
+                  ? `/watch/${item.type}/${encodeURIComponent(item.episodeId)}`
+                  : `/detail/${item.type}/${encodeURIComponent(item.id)}`;
+                const progressPct = Math.min(100, Math.max(2, Math.round(Number(item.progress) || 0)));
+                const epNumLabel = item.episodeNumber
+                  ? `Ep ${item.episodeNumber}`
+                  : item.episodeTitle || 'Episode 1';
+                const cleanEpSubtitle =
+                  item.episodeTitle &&
+                  item.episodeTitle.toLowerCase() !== item.title.toLowerCase()
+                    ? item.episodeTitle
+                    : epNumLabel;
+                const mediaTypeLabel =
+                  item.type === 'donghua' ? 'Donghua' : item.type === 'movie' ? 'Movie' : 'Anime';
+
+                return (
+                  <div
+                    key={`cw-${item.type}-${item.id}`}
+                    className="group relative w-44 sm:w-52 shrink-0 snap-start"
+                  >
+                    <Link
+                      to={targetUrl}
+                      state={{
+                        backTo: '/',
+                        adUnlocked: isPremium,
+                        poster: resolvedPoster,
+                        seriesTitle: item.title,
+                      }}
+                      className="block"
+                    >
+                      <div className="relative aspect-video rounded-xl overflow-hidden bg-[#181A20] border border-white/[0.08] group-hover:border-[#E84A18]/60 transition-colors">
+                        <ResilientPosterImage
+                          src={resolvedPoster}
+                          alt={item.title}
+                          mediaId={item.id}
+                          mediaType={item.type}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+
+                        {/* Contrast scrim for legible episode metadata & progress overlay */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-black/10 pointer-events-none" />
+
+                        {/* Center play indicator */}
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                          <div className="w-9 h-9 rounded-full bg-black/55 border border-white/25 backdrop-blur-xs flex items-center justify-center opacity-85 group-hover:opacity-100 group-hover:bg-[#E84A18] group-hover:border-[#E84A18] transition-all">
+                            <Play className="w-4 h-4 text-white fill-current ml-0.5" />
+                          </div>
+                        </div>
+
+                        {/* Last watched episode + progress overlay above the bar */}
+                        <div className="absolute inset-x-0 bottom-2 px-2.5 flex items-center justify-between gap-2 pointer-events-none">
+                          <span className="text-[11px] font-extrabold text-white drop-shadow truncate">
+                            {epNumLabel}
+                          </span>
+                          <span className="text-[10px] font-bold text-gray-200 font-mono-tabular shrink-0 drop-shadow">
+                            {progressPct}%
+                          </span>
+                        </div>
+
+                        {/* Progress bar overlay pinned to poster bottom edge */}
+                        <div
+                          role="progressbar"
+                          aria-label={`Progress menonton ${item.title} ${epNumLabel}`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={progressPct}
+                          className="absolute inset-x-0 bottom-0 h-1.5 bg-white/20 overflow-hidden"
+                        >
+                          <div
+                            className="h-full bg-gradient-to-r from-[#E84A18] to-[#FF7A45] transition-all duration-300"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mt-1.5 px-0.5">
+                        <h3 className="text-xs font-bold text-gray-100 truncate group-hover:text-white transition-colors">
+                          {item.title}
+                        </h3>
+                        <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                          {mediaTypeLabel} · {cleanEpSubtitle}
+                        </p>
+                      </div>
+                    </Link>
+
+                    {/* Remove from local Continue Watching session */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        removeLocalHistoryItem(item.id, item.type);
+                      }}
+                      title="Hapus dari Continue Watching"
+                      aria-label={`Hapus ${item.title} dari Continue Watching`}
+                      className="absolute top-1.5 right-1.5 z-10 w-7 h-7 rounded-full bg-black/65 hover:bg-black/90 border border-white/15 text-gray-200 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
 
-        {/* 8. DONGHUA & ANIME POPULER SECTION */}
-        {!loading && donghuaList.length > 0 && activeGenre === 'all' && (
-          <section className="mt-7">
+        {/* 6. COMPACT SINGLE-LINE GLOBAL CHAT BAR + ZONEBOT AI SHORTCUT */}
+        <div className="mt-4 flex items-center gap-2">
+          <Link
+            to={user ? '/chat?global=1' : '/profile'}
+            className="flex-1 min-w-0 rounded-2xl bg-[#181A20] hover:bg-[#1E2129] border border-white/[0.08] p-2.5 flex items-center justify-between gap-2.5 transition-colors"
+          >
+            <span className="px-2.5 py-1 rounded-xl bg-[#1E293B] text-sky-400 text-xs font-bold inline-flex items-center gap-1.5 shrink-0">
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>Global</span>
+            </span>
+
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {(() => {
+                const senderUser = syncedUsers.find((u) => u.uid === latestGlobalMsg?.senderUid);
+                return (
+                  <AvatarDecoration
+                    src={latestGlobalMsg?.senderPhoto || senderUser?.photoUrl}
+                    alt={latestGlobalMsg?.senderName || 'Global'}
+                    decorationId={latestGlobalMsg?.senderBorder || senderUser?.activeBorder}
+                    level={latestGlobalMsg?.senderLevel || senderUser?.level || 1}
+                    isFounder={
+                      latestGlobalMsg?.senderRole === 'founder' || senderUser?.role === 'founder'
+                    }
+                    size="xs"
+                  />
+                );
+              })()}
+              <p className="text-xs text-gray-200 truncate">
+                <strong className="font-bold text-white">
+                  {latestGlobalMsg?.senderName || 'Komunitas ZoneStream'}:
+                </strong>{' '}
+                <span>
+                  {latestGlobalMsg?.text || 'Ngobrol & mabar bareng member lainnya di sini...'}
+                </span>
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center font-mono-tabular">
+                {globalMsgCount}
+              </span>
+              <ChevronRight className="w-4 h-4 text-gray-400" />
+            </div>
+          </Link>
+        </div>
+
+        {/* 7. MEDIA NAVIGATION HUB (Pemisah Kategori agar Beranda Rapi & Ringan di HP) */}
+        <section className="mt-5">
+          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#14161D] border border-white/[0.08] overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setHomeViewTab('all')}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                homeViewTab === 'all'
+                  ? 'bg-[#2E90FA] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Update Terbaru</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono-tabular ${
+                  homeViewTab === 'all' ? 'bg-white/20 text-white' : 'bg-white/[0.08] text-gray-400'
+                }`}
+              >
+                {displayedEpisodes.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHomeViewTab('donghua')}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                homeViewTab === 'donghua'
+                  ? 'bg-[#2E90FA] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5" />
+              <span>Donghua Populer</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono-tabular ${
+                  homeViewTab === 'donghua'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white/[0.08] text-gray-400'
+                }`}
+              >
+                {donghuaList.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHomeViewTab('anime')}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                homeViewTab === 'anime'
+                  ? 'bg-[#2E90FA] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" />
+              <span>Anime Pilihan</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono-tabular ${
+                  homeViewTab === 'anime' ? 'bg-white/20 text-white' : 'bg-white/[0.08] text-gray-400'
+                }`}
+              >
+                {animeList.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHomeViewTab('movie')}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                homeViewTab === 'movie'
+                  ? 'bg-[#2E90FA] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>Film</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono-tabular ${
+                  homeViewTab === 'movie' ? 'bg-white/20 text-white' : 'bg-white/[0.08] text-gray-400'
+                }`}
+              >
+                {moviesList.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHomeViewTab('schedule')}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
+                homeViewTab === 'schedule'
+                  ? 'bg-[#2E90FA] text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Jadwal Hari Ini</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono-tabular ${
+                  homeViewTab === 'schedule'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white/[0.08] text-gray-400'
+                }`}
+              >
+                {todaySchedule.length || getTodayIndonesianDay()}
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* 8. MAIN CONTENT TABS */}
+        {homeViewTab === 'all' && (
+          <>
+            {/* 8A. NEW UPDATE ANIME (Ringkas & Rapi, Dapat Diperluas) */}
+            <section className="mt-4">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
+                    New Update Anime
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-gray-400 text-[11px] font-bold">
+                    {displayedEpisodes.length} Rilis
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void loadHome(true)}
+                    title="Perbarui Episode"
+                    className="w-7 h-7 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.08] text-gray-300 flex items-center justify-center shrink-0"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${syncingFeed ? 'animate-spin text-[#2E90FA]' : ''}`}
+                    />
+                  </button>
+                </div>
+                <Link
+                  to="/schedule"
+                  className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors shrink-0"
+                >
+                  <span>Lihat Jadwal</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {/* Clean Compact Genre Filter Pills */}
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3">
+                {GENRE_FILTERS.map((g) => {
+                  const selected = activeGenre === g.id;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => void handleGenreSelect(g.id)}
+                      className={`h-8 px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                        selected
+                          ? 'bg-[#2E90FA] text-white shadow-sm'
+                          : 'bg-[#181A20] hover:bg-[#22252F] text-gray-300 border border-white/[0.08]'
+                      }`}
+                    >
+                      {g.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {loading || genreLoading ? (
+                <MediaGridSkeleton count={9} label="Memuat update terbaru..." />
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+                    {displayedEpisodes
+                      .slice(0, isExpandedLatest ? 24 : 9)
+                      .map((item, idx) => (
+                        <MediaCard key={`latest-${item.type}-${item.id}-${idx}`} item={item} />
+                      ))}
+                  </div>
+
+                  {/* Expand / Collapse & Catalog Actions */}
+                  <div className="mt-3.5 flex flex-col sm:flex-row items-center justify-center gap-2">
+                    {displayedEpisodes.length > 9 && (
+                      <button
+                        type="button"
+                        onClick={() => setIsExpandedLatest((prev) => !prev)}
+                        className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.1] text-xs font-bold text-gray-200 hover:text-white inline-flex items-center justify-center gap-2 transition-all shadow-sm active:scale-98"
+                      >
+                        <span>
+                          {isExpandedLatest
+                            ? 'Tampilkan Lebih Ringkas (9 Episode)'
+                            : `Tampilkan Semua Update (${Math.min(24, displayedEpisodes.length)} Episode)`}
+                        </span>
+                        {isExpandedLatest ? (
+                          <ChevronUp className="w-4 h-4 text-sky-400" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-sky-400" />
+                        )}
+                      </button>
+                    )}
+                    <Link
+                      to="/catalog"
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-gradient-to-r from-sky-600/25 to-blue-600/25 hover:from-sky-600/35 hover:to-blue-600/35 border border-sky-400/30 text-xs font-bold text-sky-300 hover:text-white inline-flex items-center justify-center gap-2 transition-all shadow-sm"
+                    >
+                      <span>Buka Katalog Lengkap</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* 8B. DONGHUA POPULER (Shelf Rel Horizontal & Grid Toggle) */}
+            {!loading && donghuaList.length > 0 && activeGenre === 'all' && (
+              <section className="mt-7">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-extrabold text-white">
+                      Donghua Populer
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 text-[10px] font-extrabold">
+                      {donghuaList.length} Judul
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center rounded-lg bg-[#181A20] border border-white/[0.08] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setDonghuaDisplayMode('slider')}
+                        title="Tampilan Rel Geser"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          donghuaDisplayMode === 'slider'
+                            ? 'bg-[#2E90FA] text-white shadow-xs'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDonghuaDisplayMode('grid')}
+                        title="Tampilan Kisi Grid"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          donghuaDisplayMode === 'grid'
+                            ? 'bg-[#2E90FA] text-white shadow-xs'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <Link
+                      to="/catalog?type=donghua"
+                      className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors"
+                    >
+                      <span>Semua</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+
+                {donghuaDisplayMode === 'slider' ? (
+                  <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
+                    {donghuaList.slice(0, 12).map((item, idx) => (
+                      <div
+                        key={`dh-slider-${item.id}-${idx}`}
+                        className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
+                      >
+                        <MediaCard item={item} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+                    {donghuaList.slice(0, 12).map((item, idx) => (
+                      <MediaCard key={`dh-grid-${item.id}-${idx}`} item={item} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* 8C. KOLEKSI ANIME PILIHAN (Shelf Rel Horizontal & Grid Toggle) */}
+            {!loading && animeList.length > 0 && activeGenre === 'all' && (
+              <section className="mt-7 mb-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-extrabold text-white">
+                      Koleksi Anime Pilihan
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/20 text-[10px] font-extrabold">
+                      {animeList.length} Judul
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center rounded-lg bg-[#181A20] border border-white/[0.08] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setAnimeDisplayMode('slider')}
+                        title="Tampilan Rel Geser"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          animeDisplayMode === 'slider'
+                            ? 'bg-[#2E90FA] text-white shadow-xs'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAnimeDisplayMode('grid')}
+                        title="Tampilan Kisi Grid"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          animeDisplayMode === 'grid'
+                            ? 'bg-[#2E90FA] text-white shadow-xs'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <Link
+                      to="/catalog?type=anime"
+                      className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors"
+                    >
+                      <span>Semua</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+
+                {animeDisplayMode === 'slider' ? (
+                  <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
+                    {animeList.slice(0, 12).map((item, idx) => (
+                      <div
+                        key={`an-slider-${item.id}-${idx}`}
+                        className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
+                      >
+                        <MediaCard item={item} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+                    {animeList.slice(0, 12).map((item, idx) => (
+                      <MediaCard key={`an-grid-${item.id}-${idx}`} item={item} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* 8C-2. FILM DUNIA FULL HD (Shelf Rel Horizontal & Grid Toggle) */}
+            {!loading && moviesList.length > 0 && activeGenre === 'all' && (
+              <section className="mt-7 mb-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-extrabold text-white">
+                      Film Full HD
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20 text-[10px] font-extrabold">
+                      {moviesList.length} Film
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center rounded-lg bg-[#181A20] border border-white/[0.08] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setMovieDisplayMode('slider')}
+                        title="Tampilan Rel Geser"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          movieDisplayMode === 'slider'
+                            ? 'bg-[#2E90FA] text-white shadow-xs'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMovieDisplayMode('grid')}
+                        title="Tampilan Kisi Grid"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          movieDisplayMode === 'grid'
+                            ? 'bg-[#2E90FA] text-white shadow-xs'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <Link
+                      to="/catalog?type=movie"
+                      className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors"
+                    >
+                      <span>Semua</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+
+                {movieDisplayMode === 'slider' ? (
+                  <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
+                    {moviesList.slice(0, 24).map((item, idx) => (
+                      <div
+                        key={`mv-slider-${item.id}-${idx}`}
+                        className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
+                      >
+                        <MediaCard item={item} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+                    {moviesList.slice(0, 24).map((item, idx) => (
+                      <MediaCard key={`mv-grid-${item.id}-${idx}`} item={item} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </>
+        )}
+
+        {/* 8D. TAB VIEW: DONGHUA KHUSUS */}
+        {homeViewTab === 'donghua' && (
+          <section className="mt-4 mb-4">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-base sm:text-lg font-extrabold text-white">
-                Donghua Populer
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-extrabold text-white">
+                  Katalog Donghua Populer & Terbaru
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                  {donghuaList.length} Judul
+                </span>
+              </div>
               <Link
                 to="/catalog?type=donghua"
-                className="px-3.5 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors shrink-0"
+                className="px-3 py-1.5 rounded-full bg-[#2E90FA] text-xs font-bold text-white inline-flex items-center gap-1 transition-colors"
               >
-                <span>Lihat Lainnya</span>
+                <span>Filter Lengkap</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
+
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-              {donghuaList.slice(0, 12).map((item, idx) => (
-                <MediaCard key={`dh-${item.id}-${idx}`} item={item} />
+              {donghuaList.map((item, idx) => (
+                <MediaCard key={`donghua-tab-${item.id}-${idx}`} item={item} />
               ))}
             </div>
           </section>
         )}
 
-        {!loading && animeList.length > 0 && activeGenre === 'all' && (
-          <section className="mt-7 mb-4">
+        {/* 8E. TAB VIEW: ANIME KHUSUS */}
+        {homeViewTab === 'anime' && (
+          <section className="mt-4 mb-4">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-base sm:text-lg font-extrabold text-white">
-                Koleksi Anime Pilihan
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-extrabold text-white">
+                  Koleksi Anime Pilihan Terpopuler
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold">
+                  {animeList.length} Judul
+                </span>
+              </div>
               <Link
                 to="/catalog?type=anime"
-                className="px-3.5 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors shrink-0"
+                className="px-3 py-1.5 rounded-full bg-[#2E90FA] text-xs font-bold text-white inline-flex items-center gap-1 transition-colors"
               >
-                <span>Lihat Lainnya</span>
+                <span>Filter Lengkap</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
+
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-              {animeList.slice(0, 12).map((item, idx) => (
-                <MediaCard key={`an-${item.id}-${idx}`} item={item} />
+              {animeList.map((item, idx) => (
+                <MediaCard key={`anime-tab-${item.id}-${idx}`} item={item} />
               ))}
             </div>
+          </section>
+        )}
+
+        {/* 8E-2. TAB VIEW: FILM DUNIA KHUSUS */}
+        {homeViewTab === 'movie' && (
+          <section className="mt-4 mb-4">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-extrabold text-white">
+                  Film Terbaru &amp; Populer (Full HD)
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+                  {moviesList.length} Film
+                </span>
+              </div>
+              <Link
+                to="/catalog?type=movie"
+                className="px-3 py-1.5 rounded-full bg-[#2E90FA] text-xs font-bold text-white inline-flex items-center gap-1 transition-colors"
+              >
+                <span>Jelajahi Genre Film</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+              {moviesList.map((item, idx) => (
+                <MediaCard key={`movie-tab-${item.id}-${idx}`} item={item} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 8F. TAB VIEW: JADWAL TAYANG HARI INI */}
+        {homeViewTab === 'schedule' && (
+          <section className="mt-4 mb-4">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-extrabold text-white">
+                  Jadwal Tayang Hari {getTodayIndonesianDay()}
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold">
+                  {todaySchedule.length} Rilis
+                </span>
+              </div>
+              <Link
+                to="/schedule"
+                className="px-3 py-1.5 rounded-full bg-[#2E90FA] text-xs font-bold text-white inline-flex items-center gap-1 transition-colors"
+              >
+                <span>Jadwal 7 Hari</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {todaySchedule.length === 0 ? (
+              <div className="rounded-2xl bg-[#181A20] border border-white/[0.08] p-8 text-center">
+                <Clock className="w-8 h-8 text-gray-500 mx-auto mb-2" />
+                <p className="text-sm font-semibold text-gray-300">
+                  Tidak ada jadwal rilis baru untuk hari ini.
+                </p>
+                <Link
+                  to="/schedule"
+                  className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.12] text-xs font-bold text-white transition-colors"
+                >
+                  Lihat Jadwal Hari Lainnya
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+                {todaySchedule.map((item, idx) => (
+                  <MediaCard key={`sched-tab-${item.id}-${idx}`} item={item} />
+                ))}
+              </div>
+            )}
           </section>
         )}
       </div>

@@ -1,18 +1,20 @@
 export interface WatchHistoryItem {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   poster: string;
   episodeId: string;
   episodeTitle: string;
   episodeNumber: string;
   progress: number;
+  currentTimeSec?: number;
+  durationSec?: number;
   updatedAt: string;
 }
 
 export interface BookmarkItem {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   poster: string;
   rating: string;
@@ -22,7 +24,7 @@ export interface BookmarkItem {
 
 export interface EpisodeBookmarkItem {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   poster: string;
   episodeId: string;
@@ -94,9 +96,12 @@ export interface FounderMonitorUser {
   isVerified: boolean;
   activeBadge: string;
   activeBorder: string;
+  statusEmoji?: string;
+  bio?: string;
   level: number;
   exp?: number;
   coins?: number;
+  charisma?: number;
   totalCoinsEarned?: number;
   totalCoinsSpent?: number;
   totalGiftsSent?: number;
@@ -105,6 +110,10 @@ export interface FounderMonitorUser {
   premiumExpiryDate?: string | null;
   countryCode: string;
   watchStreak: number;
+  checkInStreak?: number;
+  totalEpisodesWatched?: number;
+  totalWatchMinutes?: number;
+  totalCommentsCount?: number;
   isBanned: boolean;
   bannedAt: string;
   banReason: string;
@@ -271,7 +280,7 @@ export interface CommentItem {
 export interface HeroSlide {
   id: string;
   episodeId?: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   episodeLabel?: string;
   poster: string;
@@ -286,7 +295,7 @@ export interface HeroSlide {
 export interface MediaCardItem {
   id: string;
   episodeId?: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   episodeLabel?: string;
   poster: string;
@@ -311,7 +320,7 @@ export interface EpisodeItem {
 
 export interface MediaDetail {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   altTitle?: string;
   poster: string;
@@ -336,16 +345,23 @@ export interface StreamServer {
   streamType?: 'mp4' | 'hls' | 'embed';
 }
 
+export interface EpisodeSubtitle {
+  lang: string;
+  label: string;
+  url: string;
+}
+
 export interface EpisodeStreamData {
   episodeId: string;
   seriesId: string;
   seriesTitle: string;
   poster: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   episodeNumber: string;
   defaultStreamingUrl: string;
   servers: StreamServer[];
+  subtitles?: EpisodeSubtitle[];
   prevEpisode: { episodeId: string; title: string } | null;
   nextEpisode: { episodeId: string; title: string } | null;
   episodesList: EpisodeItem[];

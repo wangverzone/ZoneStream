@@ -27,8 +27,59 @@ function stripTags(html: string): string {
   return decodeHtml(String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
+function isJunkPosterUrl(rawUrl: string): boolean {
+  const lower = String(rawUrl || '').trim().toLowerCase();
+  if (!lower || lower.startsWith('data:')) return true;
+  return (
+    lower.includes('blank.gif') ||
+    lower.includes('placeholder') ||
+    lower.includes('noimage') ||
+    lower.includes('no-image') ||
+    lower.includes('default-thumb') ||
+    lower.includes('default_poster') ||
+    lower.includes('1x1') ||
+    lower.includes('favicon') ||
+    lower.includes('site-icon') ||
+    lower.includes('gravatar.com') ||
+    /\/(?:logo|icon|avatar)[^/]*\.(?:png|jpg|jpeg|webp|svg|gif)$/i.test(lower)
+  );
+}
+
+export function extractOgImage(html: string, baseOrigin = DONGHIVE_BASE): string {
+  if (!html) return '';
+  const m =
+    html.match(/property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  let raw = decodeHtml(m?.[1] || '').trim();
+  if (!raw || isJunkPosterUrl(raw)) return '';
+  if (raw.startsWith('//')) raw = `https:${raw}`;
+  else if (raw.startsWith('/')) raw = `${baseOrigin.replace(/\/+$/, '')}${raw}`;
+  return /^https?:\/\//i.test(raw) ? raw : '';
+}
+
+function pickBestSrcsetCandidate(srcsetRaw: string): string {
+  const entries = srcsetRaw
+    .split(',')
+    .map((part) => {
+      const tokens = part.trim().split(/\s+/).filter(Boolean);
+      const url = tokens[0] || '';
+      const desc = tokens[1] || '';
+      let weight = 0;
+      const wMatch = desc.match(/^(\d+)w$/i);
+      const xMatch = desc.match(/^([\d.]+)x$/i);
+      if (wMatch) weight = Number(wMatch[1]);
+      else if (xMatch) weight = Number(xMatch[1]) * 1000;
+      return { url, weight };
+    })
+    .filter((e) => Boolean(e.url) && !isJunkPosterUrl(e.url));
+  if (entries.length === 0) return '';
+  entries.sort((a, b) => b.weight - a.weight);
+  return entries[0].url;
+}
+
 /**
- * Extracts a real HTTP(S) image URL from an HTML snippet, ignoring lazy-load data:image placeholders.
+ * Extracts a real HTTP(S) image URL from a card or thumbnail HTML snippet,
+ * ignoring lazy-load data:image placeholders, noimage defaults, and site logos.
  */
 export function extractBestImageUrl(htmlChunk: string, baseOrigin = DONGHIVE_BASE): string {
   if (!htmlChunk) return '';
@@ -44,12 +95,10 @@ export function extractBestImageUrl(htmlChunk: string, baseOrigin = DONGHIVE_BAS
     /data-thumb(?:nail)?=["']([^"']+)["']/gi,
     /data-image=["']([^"']+)["']/gi,
     /data-full-url=["']([^"']+)["']/gi,
-    /property=["']og:image["']\s+content=["']([^"']+)["']/gi,
-    /content=["']([^"']+)["']\s+property=["']og:image["']/gi,
+    /<img[^>]+src=["']([^"']+)["']/gi,
     /data-srcset=["']([^"']+)["']/gi,
     /srcset=["']([^"']+)["']/gi,
     /<source[^>]+srcset=["']([^"']+)["']/gi,
-    /<img[^>]+src=["']([^"']+)["']/gi,
     /background(?:-image)?:\s*url\(['"]?([^'"()]+)['"]?\)/gi,
   ];
 
@@ -57,21 +106,10 @@ export function extractBestImageUrl(htmlChunk: string, baseOrigin = DONGHIVE_BAS
     for (const match of htmlChunk.matchAll(regex)) {
       let raw = decodeHtml(match[1] || '').trim();
       if (!raw) continue;
-      // Handle srcset="url1 300w, url2 600w" or "url1, url2 2x"
       if (regex.source.includes('srcset')) {
-        const parts = raw
-          .split(',')
-          .map((s) => s.trim().split(/\s+/)[0])
-          .filter(Boolean);
-        raw = parts[parts.length - 1] || parts[0] || '';
+        raw = pickBestSrcsetCandidate(raw);
       }
-      if (
-        !raw ||
-        raw.startsWith('data:') ||
-        raw.includes('blank.gif') ||
-        raw.includes('placeholder') ||
-        raw.includes('1x1')
-      ) {
+      if (isJunkPosterUrl(raw)) {
         continue;
       }
       if (raw.startsWith('//')) {
@@ -175,22 +213,67 @@ function slugFromUrl(url: string): string {
   }
 }
 
-function isFrameBlocked(url: string): boolean {
-  const lower = String(url || '').toLowerCase();
+export function isBlockedOrInvalidStreamUrl(url: string): boolean {
+  const lower = String(url || '').trim().toLowerCase();
+  if (!lower) return true;
+  if (lower.startsWith('/api/stream/hls-proxy')) return false;
+  if (!/^https?:\/\//i.test(lower)) return true;
   return (
+    lower.includes('youtube.com') ||
+    lower.includes('youtu.be') ||
+    lower.includes('youtube-nocookie.com') ||
+    lower.includes('commondatastorage.googleapis.com/gtv-videos-bucket') ||
     lower.includes('desustream.net') ||
     lower.includes('desustream.info') ||
     lower.includes('desustream.com') ||
     lower.includes('ondesuhd') ||
     lower.includes('odcdn') ||
     lower.includes('blogger.com/video.g') ||
+    lower.includes('googlevideo.com/videoplayback') ||
+    lower.includes('facebook.com/plugins') ||
+    lower.includes('twitter.com') ||
+    lower.includes('instagram.com') ||
+    lower.includes('tiktok.com') ||
+    lower.includes('discord.com/widget') ||
     lower === 'about:blank'
   );
 }
 
+function isFrameBlocked(url: string): boolean {
+  return isBlockedOrInvalidStreamUrl(url);
+}
+
+async function fetchHtmlWithReferer(
+  url: string,
+  referer: string,
+  timeoutMs = 5000
+): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': UA,
+        Referer: referer,
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+      },
+    });
+    if (!resp.ok) return null;
+    return await resp.text();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Attempts to extract a direct playable .mp4 or .m3u8 media URL from an embed mirror URL
- * so the player can use the native HTML5 <video> element (which is immune to sandboxed iframe blocks).
+ * Attempts to extract a direct playable .mp4 media URL from an embed mirror URL
+ * so the player can use the native HTML5 <video> element without iframe blocks or ads.
+ * NOTE: Intentionally avoids returning raw .m3u8 HLS (native <video> on Chrome/Edge/Firefox
+ * cannot decode HLS without hls.js) and skips IP-locked googlevideo.com URLs.
  */
 export async function resolveDirectVideoFromEmbed(rawUrl: string): Promise<string> {
   const url = normalizeExtractedStreamUrl(rawUrl);
@@ -198,15 +281,46 @@ export async function resolveDirectVideoFromEmbed(rawUrl: string): Promise<strin
   const lower = url.toLowerCase();
 
   if (
-    /\.mp4(\?|$)/i.test(lower) ||
-    /\.m3u8(\?|$)/i.test(lower) ||
-    lower.includes('pixeldrain.com/api/file/') ||
+    lower.includes('youtube.com') ||
+    lower.includes('youtu.be') ||
+    lower.includes('youtube-nocookie.com') ||
+    lower.includes('commondatastorage.googleapis.com/gtv-videos-bucket') ||
     lower.includes('googlevideo.com/videoplayback')
   ) {
+    return '';
+  }
+
+  if (/\.mp4(\?|$)/i.test(lower) || lower.includes('pixeldrain.com/api/file/')) {
     return url;
   }
 
-  // Dailymotion metadata API -> direct HLS .m3u8 or MP4 stream
+  // Extract direct MP4 (e.g. cdn.odcloud.net/*.mp4, archive.org/download/*.mp4) from Otakudesu Desustream wrappers
+  if (
+    lower.includes('desustream.net') ||
+    lower.includes('desustream.info') ||
+    lower.includes('desustream.com')
+  ) {
+    try {
+      const html = await fetchHtmlWithReferer(url, `${OTAKUDESU_BASE}/`, 4500);
+      if (html) {
+        const matches = [
+          ...html.matchAll(/https?:\/\/[^"'\s<>\\]+\.mp4(?:\?[^"'\s<>\\]*)?/gi),
+        ].map((m) => decodeHtml(m[0]).replace(/\\\//g, '/'));
+        const cleanMp4 = matches.find(
+          (candidate) =>
+            !candidate.toLowerCase().includes('googlevideo.com') &&
+            !candidate.toLowerCase().includes('youtube') &&
+            !candidate.toLowerCase().includes('gtv-videos-bucket')
+        );
+        if (cleanMp4) return cleanMp4;
+      }
+    } catch {
+      // Ignore desustream extraction failure
+    }
+    return '';
+  }
+
+  // Dailymotion metadata API -> return direct MP4 if present, else proxied master HLS (.m3u8) for hls.js
   const dmMatch =
     url.match(/video=([a-zA-Z0-9]+)/i) ||
     url.match(/dailymotion\.com\/(?:embed\/)?video\/([a-zA-Z0-9]+)/i) ||
@@ -215,7 +329,7 @@ export async function resolveDirectVideoFromEmbed(rawUrl: string): Promise<strin
     try {
       const metaHtml = await fetchHtml(
         `https://www.dailymotion.com/player/metadata/video/${dmMatch[1]}`,
-        4500
+        3500
       );
       if (metaHtml) {
         const json = JSON.parse(metaHtml);
@@ -224,24 +338,32 @@ export async function resolveDirectVideoFromEmbed(rawUrl: string): Promise<strin
           const list = qualities[qKey];
           if (Array.isArray(list)) {
             const mp4Entry = list.find(
-              (item: any) => item?.type?.includes('mp4') && item?.url
+              (item: any) =>
+                item?.type?.includes('mp4') &&
+                item?.url &&
+                /\.mp4(\?|$)/i.test(String(item.url))
             );
             if (mp4Entry?.url) return String(mp4Entry.url);
-            const hlsEntry = list.find(
-              (item: any) =>
-                (item?.type?.includes('mpegURL') || String(item?.url || '').includes('.m3u8')) &&
-                item?.url
-            );
-            if (hlsEntry?.url) return String(hlsEntry.url);
           }
+        }
+        const autoList = Array.isArray(qualities.auto) ? qualities.auto : [];
+        const m3u8Entry = autoList.find(
+          (item: any) =>
+            item?.url &&
+            (String(item?.type || '').toLowerCase().includes('mpegurl') ||
+              /\.m3u8(\?|$)/i.test(String(item.url)))
+        );
+        if (m3u8Entry?.url) {
+          return `/api/stream/hls-proxy?url=${encodeURIComponent(String(m3u8Entry.url))}`;
         }
       }
     } catch {
-      // Ignore metadata extraction failure
+      // Fall back to Dailymotion embed
     }
+    return '';
   }
 
-  // Try scraping direct <source src="...mp4"> or file:"...mp4" from embed page HTML
+  // Try scraping direct .mp4 from embed page HTML for supported hosts
   if (
     lower.includes('filedon') ||
     lower.includes('mp4upload') ||
@@ -249,14 +371,14 @@ export async function resolveDirectVideoFromEmbed(rawUrl: string): Promise<strin
     lower.includes('acefile')
   ) {
     try {
-      const html = await fetchHtml(url, 4000);
+      const html = await fetchHtml(url, 3800);
       if (html) {
-        const directMatch =
-          html.match(/["'](https?:\/\/[^"'\s]+\.mp4(?:\?[^"'\s]*)?)["']/i) ||
-          html.match(/["'](https?:\/\/[^"'\s]+\.m3u8(?:\?[^"'\s]*)?)["']/i) ||
-          html.match(/src=["'](https?:\/\/[^"'\s]*googlevideo\.com\/videoplayback[^"'\s]+)["']/i);
+        const directMatch = html.match(/["'](https?:\/\/[^"'\s]+\.mp4(?:\?[^"'\s]*)?)["']/i);
         if (directMatch?.[1]) {
-          return decodeHtml(directMatch[1]).replace(/\\\//g, '/');
+          const candidate = decodeHtml(directMatch[1]).replace(/\\\//g, '/');
+          if (!isBlockedOrInvalidStreamUrl(candidate)) {
+            return candidate;
+          }
         }
       }
     } catch {
@@ -352,7 +474,9 @@ function parseDonghiveBsCards(html: string) {
       candidateTitle = stripTags(titleAttrMatch?.[1] || slug.replace(/-/g, ' '));
     }
 
-    const poster = extractBestImageUrl(art, DONGHIVE_BASE);
+    const limitBlock = art.match(/<div class="limit"[^>]*>([\s\S]*?)<\/div>/i)?.[1] || '';
+    const poster =
+      extractBestImageUrl(limitBlock, DONGHIVE_BASE) || extractBestImageUrl(art, DONGHIVE_BASE);
 
     const epMatch =
       art.match(/<span class="epx">([\s\S]*?)<\/span>/i) ||
@@ -473,11 +597,25 @@ export async function scrapeDonghiveSearch(query: string) {
   const normalized = query.replace(/\bs(\d+)\b/gi, 'season $1').trim();
   const html = await fetchHtml(`${DONGHIVE_BASE}/?s=${encodeURIComponent(normalized)}`);
   if (!html) return [];
-  const bs = parseDonghiveBsCards(html);
+
+  // Exclude WordPress sidebar recommendations so failed searches don't return unrelated ongoing series
+  const mainAreaHtml = html.split(/<aside\b|<div[^>]+id=["']sidebar["']/i)[0] || html;
+  const queryWords = normalized
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && w !== 'episode' && w !== 'season');
+
+  const matchesQuery = (candidateTitle: string): boolean => {
+    if (queryWords.length === 0) return true;
+    const lower = candidateTitle.toLowerCase();
+    return queryWords.some((w) => lower.includes(w));
+  };
+
+  const bs = parseDonghiveBsCards(mainAreaHtml).filter((item) => matchesQuery(item.title));
   if (bs.length > 0) return bs;
 
   const links = [
-    ...html.matchAll(
+    ...mainAreaHtml.matchAll(
       /<a[^>]+href=["'](https:\/\/donghive\.vip\/[^"']+)["'][^>]*title=["']([^"']+)["']/gi
     ),
   ];
@@ -495,7 +633,8 @@ export async function scrapeDonghiveSearch(query: string) {
         type: 'ONA',
         url: m[1],
       };
-    });
+    })
+    .filter((item) => matchesQuery(item.title));
 }
 
 export async function scrapeDonghiveDetail(rawId: string, epHint?: string) {
@@ -547,11 +686,9 @@ export async function scrapeDonghiveDetail(rawId: string, epHint?: string) {
   }
 
   if (!html) {
-    const query = rawId
-      .replace(/-episode-\d+.*$/i, '')
-      .replace(/-s(\d+)$/i, ' season $1')
-      .replace(/-/g, ' ')
-      .trim();
+    const query = expandEpisodeSlugToSearchQuery(
+      rawId.replace(/-episode-\d+.*$/i, '').replace(/-s(\d+)$/i, ' season $1')
+    );
     if (query.length >= 2) {
       const results = await scrapeDonghiveSearch(query);
       for (const r of results.slice(0, 3)) {
@@ -576,9 +713,12 @@ export async function scrapeDonghiveDetail(rawId: string, epHint?: string) {
   const { cleanSeriesTitle: title } = parseSeriesAndEpisode(rawTitle);
   const alter_title = stripTags(html.match(/<span class="alter">([\s\S]*?)<\/span>/i)?.[1] || '');
 
-  const thumbBlock = html.match(/<div class="thumb"[^>]*>([\s\S]*?)<\/div>/i)?.[1] || '';
+  const thumbBlock =
+    html.match(/<div class="thumbook"[^>]*>[\s\S]*?<div class="thumb"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+    html.match(/<div class="thumb"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+    '';
   const poster =
-    extractBestImageUrl(thumbBlock, DONGHIVE_BASE) || extractBestImageUrl(html, DONGHIVE_BASE);
+    extractBestImageUrl(thumbBlock, DONGHIVE_BASE) || extractOgImage(html, DONGHIVE_BASE);
 
   const ratingMatch = html.match(/<div class="rating">[\s\S]*?<strong>([\s\S]*?)<\/strong>/i);
   const rating = stripTags(ratingMatch?.[1] || '').replace(/[^0-9.]/g, '') || '';
@@ -649,6 +789,10 @@ export async function scrapeDonghiveDetail(rawId: string, epHint?: string) {
 
 export async function scrapeDonghiveEpisode(episodeId: string) {
   const candidates = [episodeId];
+  const ep1Stripped = episodeId.replace(/-episode-0*1(?=-subtitle-indonesia|-sub-indo|$)/i, '');
+  if (ep1Stripped && ep1Stripped !== episodeId) {
+    candidates.push(ep1Stripped);
+  }
   const numMatch = episodeId.match(/^(.*?)-episode-0*(\d+)(.*)$/i);
   if (numMatch) {
     const base = numMatch[1];
@@ -680,89 +824,183 @@ export async function scrapeDonghiveEpisode(episodeId: string) {
     const matched = detail?.episodes_list.find(
       (e) => Number(e.episode_number) === Number(numMatch[2])
     );
-    if (matched?.slug) {
+    if (matched?.slug && !candidates.includes(matched.slug)) {
       html = await fetchHtml(`${DONGHIVE_BASE}/${encodeURIComponent(matched.slug)}/`);
     }
   }
 
-  if (!html) return null;
+  let epTitle = html
+    ? stripTags(html.match(/<h1 class="entry-title"[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || episodeId)
+    : '';
+  let seriesSlug = '';
+  let resolvedPoster = '';
 
-  const epTitle = stripTags(
-    html.match(/<h1 class="entry-title"[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || episodeId
-  );
-  const seriesHref =
-    html.match(
-      /class=["']allc["'][^>]*>[\s\S]*?<a[^>]+href=["'](https:\/\/donghive\.vip\/[^"']+)["']/i
-    )?.[1] ||
-    html.match(/href=["'](https:\/\/donghive\.vip\/anime\/[^"']+)["']/i)?.[1] ||
-    '';
-  const seriesSlug = seriesHref
-    ? slugFromUrl(seriesHref)
-    : episodeId.replace(/-episode-\d+.*$/i, '');
+  if (html) {
+    const seriesHref =
+      html.match(
+        /class=["']allc["'][^>]*>[\s\S]*?<a[^>]+href=["'](https:\/\/donghive\.vip\/[^"']+)["']/i
+      )?.[1] ||
+      html.match(/href=["'](https:\/\/donghive\.vip\/anime\/[^"']+)["']/i)?.[1] ||
+      '';
+    seriesSlug = seriesHref
+      ? slugFromUrl(seriesHref)
+      : episodeId.replace(/-episode-\d+.*$/i, '');
 
-  const rawOptions = [
-    ...html.matchAll(/<option[^>]+value=["']([A-Za-z0-9+/=]{16,})["'][^>]*>([\s\S]*?)<\/option>/gi),
-  ];
-  const servers: Array<{ name: string; url: string }> = [];
+    const singleInfoThumb =
+      html.match(/<div class="tb"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+      html.match(/<div class="thumb"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
+      '';
+    resolvedPoster =
+      extractBestImageUrl(singleInfoThumb, DONGHIVE_BASE) || extractOgImage(html, DONGHIVE_BASE);
+  }
+
+  const servers: Array<{ name: string; url: string; quality?: string; streamType?: 'mp4' | 'hls' | 'embed' }> = [];
   const seenUrls = new Set<string>();
 
-  for (const m of rawOptions) {
-    const label = stripTags(m[2]);
-    if (!label || label.toLowerCase().includes('select video')) continue;
-    try {
-      const decoded = Buffer.from(m[1], 'base64').toString('utf8');
-      const cleanUrl = normalizeExtractedStreamUrl(decoded);
-      if (cleanUrl && !isFrameBlocked(cleanUrl) && !seenUrls.has(cleanUrl)) {
-        seenUrls.add(cleanUrl);
-        servers.push({ name: label, url: cleanUrl });
+  if (html) {
+    const rawOptions = [
+      ...html.matchAll(/<option[^>]+value=["']([A-Za-z0-9+/=]{16,})["'][^>]*>([\s\S]*?)<\/option>/gi),
+    ];
+    for (const m of rawOptions) {
+      const label = stripTags(m[2]);
+      if (!label || label.toLowerCase().includes('select video')) continue;
+      try {
+        const decoded = Buffer.from(m[1], 'base64').toString('utf8');
+        const cleanUrl = normalizeExtractedStreamUrl(decoded);
+        if (cleanUrl && !isFrameBlocked(cleanUrl) && !seenUrls.has(cleanUrl)) {
+          seenUrls.add(cleanUrl);
+          servers.push({ name: label, url: cleanUrl });
+        }
+      } catch {
+        // Ignore malformed base64 mirror
       }
-    } catch {
-      // Ignore malformed base64 mirror
+    }
+
+    // Check direct iframe or video strictly inside embed_holder / player-embed
+    const embedBlock =
+      html.match(/<div[^>]+id=["']embed_holder["'][\s\S]*?<\/div>\s*<\/div>/i)?.[0] ||
+      html.match(/<div[^>]+class=["'][^"']*player-embed[^"']*["'][\s\S]*?<\/div>/i)?.[0] ||
+      html.match(/<div[^>]+class=["'][^"']*video-content[^"']*["'][\s\S]*?<\/div>/i)?.[0] ||
+      '';
+
+    if (embedBlock) {
+      const directSrcMatch =
+        embedBlock.match(/<source[^>]+src=["']([^"']+)["']/i) ||
+        embedBlock.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+      if (directSrcMatch?.[1]) {
+        const cleanUrl = normalizeExtractedStreamUrl(directSrcMatch[1]);
+        if (cleanUrl && !isFrameBlocked(cleanUrl) && !seenUrls.has(cleanUrl)) {
+          seenUrls.add(cleanUrl);
+          servers.unshift({ name: 'Server Utama HD', url: cleanUrl });
+        }
+      }
     }
   }
 
-  // Check direct iframe or video inside embed_holder / player_embed
-  const embedBlock =
-    html.match(/<div[^>]+id=["']embed_holder["'][\s\S]*?<\/div>\s*<\/div>/i)?.[0] ||
-    html.match(/<div[^>]+class=["'][^"']*player-embed[^"']*["'][\s\S]*?<\/div>/i)?.[0] ||
-    html;
-
-  const directSrcMatch =
-    embedBlock.match(/<source[^>]+src=["']([^"']+)["']/i) ||
-    embedBlock.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-  if (directSrcMatch?.[1]) {
-    const cleanUrl = normalizeExtractedStreamUrl(directSrcMatch[1]);
-    if (cleanUrl && !isFrameBlocked(cleanUrl) && !seenUrls.has(cleanUrl)) {
-      seenUrls.add(cleanUrl);
-      servers.unshift({ name: 'Server Utama HD', url: cleanUrl });
+  // Secondary live fallback: try Anichin.care mirror if Donghive returned 404 or 0 mirrors
+  if (servers.length === 0) {
+    for (const altSlug of Array.from(new Set(candidates))) {
+      const anichinHtml = await fetchHtml(
+        `https://anichin.care/${encodeURIComponent(altSlug)}/`,
+        4500
+      );
+      if (!anichinHtml) continue;
+      const altOptions = [
+        ...anichinHtml.matchAll(
+          /<option[^>]+value=["']([A-Za-z0-9+/=]{16,})["'][^>]*>([\s\S]*?)<\/option>/gi
+        ),
+      ];
+      for (const m of altOptions) {
+        const label = stripTags(m[2]);
+        if (!label || label.toLowerCase().includes('select video')) continue;
+        try {
+          const decoded = Buffer.from(m[1], 'base64').toString('utf8');
+          const cleanUrl = normalizeExtractedStreamUrl(decoded);
+          if (cleanUrl && !isFrameBlocked(cleanUrl) && !seenUrls.has(cleanUrl)) {
+            seenUrls.add(cleanUrl);
+            servers.push({ name: `${label} (Mirror CDN)`, url: cleanUrl });
+          }
+        } catch {
+          // Ignore malformed option
+        }
+      }
+      if (servers.length > 0) break;
     }
   }
 
-  const prevHref =
-    html.match(/<a[^>]+href=["']([^"']+)["'][^>]*rel="prev"/i)?.[1] ||
-    html.match(/<div class="nvs"[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>[^<]*Prev/i)?.[1];
-  const nextHref =
-    html.match(/<a[^>]+href=["']([^"']+)["'][^>]*rel="next"/i)?.[1] ||
-    html.match(/<div class="nvs rght"[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>/i)?.[1];
+  // Tertiary live fallback: resolve series metadata & Alternative CDN streams (Dailymotion HLS)
+  // when primary Donghive/Anichin episode URL returned 404 (e.g. removed PV or broken upstream link)
+  if (!html || servers.length === 0) {
+    const cleanQuery = expandEpisodeSlugToSearchQuery(episodeId);
+    const seriesOnlyQuery = expandEpisodeSlugToSearchQuery(
+      episodeId.replace(/-episode-\d+.*$/i, '')
+    );
+    if (!epTitle && (seriesOnlyQuery || cleanQuery)) {
+      try {
+        const searchHits = await scrapeDonghiveSearch(seriesOnlyQuery || cleanQuery);
+        const bestHit = searchHits[0];
+        if (bestHit) {
+          seriesSlug = bestHit.slug || seriesSlug;
+          resolvedPoster = resolvedPoster || bestHit.poster || '';
+          const epNumStr = numMatch?.[2] || '1';
+          epTitle = bestHit.title
+            ? `${bestHit.title}${/movie/i.test(bestHit.title) ? '' : ` Episode ${epNumStr}`}`
+            : cleanQuery;
+        }
+      } catch {
+        // Optional series lookup
+      }
+      if (!epTitle) {
+        const formattedTitle = (seriesOnlyQuery || cleanQuery)
+          .replace(/\b\w/g, (c) => c.toUpperCase())
+          .replace(/\b(The|Of|To|And|In)\b/g, (w) => w.toLowerCase())
+          .replace(/^\w/, (c) => c.toUpperCase());
+        epTitle = /(?:^pv-|\bmovie\b|\bpv\b)/i.test(episodeId)
+          ? `${formattedTitle} Movie`
+          : `${formattedTitle} Episode ${numMatch?.[2] || '1'}`;
+      }
+    }
 
-  const singleInfoThumb =
-    html.match(/<div class="tb"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
-    html.match(/<div class="thumb"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ||
-    '';
-  const poster =
-    extractBestImageUrl(singleInfoThumb, DONGHIVE_BASE) || extractBestImageUrl(html, DONGHIVE_BASE);
-  const { cleanSeriesTitle } = parseSeriesAndEpisode(epTitle);
+    if (servers.length === 0 && (epTitle || cleanQuery)) {
+      const dmServers = await searchDailymotionMirrorStreams(seriesOnlyQuery || epTitle || cleanQuery, {
+        episodeNumber: numMatch?.[2],
+        isPvOrMovie: /(?:^pv-|\bmovie\b|\bpv\b)/i.test(episodeId),
+      });
+      for (const s of dmServers) {
+        if (!seenUrls.has(s.url)) {
+          seenUrls.add(s.url);
+          servers.push(s);
+        }
+      }
+    }
+  }
+
+  if (!html && servers.length === 0) return null;
+
+  const finalEpTitle = epTitle || episodeId.replace(/-/g, ' ');
+  const finalSeriesSlug = seriesSlug || episodeId.replace(/-episode-\d+.*$/i, '');
+
+  const prevHref = html
+    ? html.match(/<a[^>]+href=["']([^"']+)["'][^>]*rel="prev"/i)?.[1] ||
+      html.match(/<div class="nvs"[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>[^<]*Prev/i)?.[1]
+    : undefined;
+  const nextHref = html
+    ? html.match(/<a[^>]+href=["']([^"']+)["'][^>]*rel="next"/i)?.[1] ||
+      html.match(/<div class="nvs rght"[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>/i)?.[1]
+    : undefined;
+
+  const { cleanSeriesTitle } = parseSeriesAndEpisode(finalEpTitle);
 
   return {
-    episode: epTitle,
+    episode: finalEpTitle,
     streaming: {
       main_url: servers[0] || { name: '', url: '' },
       servers,
     },
     donghua_details: {
-      slug: seriesSlug,
+      slug: finalSeriesSlug,
       title: cleanSeriesTitle,
-      poster,
+      poster: resolvedPoster,
     },
     navigation: {
       previous_episode:
@@ -798,7 +1036,12 @@ function parseOtakudesuCards(html: string) {
     const rawTitle = stripTags(
       li.match(/<h2 class=['"]jdlflm['"]>([\s\S]*?)<\/h2>/i)?.[1] || animeId.replace(/-/g, ' ')
     );
-    const poster = extractBestImageUrl(li, OTAKUDESU_BASE);
+    const thumbzBlock =
+      li.match(/<div class=['"]thumbz['"]>([\s\S]*?)<\/div>/i)?.[1] ||
+      li.match(/<div class=['"]thumb['"]>([\s\S]*?)<\/div>/i)?.[1] ||
+      '';
+    const poster =
+      extractBestImageUrl(thumbzBlock, OTAKUDESU_BASE) || extractBestImageUrl(li, OTAKUDESU_BASE);
     const epRaw = stripTags(li.match(/<div class=['"]epz['"]>([\s\S]*?)<\/div>/i)?.[1] || '');
     const tipRaw = stripTags(li.match(/<div class=['"]epztipe['"]>([\s\S]*?)<\/div>/i)?.[1] || '');
     const dateRaw = stripTags(li.match(/<div class="newnime">([\s\S]*?)<\/div>/i)?.[1] || '');
@@ -846,17 +1089,20 @@ export async function scrapeOtakudesuCatalog(page = 1, genre?: string) {
   if (!html) return [];
 
   if (genre) {
-    const cards =
-      html.match(/<div class="col-anime">[\s\S]*?<div class="col-anime-trailer"/gi) || [];
+    // Split cleanly per card so a card missing col-anime-trailer never merges two cards together
+    const cards = html.split(/<div class="col-anime">/i).slice(1);
     return cards
-      .map((card) => {
+      .map((rawCard) => {
+        const card = rawCard.split(/<div class="col-anime-trailer"/i)[0] || rawCard;
         const href = card.match(
           /<div class="col-anime-title">\s*<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i
         );
         if (!href) return null;
         const animeId = slugFromUrl(href[1]);
         const { cleanSeriesTitle: title } = parseSeriesAndEpisode(href[2]);
-        const poster = extractBestImageUrl(card, OTAKUDESU_BASE);
+        const coverBlock =
+          card.match(/<div class="col-anime-cover">([\s\S]*?)<\/div>/i)?.[1] || card;
+        const poster = extractBestImageUrl(coverBlock, OTAKUDESU_BASE);
         const score = stripTags(
           card.match(/<div class="col-anime-rating">([\s\S]*?)<\/div>/i)?.[1] || ''
         );
@@ -958,7 +1204,7 @@ export async function scrapeOtakudesuDetail(rawId: string) {
 
   const fotoBlock = html.match(/<div class="fotoanime">([\s\S]*?)<\/div>/i)?.[1] || '';
   const poster =
-    extractBestImageUrl(fotoBlock, OTAKUDESU_BASE) || extractBestImageUrl(html, OTAKUDESU_BASE);
+    extractBestImageUrl(fotoBlock, OTAKUDESU_BASE) || extractOgImage(html, OTAKUDESU_BASE);
 
   const sinopc = html.match(/<div class="sinopc">([\s\S]*?)<\/div>/i)?.[1] || '';
   const paragraphs = [...sinopc.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
@@ -1132,7 +1378,11 @@ export async function scrapeOtakudesuEpisode(episodeId: string) {
     '';
   await getOtakuAjaxConfig(html);
 
-  const poster = extractBestImageUrl(html, OTAKUDESU_BASE);
+  const epThumb =
+    html.match(/<div class="fotoanime">([\s\S]*?)<\/div>/i)?.[1] ||
+    html.match(/<div class="thumb">([\s\S]*?)<\/div>/i)?.[1] ||
+    '';
+  const poster = extractBestImageUrl(epThumb, OTAKUDESU_BASE) || extractOgImage(html, OTAKUDESU_BASE);
 
   return {
     title: epTitle,
@@ -1665,4 +1915,160 @@ export async function fetchGlobalMediaDetail(
     clearTimeout(timer);
   }
 }
+
+export function expandEpisodeSlugToSearchQuery(rawEpisodeOrTitle: string): string {
+  return String(rawEpisodeOrTitle || '')
+    .trim()
+    .replace(/^al-\d+-/i, '')
+    .replace(/^pv-/i, '')
+    .replace(/-subtitle-indonesia$/i, '')
+    .replace(/-sub-indo$/i, '')
+    .replace(/-episode-0*(\d+).*$/i, ' episode $1')
+    .replace(/-/g, ' ')
+    .replace(/\bbtth\b/gi, 'Battle Through the Heavens')
+    .replace(/\bmht\b/gi, 'Magic Emperor')
+    .replace(/\bwdqk\b/gi, 'Wu Dong Qian Kun')
+    .replace(/\bpv\b/gi, '')
+    .replace(/\bmovie\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export async function searchDailymotionMirrorStreams(
+  queryInput: string,
+  opts?: { episodeNumber?: string; isPvOrMovie?: boolean; excludeUrls?: string[] }
+): Promise<
+  Array<{
+    name: string;
+    url: string;
+    quality: string;
+    streamType: 'hls' | 'mp4' | 'embed';
+  }>
+> {
+  const cleanQ = expandEpisodeSlugToSearchQuery(queryInput);
+  if (!cleanQ || cleanQ.length < 3) return [];
+
+  const excludeSet = new Set((opts?.excludeUrls || []).map((u) => String(u).toLowerCase()));
+  const epNum = opts?.episodeNumber && !opts?.isPvOrMovie ? opts.episodeNumber : '';
+  const searchTerm = epNum && !cleanQ.toLowerCase().includes('episode')
+    ? `${cleanQ} episode ${epNum}`
+    : cleanQ;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const resp = await fetch(
+      `https://api.dailymotion.com/videos?search=${encodeURIComponent(
+        searchTerm
+      )}&fields=id,title,duration&limit=6`,
+      {
+        signal: controller.signal,
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+      }
+    );
+    if (!resp.ok) return [];
+    const json = (await resp.json()) as {
+      list?: Array<{ id?: string; title?: string; duration?: number }>;
+    };
+    const items = Array.isArray(json?.list) ? json.list : [];
+    if (items.length === 0) return [];
+
+    // Filter to reasonable duration (>= 20s) and prefer entries with matching keywords
+    const queryWords = cleanQ
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && w !== 'episode' && w !== 'season');
+
+    const ranked = items
+      .filter((it) => it?.id && (Number(it.duration) || 0) >= 20)
+      .map((it) => {
+        const titleLower = String(it.title || '').toLowerCase();
+        const wordHits = queryWords.filter((w) => titleLower.includes(w)).length;
+        const hasIndoSub = /indo|sub indo|subtitle indonesia/i.test(titleLower) ? 2 : 0;
+        const has4kOrHd = /4k|1080|hd|full/i.test(titleLower) ? 1 : 0;
+        return {
+          id: String(it.id),
+          title: String(it.title || 'Mirror CDN'),
+          score: wordHits * 10 + hasIndoSub + has4kOrHd,
+        };
+      })
+      .filter((it) => queryWords.length === 0 || it.score >= 10)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+    const out: Array<{
+      name: string;
+      url: string;
+      quality: string;
+      streamType: 'hls' | 'mp4' | 'embed';
+    }> = [];
+
+    const resolved = await Promise.allSettled(
+      ranked.map(async (item, idx) => {
+        const metaCtrl = new AbortController();
+        const metaTimer = setTimeout(() => metaCtrl.abort(), 3500);
+        try {
+          const mr = await fetch(
+            `https://www.dailymotion.com/player/metadata/video/${encodeURIComponent(item.id)}`,
+            {
+              signal: metaCtrl.signal,
+              headers: { 'User-Agent': UA, Accept: 'application/json' },
+            }
+          );
+          if (!mr.ok) return null;
+          const mj = (await mr.json()) as any;
+          const autoUrl = String(mj?.qualities?.auto?.[0]?.url || '').trim();
+          if (!autoUrl || !/^https?:\/\//i.test(autoUrl)) return null;
+          const proxiedUrl = `/api/stream/hls-proxy?url=${encodeURIComponent(autoUrl)}`;
+          if (excludeSet.has(proxiedUrl.toLowerCase())) return null;
+
+          // Probe master m3u8 quickly to verify it returns 200 and detect highest available resolution
+          let qualityLabel = '720p HD';
+          try {
+            const pCtrl = new AbortController();
+            const pTimer = setTimeout(() => pCtrl.abort(), 2500);
+            const pr = await fetch(autoUrl, {
+              signal: pCtrl.signal,
+              headers: { 'User-Agent': UA, Referer: 'https://www.dailymotion.com/' },
+            }).finally(() => clearTimeout(pTimer));
+            if (!pr.ok) return null;
+            const pt = await pr.text();
+            if (!pt.trim().startsWith('#EXTM3U')) return null;
+            let maxW = 0;
+            for (const m of pt.matchAll(/RESOLUTION=(\d+)x(\d+)/gi)) {
+              maxW = Math.max(maxW, Number(m[1]) || 0);
+            }
+            if (maxW >= 1700) qualityLabel = '1080p Full HD';
+            else if (maxW >= 1200) qualityLabel = '720p HD';
+            else if (maxW >= 800) qualityLabel = '480p SD';
+          } catch {
+            return null;
+          }
+
+          return {
+            name: idx === 0 ? `Mirror CDN ${qualityLabel}` : `Mirror CDN #${idx + 1} (${qualityLabel})`,
+            url: proxiedUrl,
+            quality: qualityLabel,
+            streamType: 'hls' as const,
+          };
+        } finally {
+          clearTimeout(metaTimer);
+        }
+      })
+    );
+
+    for (const r of resolved) {
+      if (r.status === 'fulfilled' && r.value) {
+        out.push(r.value);
+      }
+    }
+
+    return out;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 

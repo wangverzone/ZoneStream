@@ -34,31 +34,45 @@ export function resolveFallbackPosterUrl(
   poster?: string,
   retryStage = 0,
   title?: string,
-  id?: string
+  id?: string,
+  type?: string
 ): string {
   const raw = String(poster || '').trim();
-  if (!raw) return '';
+  if (!raw || raw.includes('donghua_hero_fallback')) return '';
 
   if (retryStage === 0) {
-    if (raw.startsWith('/api/stream/img') || /^https?:\/\//i.test(raw)) {
+    if (raw.startsWith('/api/stream/img')) {
+      try {
+        const u = new URL(raw, 'http://localhost');
+        if (title && !u.searchParams.get('title')) u.searchParams.set('title', title);
+        if (id && !u.searchParams.get('id')) u.searchParams.set('id', id);
+        if (type && !u.searchParams.get('type')) u.searchParams.set('type', type);
+        return resolveApiUrl(`${u.pathname}${u.search}`);
+      } catch {
+        return resolveApiUrl(raw);
+      }
+    }
+    if (/^https?:\/\//i.test(raw)) {
       return resolveApiUrl(raw);
     }
     const params = new URLSearchParams();
     params.set('url', raw);
     if (title) params.set('title', title);
     if (id) params.set('id', id);
+    if (type) params.set('type', type);
     return resolveApiUrl(`/api/stream/img?${params.toString()}`);
   }
 
   const innerUrl = extractUnderlyingImageUrl(raw);
 
-  // Stage 1: Retry with explicit title and id to server proxy to trigger server-side AniList artwork resolution
+  // Stage 1: Retry with explicit title, id, and type to server proxy
   if (retryStage === 1) {
     const params = new URLSearchParams();
     params.set('url', innerUrl || raw);
     params.set('retry', '1');
     if (title) params.set('title', title);
     if (id) params.set('id', id);
+    if (type) params.set('type', type);
     return resolveApiUrl(`/api/stream/img?${params.toString()}`);
   }
 
@@ -66,7 +80,13 @@ export function resolveFallbackPosterUrl(
   if (retryStage === 2 && /^https?:\/\//i.test(innerUrl)) {
     try {
       const host = new URL(innerUrl).hostname.toLowerCase();
-      if (host.endsWith('anilist.co') || host.endsWith('myanimelist.net')) {
+      if (
+        host.endsWith('anilist.co') ||
+        host.endsWith('myanimelist.net') ||
+        host.endsWith('wikimedia.org') ||
+        host.endsWith('metahub.space') ||
+        host.endsWith('yts.pw')
+      ) {
         return innerUrl;
       }
     } catch {
@@ -83,9 +103,15 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
 
   useEffect(() => {
     setRetryStage(0);
-  }, [item.poster, item.id]);
+  }, [item.poster, item.id, item.type]);
 
-  const currentSrc = resolveFallbackPosterUrl(item.poster, retryStage, item.title, item.id);
+  const currentSrc = resolveFallbackPosterUrl(
+    item.poster,
+    retryStage,
+    item.title,
+    item.id,
+    item.type
+  );
   const epQuery = item.episodeId ? `?ep=${encodeURIComponent(item.episodeId)}` : '';
   const targetHref = `/detail/${item.type}/${encodeURIComponent(item.id)}${epQuery}`;
   const backTo = `${location.pathname}${location.search}` || '/';
@@ -98,6 +124,7 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
     >
       {currentSrc ? (
         <img
+          key={`${item.type}:${item.id}:${currentSrc}`}
           src={currentSrc}
           alt={item.title}
           loading="lazy"
@@ -105,6 +132,7 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
           referrerPolicy="no-referrer"
           onError={() => {
             if (retryStage < 2) setRetryStage((prev) => prev + 1);
+            else setRetryStage(3);
           }}
           className="relative z-[1] w-full h-full object-cover lg:transition-transform lg:duration-500 lg:group-hover:scale-105"
         />

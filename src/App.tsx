@@ -5,6 +5,7 @@ import { BackgroundProvider } from './context/BackgroundContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AdsterraGlobalManager } from './components/AdsterraAds';
 import { BackgroundCustomizerModal } from './components/BackgroundCustomizerModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageTransition } from './components/PageTransition';
 import { HomePage } from './pages/HomePage';
 
@@ -55,38 +56,40 @@ function RouteLoadingFallback() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <BackgroundProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <AdsterraGlobalManager />
-            <BackgroundCustomizerModal />
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <Routes>
-                <Route path="/" element={<PageTransition><HomePage /></PageTransition>} />
-                <Route path="/schedule" element={<PageTransition><SchedulePage /></PageTransition>} />
-                <Route path="/catalog" element={<PageTransition><CatalogPage /></PageTransition>} />
-                <Route path="/library" element={<PageTransition><LibraryPage /></PageTransition>} />
-                <Route path="/community" element={<PageTransition><CommunityPage /></PageTransition>} />
-                <Route path="/leaderboard" element={<PageTransition><LeaderboardPage /></PageTransition>} />
-                <Route path="/ranking" element={<PageTransition><LeaderboardPage /></PageTransition>} />
-                <Route path="/clan/join/:inviteCode" element={<PageTransition><LeaderboardPage /></PageTransition>} />
-                <Route path="/users" element={<PageTransition><CommunityPage /></PageTransition>} />
-                <Route path="/u/:uid" element={<PageTransition><PublicProfilePage /></PageTransition>} />
-                <Route path="/user/:uid" element={<PageTransition><PublicProfilePage /></PageTransition>} />
-                <Route path="/chat" element={<PageTransition><ChatPage /></PageTransition>} />
-                <Route path="/chat/:peerUid" element={<PageTransition><ChatPage /></PageTransition>} />
-                <Route path="/login" element={<PageTransition><ProfilePage /></PageTransition>} />
-                <Route path="/profile" element={<PageTransition><ProfilePage /></PageTransition>} />
-                <Route path="/profile/edit" element={<PageTransition><EditProfilePage /></PageTransition>} />
-                <Route path="/detail/:type/:id" element={<PageTransition><DetailPage /></PageTransition>} />
-                <Route path="/watch/:type/:episodeId" element={<PageTransition><WatchPage /></PageTransition>} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-        </AuthProvider>
-      </BackgroundProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <BackgroundProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <AdsterraGlobalManager />
+              <BackgroundCustomizerModal />
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <Routes>
+                  <Route path="/" element={<PageTransition><HomePage /></PageTransition>} />
+                  <Route path="/schedule" element={<PageTransition><SchedulePage /></PageTransition>} />
+                  <Route path="/catalog" element={<PageTransition><CatalogPage /></PageTransition>} />
+                  <Route path="/library" element={<PageTransition><LibraryPage /></PageTransition>} />
+                  <Route path="/community" element={<PageTransition><CommunityPage /></PageTransition>} />
+                  <Route path="/leaderboard" element={<PageTransition><LeaderboardPage /></PageTransition>} />
+                  <Route path="/ranking" element={<PageTransition><LeaderboardPage /></PageTransition>} />
+                  <Route path="/clan/join/:inviteCode" element={<PageTransition><LeaderboardPage /></PageTransition>} />
+                  <Route path="/users" element={<PageTransition><CommunityPage /></PageTransition>} />
+                  <Route path="/u/:uid" element={<PageTransition><PublicProfilePage /></PageTransition>} />
+                  <Route path="/user/:uid" element={<PageTransition><PublicProfilePage /></PageTransition>} />
+                  <Route path="/chat" element={<PageTransition><ChatPage /></PageTransition>} />
+                  <Route path="/chat/:peerUid" element={<PageTransition><ChatPage /></PageTransition>} />
+                  <Route path="/login" element={<PageTransition><ProfilePage /></PageTransition>} />
+                  <Route path="/profile" element={<PageTransition><ProfilePage /></PageTransition>} />
+                  <Route path="/profile/edit" element={<PageTransition><EditProfilePage /></PageTransition>} />
+                  <Route path="/detail/:type/:id" element={<PageTransition><DetailPage /></PageTransition>} />
+                  <Route path="/watch/:type/:episodeId" element={<PageTransition><WatchPage /></PageTransition>} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </AuthProvider>
+        </BackgroundProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }

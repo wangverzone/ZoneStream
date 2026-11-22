@@ -2,7 +2,7 @@ import type { MediaCardItem } from '../types';
 
 export interface CatalogSearchItem {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   poster: string;
   rating?: string;
@@ -31,7 +31,8 @@ export function normalizeCatalogItem(raw: RawCatalogCandidate): CatalogSearchIte
   const id = String(raw?.id || '').trim();
   const title = String(raw?.title || '').trim();
   if (!id || !title) return null;
-  const type: 'anime' | 'donghua' = raw.type === 'donghua' ? 'donghua' : 'anime';
+  const type: 'anime' | 'donghua' | 'movie' =
+    raw.type === 'donghua' ? 'donghua' : raw.type === 'movie' ? 'movie' : 'anime';
   return {
     id,
     type,
@@ -156,6 +157,7 @@ export async function ensureCatalogLoaded(force = false): Promise<CatalogSearchI
         if (Array.isArray(h.latestEpisodes)) collected.push(...h.latestEpisodes);
         if (Array.isArray(h.donghuaList)) collected.push(...h.donghuaList);
         if (Array.isArray(h.animeList)) collected.push(...h.animeList);
+        if (Array.isArray(h.moviesList)) collected.push(...h.moviesList);
         if (Array.isArray(h.heroSlides)) collected.push(...h.heroSlides);
       }
       if (catalogRes.status === 'fulfilled' && catalogRes.value?.ok && Array.isArray(catalogRes.value.items)) {
@@ -278,7 +280,7 @@ export function getRecentSearches(): string[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.map((x) => String(x).trim()).filter(Boolean).slice(0, 5)
+      ? parsed.map((x) => String(x).trim()).filter(Boolean).slice(0, 10)
       : [];
   } catch {
     return [];
@@ -289,7 +291,7 @@ export function saveRecentSearch(term: string): string[] {
   const clean = term.trim();
   if (!clean || typeof window === 'undefined') return getRecentSearches();
   const prev = getRecentSearches().filter((x) => x.toLowerCase() !== clean.toLowerCase());
-  const next = [clean, ...prev].slice(0, 5);
+  const next = [clean, ...prev].slice(0, 10);
   try {
     localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
   } catch {
@@ -307,4 +309,14 @@ export function removeRecentSearch(term: string): string[] {
     // Ignore storage errors
   }
   return next;
+}
+
+export function clearRecentSearches(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    localStorage.removeItem(RECENT_SEARCH_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
 }

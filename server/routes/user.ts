@@ -35,11 +35,13 @@ import { TransactionModel, type ITransaction } from '../models/Transaction.ts';
 import { CoinTransactionModel, type ICoinTransaction } from '../models/CoinTransaction.ts';
 import type { BookmarkItem, WatchHistoryItem } from '../models/User.ts';
 import {
+  createNotification,
   getUserNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   syncFavoriteEpisodeNotifications,
 } from '../notifications.ts';
+import { broadcastSystemEvent } from '../wsChat.ts';
 import { recordClanActivity } from '../clanActivity.ts';
 import { getLatestEpisodesSnapshot } from './stream.ts';
 import {
@@ -48,8 +50,16 @@ import {
   tryClaimWatchDurationWindow,
 } from '../coins.ts';
 
+import firebaseAppletConfig from '../../firebase-applet-config.json' with { type: 'json' };
+
 const router = Router();
-const FIREBASE_WEB_API_KEY = 'AIzaSyBPXKFLf1xPdo9H9Bw8w8KAPFGY0dYH-04';
+const FIREBASE_WEB_API_KEYS = Array.from(
+  new Set(
+    [firebaseAppletConfig?.apiKey, 'AIzaSyBPXKFLf1xPdo9H9Bw8w8KAPFGY0dYH-04'].filter(
+      (k): k is string => Boolean(k && k.trim())
+    )
+  )
+);
 
 const authRateWindows = new Map<string, number[]>();
 function checkAuthRateLimit(bucket: string, limit: number, windowMs: number): boolean {
@@ -211,26 +221,29 @@ router.post('/firebase-google', async (req, res) => {
     let verifiedName: string | undefined;
     let verifiedPhoto: string | undefined;
 
-    // 1. Primary verification via Firebase IdentityToolkit accounts:lookup
-    try {
-      const verifyResp = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_WEB_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken }),
-        }
-      );
+    // 1. Primary verification via Firebase IdentityToolkit accounts:lookup (provisioned project + legacy fallback)
+    for (const apiKey of FIREBASE_WEB_API_KEYS) {
+      if (verifiedEmail) break;
+      try {
+        const verifyResp = await fetch(
+          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken }),
+          }
+        );
 
-      const verifyJson = (await verifyResp.json()) as any;
-      const fbUser = verifyJson?.users?.[0];
-      if (verifyResp.ok && fbUser?.email && fbUser.emailVerified !== false) {
-        verifiedEmail = String(fbUser.email);
-        verifiedName = fbUser.displayName ? String(fbUser.displayName) : undefined;
-        verifiedPhoto = fbUser.photoUrl ? String(fbUser.photoUrl) : undefined;
+        const verifyJson = (await verifyResp.json()) as any;
+        const fbUser = verifyJson?.users?.[0];
+        if (verifyResp.ok && fbUser?.email && fbUser.emailVerified !== false) {
+          verifiedEmail = String(fbUser.email);
+          verifiedName = fbUser.displayName ? String(fbUser.displayName) : undefined;
+          verifiedPhoto = fbUser.photoUrl ? String(fbUser.photoUrl) : undefined;
+        }
+      } catch {
+        // Try next key or fall through to Google OAuth tokeninfo verification
       }
-    } catch {
-      // Fall through to Google OAuth tokeninfo verification
     }
 
     // 2. Fallback verification via Google OAuth2 tokeninfo (for Native Android APK Google ID Tokens)
@@ -998,7 +1011,7 @@ router.post('/history', requireAuth, async (req: AuthenticatedRequest, res) => {
       const filtered = current.watchHistory.filter((h: WatchHistoryItem) => h.id !== id);
       const entry: WatchHistoryItem = {
         id: String(id),
-        type: type === 'donghua' ? 'donghua' : 'anime',
+        type: type === 'donghua' ? 'donghua' : type === 'movie' ? 'movie' : 'anime',
         title: String(title),
         poster: String(poster || ''),
         episodeId: String(episodeId),
@@ -1277,7 +1290,7 @@ router.post('/bookmark', requireAuth, async (req: AuthenticatedRequest, res) => 
         bookmarks: [
           {
             id: String(id),
-            type: (type === 'donghua' ? 'donghua' : 'anime') as 'anime' | 'donghua',
+            type: (type === 'donghua' ? 'donghua' : type === 'movie' ? 'movie' : 'anime') as 'anime' | 'donghua' | 'movie',
             title: String(title),
             poster: String(poster || ''),
             rating: String(rating || '8.0'),
@@ -1325,7 +1338,7 @@ router.post('/episode-bookmark', requireAuth, async (req: AuthenticatedRequest, 
         episodeBookmarks: [
           {
             id: String(id),
-            type: (type === 'donghua' ? 'donghua' : 'anime') as 'anime' | 'donghua',
+            type: (type === 'donghua' ? 'donghua' : type === 'movie' ? 'movie' : 'anime') as 'anime' | 'donghua' | 'movie',
             title: String(title),
             poster: String(poster || ''),
             episodeId: String(episodeId),
@@ -1385,6 +1398,9 @@ function buildFounderUserItem(u: ReturnType<typeof sanitizeUser>) {
     level: u.role === 'founder' ? 999999 : u.level || 1,
     exp: u.exp || 0,
     coins: u.coins || 0,
+    charisma: u.charisma || 0,
+    statusEmoji: u.statusEmoji || '',
+    bio: u.bio || '',
     totalCoinsEarned: u.totalCoinsEarned || 0,
     totalCoinsSpent: u.totalCoinsSpent || 0,
     totalGiftsSent: u.totalGiftsSent || 0,
@@ -1393,6 +1409,10 @@ function buildFounderUserItem(u: ReturnType<typeof sanitizeUser>) {
     premiumExpiryDate: u.premiumExpiryDate ? new Date(u.premiumExpiryDate).toISOString() : null,
     countryCode: (u.countryCode || 'ID').toUpperCase(),
     watchStreak: u.watchStreak || 0,
+    checkInStreak: u.checkInStreak || 0,
+    totalEpisodesWatched: u.totalEpisodesWatched || 0,
+    totalWatchMinutes: u.totalWatchMinutes || 0,
+    totalCommentsCount: u.totalCommentsCount || 0,
     isBanned: Boolean(u.isBanned && u.role !== 'founder'),
     bannedAt: u.bannedAt ? new Date(u.bannedAt).toISOString() : '',
     banReason: u.banReason || '',
@@ -1507,6 +1527,8 @@ router.post('/founder/control', requireAuth, async (req: AuthenticatedRequest, r
       vipDays,
       vipPlan,
       level,
+      exp,
+      expDelta,
       coins,
       coinDelta,
       totalCoinsEarned,
@@ -1516,6 +1538,19 @@ router.post('/founder/control', requireAuth, async (req: AuthenticatedRequest, r
       coinNote,
       isVerified,
       activeBadge,
+      activeBorder,
+      statusEmoji,
+      charisma,
+      charismaDelta,
+      watchStreak,
+      checkInStreak,
+      totalEpisodesWatched,
+      totalWatchMinutes,
+      totalCommentsCount,
+      notificationTitle,
+      notificationMessage,
+      banAction,
+      banReason,
     } = req.body || {};
 
     const cleanUid = String(targetUid || '').trim();
@@ -1537,6 +1572,7 @@ router.post('/founder/control', requireAuth, async (req: AuthenticatedRequest, r
     const updated = await updateUserByUid(cleanUid, (current) => {
       const next = { ...current };
 
+      // 1. VIP Subscription Controls
       if (vipAction === 'revoke') {
         next.isPremium = false;
         next.premiumPlan = '';
@@ -1569,13 +1605,50 @@ router.post('/founder/control', requireAuth, async (req: AuthenticatedRequest, r
         }
       }
 
+      // 2. Charisma & Likes Control
+      if (charismaDelta !== undefined && charismaDelta !== null && Number.isFinite(Number(charismaDelta))) {
+        const cDelta = Math.trunc(Number(charismaDelta));
+        const curCharisma = Math.max(0, Math.floor(Number(current.charisma || 0)));
+        next.charisma = Math.max(0, Math.min(100_000_000, curCharisma + cDelta));
+      } else if (charisma !== undefined && charisma !== null && Number.isFinite(Number(charisma))) {
+        const parsedCharisma = Math.max(0, Math.min(100_000_000, Math.floor(Number(charisma))));
+        next.charisma = parsedCharisma;
+      }
+
+      // 3. Level & EXP Control
+      if (expDelta !== undefined && expDelta !== null && Number.isFinite(Number(expDelta))) {
+        const eDelta = Math.trunc(Number(expDelta));
+        const curExp = Math.max(0, Math.floor(Number(current.exp || 0)));
+        next.exp = Math.max(0, Math.min(100_000_000, curExp + eDelta));
+      } else if (exp !== undefined && exp !== null && Number.isFinite(Number(exp))) {
+        next.exp = Math.max(0, Math.min(100_000_000, Math.floor(Number(exp))));
+      }
+
       if (level !== undefined && level !== null && current.role !== 'founder') {
         const parsedLevel = Math.floor(Number(level));
-        if (Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 9999) {
+        if (Number.isFinite(parsedLevel) && parsedLevel >= 1 && parsedLevel <= 99999) {
           next.level = parsedLevel;
         }
       }
 
+      // 4. Streak & Watch Metric Controls
+      if (watchStreak !== undefined && watchStreak !== null && Number.isFinite(Number(watchStreak))) {
+        next.watchStreak = Math.max(0, Math.min(3650, Math.floor(Number(watchStreak))));
+      }
+      if (checkInStreak !== undefined && checkInStreak !== null && Number.isFinite(Number(checkInStreak))) {
+        next.checkInStreak = Math.max(0, Math.min(3650, Math.floor(Number(checkInStreak))));
+      }
+      if (totalEpisodesWatched !== undefined && totalEpisodesWatched !== null && Number.isFinite(Number(totalEpisodesWatched))) {
+        next.totalEpisodesWatched = Math.max(0, Math.min(1_000_000, Math.floor(Number(totalEpisodesWatched))));
+      }
+      if (totalWatchMinutes !== undefined && totalWatchMinutes !== null && Number.isFinite(Number(totalWatchMinutes))) {
+        next.totalWatchMinutes = Math.max(0, Math.min(50_000_000, Math.floor(Number(totalWatchMinutes))));
+      }
+      if (totalCommentsCount !== undefined && totalCommentsCount !== null && Number.isFinite(Number(totalCommentsCount))) {
+        next.totalCommentsCount = Math.max(0, Math.min(1_000_000, Math.floor(Number(totalCommentsCount))));
+      }
+
+      // 5. Coin Balances & Stats
       const curCoins = Math.max(0, Math.floor(Number(current.coins || 0)));
       if (coinDelta !== undefined && coinDelta !== null && Number.isFinite(Number(coinDelta))) {
         const delta = Math.trunc(Number(coinDelta));
@@ -1625,12 +1698,34 @@ router.post('/founder/control', requireAuth, async (req: AuthenticatedRequest, r
         }
       }
 
+      // 6. Profile Customization (Badges, Frame Borders, Emoji, Verified)
       if (typeof isVerified === 'boolean' && current.role !== 'founder') {
         next.isVerified = isVerified;
       }
 
       if (typeof activeBadge === 'string' && activeBadge.trim() && current.role !== 'founder') {
         next.activeBadge = activeBadge.trim().slice(0, 40);
+      }
+
+      if (typeof activeBorder === 'string' && activeBorder.trim() && current.role !== 'founder') {
+        next.activeBorder = activeBorder.trim().slice(0, 64);
+      }
+
+      if (typeof statusEmoji === 'string') {
+        next.statusEmoji = statusEmoji.trim().slice(0, 8);
+      }
+
+      // 7. Ban / Unban Account Status
+      if (banAction === 'ban' && current.role !== 'founder') {
+        next.isBanned = true;
+        next.bannedAt = new Date();
+        next.banReason = typeof banReason === 'string' && banReason.trim()
+          ? banReason.trim().slice(0, 200)
+          : 'Diblokir oleh Founder';
+      } else if (banAction === 'unban' && current.role !== 'founder') {
+        next.isBanned = false;
+        next.bannedAt = null;
+        next.banReason = '';
       }
 
       nextCoinsAfter = Math.max(0, Math.floor(Number(next.coins || 0)));
@@ -1641,6 +1736,7 @@ router.post('/founder/control', requireAuth, async (req: AuthenticatedRequest, r
       return res.status(404).json({ error: 'Gagal memperbarui akun pengguna.' });
     }
 
+    // Record coin audit ledger if balance shifted
     const effectiveDelta = nextCoinsAfter - prevCoins;
     if (effectiveDelta !== 0) {
       await recordCoinLedgerEntry({
@@ -1655,6 +1751,33 @@ router.post('/founder/control', requireAuth, async (req: AuthenticatedRequest, r
           typeof coinNote === 'string' && coinNote.trim()
             ? coinNote.trim().slice(0, 180)
             : `Penyesuaian saldo koin oleh Founder (${effectiveDelta > 0 ? `+${effectiveDelta}` : effectiveDelta} Koin)`,
+      });
+    }
+
+    // Broadcast charisma/likes update in real-time
+    if (updated.charisma !== undefined) {
+      broadcastSystemEvent({
+        type: 'user:charisma_updated',
+        uid: cleanUid,
+        charisma: updated.charisma,
+      });
+    }
+
+    // Send direct system notification to user if requested
+    if (typeof notificationMessage === 'string' && notificationMessage.trim()) {
+      const founderUser = await findUserByUid(req.authUser!.uid);
+      await createNotification({
+        uid: cleanUid,
+        type: 'system',
+        title:
+          typeof notificationTitle === 'string' && notificationTitle.trim()
+            ? notificationTitle.trim().slice(0, 140)
+            : 'Pesan Resmi Founder Verzon',
+        message: notificationMessage.trim().slice(0, 360),
+        link: '/profile',
+        actorUid: req.authUser!.uid,
+        actorName: founderUser?.name || 'Verzon Founder',
+        actorPhoto: founderUser?.photoUrl || '',
       });
     }
 

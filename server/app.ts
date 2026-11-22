@@ -7,14 +7,15 @@ import socialRoutes from './routes/social.ts';
 import telegramRoutes from './routes/telegram.ts';
 import coinsRoutes from './routes/coins.ts';
 import featuresRoutes from './routes/features.ts';
+import transcribeRoutes from './routes/transcribe.ts';
 import { connectDB } from './db.ts';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
 
-  app.use(express.json({ limit: '5mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+  app.use(express.json({ limit: '12mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '12mb' }));
 
   // Baseline security headers (keep iframe compatibility) & CORS
   app.use((req, res, next) => {
@@ -50,6 +51,14 @@ export function createApp() {
   app.use('/api/telegram', ensureDb, telegramRoutes);
   app.use('/api/coins', ensureDb, coinsRoutes);
   app.use('/api/features', ensureDb, featuresRoutes);
+  app.use('/api/transcribe', transcribeRoutes);
+
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      ok: false,
+      error: `Endpoint ${req.method} ${req.originalUrl} tidak ditemukan di server.`,
+    });
+  });
 
   return app;
 }

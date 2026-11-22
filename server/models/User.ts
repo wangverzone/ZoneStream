@@ -2,7 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface WatchHistoryItem {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   poster: string;
   episodeId: string;
@@ -14,7 +14,7 @@ export interface WatchHistoryItem {
 
 export interface BookmarkItem {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   poster: string;
   rating: string;
@@ -87,7 +87,7 @@ export interface IUserDocument extends IUser, Document {}
 const WatchHistorySchema = new Schema<WatchHistoryItem>(
   {
     id: { type: String, required: true },
-    type: { type: String, enum: ['anime', 'donghua'], required: true },
+    type: { type: String, enum: ['anime', 'donghua', 'movie'], required: true },
     title: { type: String, required: true },
     poster: { type: String, default: '' },
     episodeId: { type: String, required: true },
@@ -102,7 +102,7 @@ const WatchHistorySchema = new Schema<WatchHistoryItem>(
 const BookmarkSchema = new Schema<BookmarkItem>(
   {
     id: { type: String, required: true },
-    type: { type: String, enum: ['anime', 'donghua'], required: true },
+    type: { type: String, enum: ['anime', 'donghua', 'movie'], required: true },
     title: { type: String, required: true },
     poster: { type: String, default: '' },
     rating: { type: String, default: '8.0' },
@@ -114,7 +114,7 @@ const BookmarkSchema = new Schema<BookmarkItem>(
 
 export interface EpisodeBookmarkItem {
   id: string;
-  type: 'anime' | 'donghua';
+  type: 'anime' | 'donghua' | 'movie';
   title: string;
   poster: string;
   episodeId: string;
@@ -126,7 +126,7 @@ export interface EpisodeBookmarkItem {
 const EpisodeBookmarkSchema = new Schema<EpisodeBookmarkItem>(
   {
     id: { type: String, required: true },
-    type: { type: String, enum: ['anime', 'donghua'], required: true },
+    type: { type: String, enum: ['anime', 'donghua', 'movie'], required: true },
     title: { type: String, required: true },
     poster: { type: String, default: '' },
     episodeId: { type: String, required: true },

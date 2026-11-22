@@ -9,29 +9,19 @@ import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseAppletConfig from '../firebase-applet-config.json';
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyBPXKFLf1xPdo9H9Bw8w8KAPFGY0dYH-04',
-  authDomain: 'zonestream-61ffe.firebaseapp.com',
-  projectId: 'zonestream-61ffe',
-  storageBucket: 'zonestream-61ffe.firebasestorage.app',
-  messagingSenderId: '752723113015',
-  appId: '1:752723113015:web:b79e8b4c354ed13d65bbb2',
-  measurementId: 'G-KT5ZM623V5',
-};
-
-const app = initializeApp(firebaseConfig);
+// Unified Provisioned AI Studio Firebase App (Auth + Firestore + Storage)
+const app = initializeApp(firebaseAppletConfig);
 export const auth = getAuth(app);
 setPersistence(auth, browserLocalPersistence).catch((err) => {
   console.warn('[ZoneStream Firebase] Persistence setup warning:', err);
 });
+
+export const firestoreAuth = auth;
+export const db = getFirestore(app, firebaseAppletConfig.firestoreDatabaseId);
 export const storage = getStorage(app);
+
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-// Provisioned AI Studio Firestore Database Instance
-const firestoreApp = initializeApp(firebaseAppletConfig, 'aistudio-firestore');
-export const firestoreAuth = getAuth(firestoreApp);
-export const db = getFirestore(firestoreApp, firebaseAppletConfig.firestoreDatabaseId);
 
 export enum OperationType {
   CREATE = 'create',
@@ -64,7 +54,7 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ) {
-  const activeUser = firestoreAuth.currentUser || auth.currentUser;
+  const activeUser = auth.currentUser;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {

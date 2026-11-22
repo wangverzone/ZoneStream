@@ -86,7 +86,7 @@ export interface NobarRoomRecord {
   title: string;
   seriesTitle: string;
   episodeId: string;
-  mediaType: 'anime' | 'donghua';
+  mediaType: 'anime' | 'donghua' | 'movie';
   poster: string;
   hostUid: string;
   hostName: string;

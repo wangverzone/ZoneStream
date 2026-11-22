@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AudioLines,
   Bookmark,
   CalendarDays,
   Clock,
@@ -19,6 +20,7 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from './ThemeToggle';
+import { AudioTranscribeModal } from './AudioTranscribeModal';
 import { BackdropToggle } from './BackdropToggle';
 import { GlobalBackdropLayer } from './GlobalBackdropLayer';
 import { OfflineIndicator } from './OfflineIndicator';
@@ -47,6 +49,7 @@ export function Layout({
   const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.id;
   const [unreadChat, setUnreadChat] = useState(0);
   const [showQuickGearMenu, setShowQuickGearMenu] = useState(false);
+  const [showAudioTranscribe, setShowAudioTranscribe] = useState(false);
   const prevUnreadChatRef = useRef<{ uid: string; count: number } | null>(null);
 
   const desktopNavItems = [
@@ -228,6 +231,15 @@ export function Layout({
           >
             <Bookmark className="w-4 h-4" />
           </Link>
+          <button
+            type="button"
+            onClick={() => setShowAudioTranscribe(true)}
+            aria-label="Transkrip Suara (Mikrofon ke Teks)"
+            title="Transkrip Suara"
+            className="w-10 h-10 rounded-xl border bg-[#161820] hover:bg-[#1E212B] border-white/[0.08] text-gray-300 hover:text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+          >
+            <AudioLines className="w-4 h-4 text-[#E84A18]" />
+          </button>
           <NotificationBell />
           <PWAInstallButton variant="compact" />
           <TelegramCsButton />
@@ -381,6 +393,18 @@ export function Layout({
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowQuickGearMenu(false);
+                        setShowAudioTranscribe(true);
+                      }}
+                      aria-label="Transkrip Suara"
+                      title="Transkrip Suara"
+                      className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl bg-[#E84A18]/15 hover:bg-[#E84A18]/25 border border-[#E84A18]/30 text-[#E84A18] flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <AudioLines className="w-4 h-4" />
+                    </button>
                     <ThemeToggle compact />
                     <BackdropToggle compact />
                     <TelegramCsButton />
@@ -449,6 +473,10 @@ export function Layout({
           </div>
         </nav>
       )}
+      <AudioTranscribeModal
+        isOpen={showAudioTranscribe}
+        onClose={() => setShowAudioTranscribe(false)}
+      />
       <DailyRewardModal />
     </div>
   );
