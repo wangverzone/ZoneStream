@@ -103,7 +103,7 @@ function fileToCompressedDataUrl(file: File, maxSize: number): Promise<string> {
 }
 
 export function EditProfilePage() {
-  const { user, isPremium, updateProfile } = useAuth();
+  const { user, isPremium, updateProfile, profileError, clearProfileError } = useAuth();
   const { config: bgConfig, openCustomizer: openBackdropCustomizer } = useBackground();
   const { lang, currentLanguageOption, changeLanguage } = useAppLanguage();
   const { settings: soundSettings } = useSoundSettings();
@@ -112,6 +112,11 @@ export function EditProfilePage() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const initializedUidRef = useRef<string>('');
+  const saveSeqRef = useRef<number>(0);
+  const activeAutoSaveCountRef = useRef<number>(0);
+  const pendingSavePromiseRef = useRef<Promise<boolean> | null>(null);
+  const userActiveBorderRef = useRef<string>(user?.activeBorder || 'none');
+  userActiveBorderRef.current = user?.activeBorder || 'none';
 
   const canCustomizePremium = Boolean(isPremium || user?.role === 'founder');
 
@@ -145,8 +150,10 @@ export function EditProfilePage() {
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const [autoSavedLabel, setAutoSavedLabel] = useState<string>('');
+  const [autoErrorLabel, setAutoErrorLabel] = useState<string>('');
   const [badgeNotice, setBadgeNotice] = useState<string>('');
   const badgeNoticeTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const showFounderBadgeNotice = () => {
     setBadgeNotice('Lencana Verified Founder eksklusif hanya dapat digunakan oleh akun Founder.');
@@ -186,8 +193,26 @@ export function EditProfilePage() {
       setProfileTheme(user.profileTheme || 'default');
       setProfileBgColor(user.profileBgColor || '');
       setStatusEmoji(user.statusEmoji || '');
+      return;
+    }
+    if (activeAutoSaveCountRef.current === 0) {
+      setActiveBorder(user.activeBorder || 'none');
     }
   }, [user, navigate, isPremium]);
+
+  useEffect(() => {
+    if (!profileError) return;
+    setAutoSavedLabel('');
+    setAutoErrorLabel(profileError);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setAutoErrorLabel('');
+      clearProfileError();
+      toastTimerRef.current = null;
+    }, 3600);
+  }, [profileError, clearProfileError]);
 
   const resetOtpState = () => {
     setOtpCode('');
@@ -213,40 +238,106 @@ export function EditProfilePage() {
     label = 'Tersimpan otomatis!'
   ) => {
     if (!user) return false;
-    const payload: {
+
+    const overrideKeys = Object.keys(overrides) as Array<keyof typeof overrides>;
+    const isPartialOverride = overrideKeys.length > 0;
+
+    const payload: Partial<{
       name: string;
       bio: string;
+      photoUrl: string;
+      bannerUrl: string;
       activeBorder: string;
-      profileBgColor?: string;
-      photoUrl?: string;
-      bannerUrl?: string;
-      activeBadge?: string;
-      profileTheme?: string;
-      statusEmoji?: string;
-    } = {
-      name: (overrides.name ?? name).trim() || user.name,
-      bio: (overrides.bio ?? bio).trim(),
-      activeBorder: overrides.activeBorder ?? activeBorder,
-      profileBgColor: overrides.profileBgColor ?? profileBgColor,
-    };
-    if (canCustomizePremium) {
-      const candidateBadge = overrides.activeBadge ?? activeBadge;
-      const safeBadge =
-        user.role !== 'founder' && isFounderBadgeLabel(candidateBadge)
-          ? 'Verified VIP'
-          : candidateBadge;
-      payload.photoUrl = overrides.photoUrl ?? photoUrl;
-      payload.bannerUrl = overrides.bannerUrl ?? bannerUrl;
-      payload.activeBadge = safeBadge;
-      payload.profileTheme = overrides.profileTheme ?? profileTheme;
-      payload.statusEmoji = overrides.statusEmoji ?? statusEmoji;
+      activeBadge: string;
+      profileTheme: string;
+      profileBgColor: string;
+      statusEmoji: string;
+    }> = {};
+
+    if (isPartialOverride) {
+      if (typeof overrides.name === 'string') {
+        payload.name = overrides.name.trim() || user.name;
+      }
+      if (typeof overrides.bio === 'string') {
+        payload.bio = overrides.bio.trim();
+      }
+      if (typeof overrides.activeBorder === 'string') {
+        payload.activeBorder = overrides.activeBorder;
+      }
+      if (typeof overrides.profileBgColor === 'string') {
+        payload.profileBgColor = overrides.profileBgColor;
+      }
+      if (canCustomizePremium) {
+        if (typeof overrides.photoUrl === 'string') {
+          payload.photoUrl = overrides.photoUrl;
+        }
+        if (typeof overrides.bannerUrl === 'string') {
+          payload.bannerUrl = overrides.bannerUrl;
+        }
+        if (typeof overrides.activeBadge === 'string') {
+          payload.activeBadge =
+            user.role !== 'founder' && isFounderBadgeLabel(overrides.activeBadge)
+              ? 'Verified VIP'
+              : overrides.activeBadge;
+        }
+        if (typeof overrides.profileTheme === 'string') {
+          payload.profileTheme = overrides.profileTheme;
+        }
+        if (typeof overrides.statusEmoji === 'string') {
+          payload.statusEmoji = overrides.statusEmoji;
+        }
+      }
+    } else {
+      payload.name = name.trim() || user.name;
+      payload.bio = bio.trim();
+      payload.activeBorder = activeBorder;
+      payload.profileBgColor = profileBgColor;
+      if (canCustomizePremium) {
+        const safeBadge =
+          user.role !== 'founder' && isFounderBadgeLabel(activeBadge)
+            ? 'Verified VIP'
+            : activeBadge;
+        payload.photoUrl = photoUrl;
+        payload.bannerUrl = bannerUrl;
+        payload.activeBadge = safeBadge;
+        payload.profileTheme = profileTheme;
+        payload.statusEmoji = statusEmoji;
+      }
     }
-    const ok = await updateProfile(payload);
-    if (ok) {
-      setAutoSavedLabel(label);
-      setTimeout(() => setAutoSavedLabel(''), 2400);
+
+    const mySeq = ++saveSeqRef.current;
+    activeAutoSaveCountRef.current += 1;
+    setAutoErrorLabel('');
+    clearProfileError();
+
+    const savePromise = updateProfile(payload);
+    pendingSavePromiseRef.current = savePromise;
+    try {
+      const ok = await savePromise;
+      if (ok) {
+        setAutoErrorLabel('');
+        setAutoSavedLabel(label);
+        if (toastTimerRef.current) {
+          window.clearTimeout(toastTimerRef.current);
+        }
+        toastTimerRef.current = window.setTimeout(() => {
+          setAutoSavedLabel('');
+          toastTimerRef.current = null;
+        }, 2400);
+      } else if (mySeq === saveSeqRef.current) {
+        if ('activeBorder' in payload) {
+          setActiveBorder(userActiveBorderRef.current || 'none');
+        }
+        setAutoSavedLabel('');
+        setAutoErrorLabel((prev) => prev || 'Gagal menyimpan perubahan profil ke server.');
+      }
+      return ok;
+    } finally {
+      activeAutoSaveCountRef.current = Math.max(0, activeAutoSaveCountRef.current - 1);
+      if (pendingSavePromiseRef.current === savePromise) {
+        pendingSavePromiseRef.current = null;
+      }
     }
-    return ok;
   };
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -437,7 +528,15 @@ export function EditProfilePage() {
             <button
               type="button"
               onClick={async () => {
-                await triggerAutoSave({});
+                if (pendingSavePromiseRef.current) {
+                  await pendingSavePromiseRef.current.catch(() => false);
+                }
+                if (
+                  user &&
+                  (name.trim() !== user.name.trim() || bio.trim() !== (user.bio || '').trim())
+                ) {
+                  await triggerAutoSave({ name, bio });
+                }
                 navigate('/profile');
               }}
               aria-label="Kembali ke Profil"
@@ -450,6 +549,16 @@ export function EditProfilePage() {
               <div className="absolute top-4 left-16 z-20 px-3 py-1.5 rounded-xl bg-emerald-500/90 backdrop-blur-md text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg">
                 <Check className="w-3.5 h-3.5" />
                 <span>{autoSavedLabel}</span>
+              </div>
+            )}
+
+            {autoErrorLabel && !autoSavedLabel && (
+              <div
+                role="alert"
+                className="absolute top-4 left-16 right-4 z-20 px-3 py-1.5 rounded-xl bg-rose-600/95 backdrop-blur-md text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg max-w-md"
+              >
+                <X className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{autoErrorLabel}</span>
               </div>
             )}
 

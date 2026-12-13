@@ -210,6 +210,7 @@ export function ProfilePage() {
     refreshUser,
     applyUserSnapshot,
     updateProfile,
+    profileError,
     toggleFounderAdPreview,
     getLocalHistory,
     getLocalBookmarks,
@@ -402,9 +403,11 @@ export function ProfilePage() {
       const isLevelFrame = frameId.startsWith('rank-') || frameId === 'level-auto';
       setStreakFrameNotice({
         type: 'err',
-        text: isLevelFrame
-          ? 'Gagal memasang bingkai level. Pastikan level kamu sudah memenuhi syarat.'
-          : 'Gagal memasang frame. Pastikan streak kamu sudah memenuhi syarat.',
+        text:
+          profileError ||
+          (isLevelFrame
+            ? 'Gagal memasang bingkai level. Pastikan level kamu sudah memenuhi syarat.'
+            : 'Gagal memasang frame. Pastikan streak kamu sudah memenuhi syarat.'),
       });
     }
   };

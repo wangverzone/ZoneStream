@@ -89,14 +89,26 @@ export function getJakartaDateString(offsetDays = 0): string {
   return now.toISOString().slice(0, 10);
 }
 
+export function isFounderAccount(user: Pick<IUser, 'email' | 'role' | 'uid'>): boolean {
+  const cleanEmail = String(user.email || '').trim().toLowerCase();
+  return cleanEmail === FOUNDER_EMAIL || user.role === 'founder' || user.uid === FOUNDER_UID;
+}
+
+export function hasEffectivePremiumAccess(
+  user: Pick<IUser, 'email' | 'role' | 'uid' | 'isPremium'>
+): boolean {
+  if (isFounderAccount(user)) return true;
+  const cleanEmail = String(user.email || '').trim().toLowerCase();
+  if (AUTO_VIP_WHITELIST.some((e) => e.toLowerCase() === cleanEmail)) return true;
+  return Boolean(user.isPremium);
+}
+
 export function sanitizeUser(user: IUser): PublicUser {
   const { passwordHash: _removed, ...pub } = user;
   pub.photoUrl = upgradeImageToHd(pub.photoUrl);
   pub.countryCode = (pub.countryCode || 'ID').toUpperCase();
 
-  const isFounderUser =
-    String(pub.email || '').toLowerCase() === 'wanglin72kk@gmail.com' || pub.role === 'founder';
-
+  const isFounderUser = isFounderAccount(pub);
   const isWhitelisted = AUTO_VIP_WHITELIST.map((e) => e.toLowerCase()).includes(
     String(pub.email || '').toLowerCase()
   );
@@ -663,6 +675,7 @@ export async function updateUserByUid(
     if (!doc) return null;
     const updated = updater(doc.toObject());
     Object.assign(doc, updated);
+    doc.markModified('activeBorder');
     doc.markModified('watchHistory');
     doc.markModified('bookmarks');
     doc.markModified('episodeBookmarks');

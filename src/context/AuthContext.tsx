@@ -167,6 +167,8 @@ interface AuthContextValue {
   loading: boolean;
   authError: string | null;
   clearAuthError: () => void;
+  profileError: string | null;
+  clearProfileError: () => void;
   login: (identifier: string, password: string) => Promise<boolean>;
   loginWithGoogle: () => Promise<boolean>;
   register: (
@@ -596,6 +598,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseAuthReady, setFirebaseAuthReady] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [guestData, setGuestData] = useState(readGuestData);
   const [lastClanInviteResult, setLastClanInviteResult] = useState<ClanInviteResolveResult | null>(null);
   const userRef = useRef<UserProfile | null>(user);
@@ -605,6 +608,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sessionEpochRef = useRef<number>(0);
   const inFlightSessionRef = useRef<Promise<void> | null>(null);
   const explicitLogoutRef = useRef<boolean>(false);
+  const profileMutationSeqRef = useRef<number>(0);
+  const inFlightProfileMutationsRef = useRef<number>(0);
+  const lastProfileMutationAtRef = useRef<number>(0);
 
   const setUser = useCallback((next: UserProfile | null) => {
     if (next) {
@@ -671,12 +677,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loadSession = useCallback(async () => {
+    if (inFlightProfileMutationsRef.current > 0) {
+      return;
+    }
     if (inFlightSessionRef.current) {
       return inFlightSessionRef.current;
     }
 
     const run = (async () => {
+      const startedAt = Date.now();
       const epochAtStart = sessionEpochRef.current;
+      const mutationSeqAtStart = profileMutationSeqRef.current;
       const token = readStoredToken();
       if (!token) {
         if (epochAtStart === sessionEpochRef.current) {
@@ -702,15 +713,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const meUrl = manualOffline ? '/api/user/me?preserveOffline=1' : '/api/user/me';
         const resp = await fetch(meUrl, {
           headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
         });
 
-        // Guard against stale async completion if user logged in/out while request was in flight
-        if (epochAtStart !== sessionEpochRef.current || readStoredToken() !== token) {
+        // Guard against stale async completion if user logged in/out or mutated profile while request was in flight
+        if (
+          epochAtStart !== sessionEpochRef.current ||
+          mutationSeqAtStart !== profileMutationSeqRef.current ||
+          inFlightProfileMutationsRef.current > 0 ||
+          lastProfileMutationAtRef.current > startedAt ||
+          readStoredToken() !== token
+        ) {
           return;
         }
 
         if (resp.ok) {
           const json = await resp.json();
+          if (
+            epochAtStart !== sessionEpochRef.current ||
+            mutationSeqAtStart !== profileMutationSeqRef.current ||
+            inFlightProfileMutationsRef.current > 0
+          ) {
+            return;
+          }
           if (json.user) {
             setUser(json.user);
             try {
@@ -980,6 +1005,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.uid]);
 
   const clearAuthError = () => setAuthError(null);
+  const clearProfileError = useCallback(() => setProfileError(null), []);
   const clearLastClanInviteResult = useCallback(() => setLastClanInviteResult(null), []);
 
   const login = async (identifier: string, password: string): Promise<boolean> => {
@@ -1254,8 +1280,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     newPassword?: string;
   }): Promise<boolean> => {
     const token = getToken();
-    if (!token) return false;
-    // Optimistically update local state & cache immediately so navigating back to /profile never shows stale state
+    if (!token) {
+      setProfileError('Sesi login tidak ditemukan. Silakan masuk ulang terlebih dahulu.');
+      return false;
+    }
+
+    const mySeq = ++profileMutationSeqRef.current;
+    inFlightProfileMutationsRef.current += 1;
+    sessionEpochRef.current += 1;
+    lastProfileMutationAtRef.current = Date.now();
+    setProfileError(null);
+
+    const prevUserSnapshot = userRef.current;
+
+    // Optimistically update local state & cache immediately so UI reacts cleanly
     setUserState((prev) => {
       if (!prev) return prev;
       const optimistic: UserProfile = {
@@ -1275,6 +1313,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       writeCachedUser(optimistic);
       return optimistic;
     });
+
     try {
       const resp = await fetch('/api/user/profile', {
         method: 'PUT',
@@ -1284,14 +1323,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
         body: JSON.stringify(data),
       });
-      const json = await resp.json();
+      const json = await resp.json().catch(() => ({}));
+      lastProfileMutationAtRef.current = Date.now();
+      sessionEpochRef.current += 1;
+
       if (resp.ok && json.user) {
-        setUser(json.user);
+        if (mySeq === profileMutationSeqRef.current) {
+          setUser(json.user);
+          setProfileError(null);
+        }
         return true;
       }
-      return true;
+
+      const errMsg =
+        (typeof json?.error === 'string' && json.error.trim()) ||
+        `Gagal menyimpan perubahan profil (HTTP ${resp.status}).`;
+      setProfileError(errMsg);
+      if (mySeq === profileMutationSeqRef.current && prevUserSnapshot) {
+        setUser(prevUserSnapshot);
+      }
+      return false;
     } catch {
-      return true;
+      lastProfileMutationAtRef.current = Date.now();
+      setProfileError('Gagal terhubung ke server untuk menyimpan perubahan profil.');
+      if (mySeq === profileMutationSeqRef.current && prevUserSnapshot) {
+        setUser(prevUserSnapshot);
+      }
+      return false;
+    } finally {
+      inFlightProfileMutationsRef.current = Math.max(0, inFlightProfileMutationsRef.current - 1);
     }
   };
 
@@ -1656,6 +1716,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         authError,
         clearAuthError,
+        profileError,
+        clearProfileError,
         login,
         loginWithGoogle,
         register,

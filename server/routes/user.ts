@@ -17,7 +17,9 @@ import {
   findUserByIdentifier,
   findUserByUid,
   getJakartaDateString,
+  hasEffectivePremiumAccess,
   isDbMongoConnected,
+  isFounderAccount,
   listAllUsersForFounder,
   readFallbackJson,
   sanitizeUser,
@@ -28,6 +30,7 @@ import {
   touchUserLastActive,
   touchUserLogin,
   updateUserByUid,
+  upgradeImageToHd,
   verifyAndConsumeOtpCode,
 } from '../db.ts';
 import { CommentModel } from '../models/Comment.ts';
@@ -693,8 +696,12 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
       return res.status(404).json({ error: 'Akun tidak ditemukan' });
     }
 
-    const hasPremiumAccess = Boolean(existing.isPremium || existing.role === 'founder');
-    const cleanBorder = typeof activeBorder === 'string' ? activeBorder.trim().slice(0, 64) : undefined;
+    const isFounderUser = isFounderAccount(existing);
+    const hasPremiumAccess = hasEffectivePremiumAccess(existing);
+    const cleanBorder =
+      typeof activeBorder === 'string'
+        ? activeBorder.trim().toLowerCase().slice(0, 64)
+        : undefined;
     const cleanTheme = typeof profileTheme === 'string' ? profileTheme.trim().slice(0, 64) : undefined;
     let cleanBgColor: string | undefined;
     if (typeof profileBgColor === 'string') {
@@ -710,15 +717,20 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
       }
     }
 
+    const existingUnlockedSet = new Set(
+      (existing.unlockedStreakFrames || []).map((id) => String(id).trim().toLowerCase())
+    );
     const streakTier = cleanBorder
       ? STREAK_FRAME_TIERS.find((t) => t.id === cleanBorder)
       : undefined;
     const bestStreak = Math.max(existing.longestStreak || 0, existing.watchStreak || 0);
+    const hasExplicitUnlockedFrame = Boolean(cleanBorder && existingUnlockedSet.has(cleanBorder));
     const hasUnlockedStreakBorder = Boolean(
-      streakTier &&
-        (existing.role === 'founder' ||
-          (existing.unlockedStreakFrames || []).includes(streakTier.id) ||
-          bestStreak >= streakTier.minStreak)
+      hasExplicitUnlockedFrame ||
+        (streakTier &&
+          (isFounderUser ||
+            existingUnlockedSet.has(streakTier.id) ||
+            bestStreak >= streakTier.minStreak))
     );
 
     if (streakTier && !hasUnlockedStreakBorder) {
@@ -730,7 +742,7 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
     const levelRankTier = cleanBorder ? LEVEL_RANK_BORDER_TIERS[cleanBorder] : undefined;
     const userLevel = Math.max(1, Number(existing.level || 1));
     const hasUnlockedLevelRankBorder = Boolean(
-      levelRankTier && (existing.role === 'founder' || userLevel >= levelRankTier.minLevel)
+      levelRankTier && (isFounderUser || userLevel >= levelRankTier.minLevel)
     );
 
     if (levelRankTier && !hasUnlockedLevelRankBorder) {
@@ -740,7 +752,8 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
     }
 
     const tryingPhotoEdit =
-      typeof photoUrl === 'string' && photoUrl !== (existing.photoUrl || '');
+      typeof photoUrl === 'string' &&
+      upgradeImageToHd(photoUrl) !== upgradeImageToHd(existing.photoUrl || '');
     const tryingBannerEdit =
       typeof bannerUrl === 'string' && bannerUrl !== (existing.bannerUrl || '');
     const tryingPremiumBorder =
@@ -749,7 +762,7 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
       !FREE_BORDERS.has(cleanBorder) &&
       !hasUnlockedStreakBorder &&
       !hasUnlockedLevelRankBorder &&
-      cleanBorder !== existing.activeBorder;
+      cleanBorder !== String(existing.activeBorder || '').trim().toLowerCase();
     const tryingPremiumTheme =
       typeof cleanTheme === 'string' &&
       cleanTheme !== 'default' &&
@@ -761,7 +774,7 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
 
     const cleanRequestedBadge = typeof activeBadge === 'string' ? activeBadge.trim() : '';
     if (
-      existing.role !== 'founder' &&
+      !isFounderUser &&
       cleanRequestedBadge.toLowerCase() === 'verified founder'
     ) {
       return res.status(403).json({
@@ -784,10 +797,13 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
     }
 
     const updated = await updateUserByUid(uid, (current) => {
+      const currentIsFounder = isFounderAccount(current);
+      const currentHasPremium = hasEffectivePremiumAccess(current);
+
       let nextName = current.name;
       if (typeof name === 'string' && name.trim().length > 0) {
         const candidate = name.trim().slice(0, 50);
-        if (candidate.toLowerCase() === 'verzonfounder' && current.role !== 'founder') {
+        if (candidate.toLowerCase() === 'verzonfounder' && !currentIsFounder) {
           nextName = current.name;
         } else {
           nextName = candidate;
@@ -798,19 +814,19 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
         typeof bio === 'string' ? bio.trim().slice(0, 160) : current.bio || '';
 
       const nextPhoto =
-        hasPremiumAccess && typeof photoUrl === 'string'
+        currentHasPremium && typeof photoUrl === 'string'
           ? photoUrl.slice(0, 6_000_000)
           : current.photoUrl;
 
       const nextBanner =
-        hasPremiumAccess && typeof bannerUrl === 'string'
+        currentHasPremium && typeof bannerUrl === 'string'
           ? bannerUrl.slice(0, 6_000_000)
           : current.bannerUrl;
 
       let nextBorder = current.activeBorder || 'none';
       if (typeof cleanBorder === 'string' && cleanBorder.length > 0) {
         if (
-          hasPremiumAccess ||
+          currentHasPremium ||
           FREE_BORDERS.has(cleanBorder) ||
           hasUnlockedStreakBorder ||
           hasUnlockedLevelRankBorder
@@ -822,9 +838,9 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
       let nextBadge = current.activeBadge;
       if (typeof activeBadge === 'string') {
         const trimmedBadge = activeBadge.trim().slice(0, 32);
-        if (current.role === 'founder') {
+        if (currentIsFounder) {
           nextBadge = trimmedBadge || 'Verified Founder';
-        } else if (hasPremiumAccess) {
+        } else if (currentHasPremium) {
           nextBadge =
             trimmedBadge && trimmedBadge.toLowerCase() !== 'verified founder'
               ? trimmedBadge
@@ -833,15 +849,15 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
           nextBadge = 'Member';
         }
       } else if (
-        current.role !== 'founder' &&
+        !currentIsFounder &&
         String(current.activeBadge || '').trim().toLowerCase() === 'verified founder'
       ) {
-        nextBadge = hasPremiumAccess ? 'Verified VIP' : 'Member';
+        nextBadge = currentHasPremium ? 'Verified VIP' : 'Member';
       }
 
       let nextTheme = current.profileTheme || 'default';
       if (typeof cleanTheme === 'string' && cleanTheme.length > 0) {
-        nextTheme = hasPremiumAccess ? cleanTheme : 'default';
+        nextTheme = currentHasPremium ? cleanTheme : 'default';
       }
 
       const nextBgColor =
@@ -849,7 +865,7 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
 
       let nextStatusEmoji = current.statusEmoji || '';
       if (typeof statusEmoji === 'string') {
-        nextStatusEmoji = hasPremiumAccess ? statusEmoji.trim().slice(0, 40) : '';
+        nextStatusEmoji = currentHasPremium ? statusEmoji.trim().slice(0, 40) : '';
       }
 
       const cleanCountry =
