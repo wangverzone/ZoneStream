@@ -410,11 +410,17 @@ export function parseSeriesAndEpisode(
     epNumFromTitle = epMatch[1];
   }
 
-  // Strip trailing "Episode X..." from series title
+  // Strip parenthetical & trailing "Episode X..." from series title and any empty/dangling brackets
   const cleanSeriesTitle = title
-    .replace(/\s*[-–—:]?\s*Episode\s*\d+.*$/i, '')
-    .replace(/\s*[-–—:]?\s*Ep\.?\s*\d+.*$/i, '')
+    .replace(/\s*\([^)]*\b(?:Episode|Ep\.?)\s*\d+[^)]*\)/gi, '')
+    .replace(/\s*\[[^\]]*\b(?:Episode|Ep\.?)\s*\d+[^\]]*\]/gi, '')
+    .replace(/\s*[-–—:(]?\s*Episode\s*\d+.*$/i, '')
+    .replace(/\s*[-–—:(]?\s*Ep\.?\s*\d+.*$/i, '')
     .replace(/\s+Tamat$/i, '')
+    .replace(/\s*\(\s*\)\s*/g, ' ')
+    .replace(/\s*\[\s*\]\s*/g, ' ')
+    .replace(/\s*[\(\[]\s*$/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
 
   let epClean = stripTags(rawEpLabel || '').trim();
@@ -637,12 +643,51 @@ export async function scrapeDonghiveSearch(query: string) {
     .filter((item) => matchesQuery(item.title));
 }
 
+function isDonghiveMovieOrPvItem(slug: string, title: string): boolean {
+  return (
+    /\b(movie|pv|special|ova)\b/i.test(title) ||
+    /(?:^|-)(?:movie|pv|special|ova)(?:-|$)/i.test(slug)
+  );
+}
+
+function pickBestDonghiveHits<T extends { slug: string; title: string }>(
+  hits: T[],
+  expectedSlug: string,
+  expectedQuery: string,
+  allowMovieOrPv: boolean
+): T[] {
+  const pool = allowMovieOrPv
+    ? hits
+    : hits.filter((h) => !isDonghiveMovieOrPvItem(h.slug, h.title));
+  const candidates = pool.length > 0 ? pool : allowMovieOrPv ? hits : [];
+  const normExpectedSlug = expectedSlug.toLowerCase().trim();
+  const normExpectedTitle = expectedQuery.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  return [...candidates].sort((a, b) => {
+    const scoreOf = (item: T) => {
+      let s = 0;
+      const slugLower = item.slug.toLowerCase().trim();
+      const titleNorm = item.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (normExpectedSlug && slugLower === normExpectedSlug) s += 1000;
+      else if (normExpectedSlug && slugLower.startsWith(normExpectedSlug)) s += 300;
+      if (normExpectedTitle && titleNorm === normExpectedTitle) s += 500;
+      else if (normExpectedTitle && titleNorm.startsWith(normExpectedTitle)) s += 200;
+      if (!allowMovieOrPv && !isDonghiveMovieOrPvItem(item.slug, item.title)) s += 100;
+      // Slightly prefer shorter base title over spin-offs when scores tie
+      s -= Math.min(50, item.slug.length / 4);
+      return s;
+    };
+    return scoreOf(b) - scoreOf(a);
+  });
+}
+
 export async function scrapeDonghiveDetail(rawId: string, epHint?: string) {
   const baseId = rawId
     .replace(/-episode-\d+.*$/i, '')
     .replace(/-subtitle-indonesia$/i, '')
     .replace(/-sub-indo$/i, '')
     .replace(/-s(\d+)$/i, '-season-$1');
+  const allowMovieOrPv = /(?:^|-)(?:movie|pv|special|ova)(?:-|$)/i.test(`${rawId} ${epHint || ''}`);
   const candidateSlugs = Array.from(
     new Set(
       [
@@ -679,9 +724,12 @@ export async function scrapeDonghiveDetail(rawId: string, epHint?: string) {
         /class=["']allc["'][^>]*>[\s\S]*?<a[^>]+href=["'](https:\/\/donghive\.vip\/[^"']+)["']/i
       )?.[1] || epHtml?.match(/href=["'](https:\/\/donghive\.vip\/anime\/[^"']+)["']/i)?.[1];
     if (seriesHref) {
-      resolvedSlug = slugFromUrl(seriesHref);
-      const h = await fetchHtml(seriesHref);
-      if (h && h.includes('eplister')) html = h;
+      const candSlug = slugFromUrl(seriesHref);
+      if (allowMovieOrPv || !isDonghiveMovieOrPvItem(candSlug, candSlug)) {
+        resolvedSlug = candSlug;
+        const h = await fetchHtml(seriesHref);
+        if (h && h.includes('eplister')) html = h;
+      }
     }
   }
 
@@ -691,7 +739,8 @@ export async function scrapeDonghiveDetail(rawId: string, epHint?: string) {
     );
     if (query.length >= 2) {
       const results = await scrapeDonghiveSearch(query);
-      for (const r of results.slice(0, 3)) {
+      const ranked = pickBestDonghiveHits(results, baseId, query, allowMovieOrPv);
+      for (const r of ranked.slice(0, 3)) {
         if (!r?.url) continue;
         const sSlug = slugFromUrl(r.url);
         const h = await fetchHtml(r.url);
@@ -819,9 +868,12 @@ export async function scrapeDonghiveEpisode(episodeId: string) {
     }
   }
 
+  let detailFallback: Awaited<ReturnType<typeof scrapeDonghiveDetail>> = null;
+  const allowMovieOrPv = /(?:^pv-|\bmovie\b|\bpv\b|-movie-)/i.test(episodeId);
+
   if (!html && numMatch) {
-    const detail = await scrapeDonghiveDetail(numMatch[1]);
-    const matched = detail?.episodes_list.find(
+    detailFallback = await scrapeDonghiveDetail(numMatch[1]);
+    const matched = detailFallback?.episodes_list.find(
       (e) => Number(e.episode_number) === Number(numMatch[2])
     );
     if (matched?.slug && !candidates.includes(matched.slug)) {
@@ -832,8 +884,8 @@ export async function scrapeDonghiveEpisode(episodeId: string) {
   let epTitle = html
     ? stripTags(html.match(/<h1 class="entry-title"[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || episodeId)
     : '';
-  let seriesSlug = '';
-  let resolvedPoster = '';
+  let seriesSlug = detailFallback?.slug || '';
+  let resolvedPoster = detailFallback?.poster || '';
 
   if (html) {
     const seriesHref =
@@ -929,22 +981,36 @@ export async function scrapeDonghiveEpisode(episodeId: string) {
   }
 
   // Tertiary live fallback: resolve series metadata & Alternative CDN streams (Dailymotion HLS)
-  // when primary Donghive/Anichin episode URL returned 404 (e.g. removed PV or broken upstream link)
+  // when primary Donghive/Anichin episode URL returned 404 (e.g. removed PV, older episode, or broken upstream link)
   if (!html || servers.length === 0) {
     const cleanQuery = expandEpisodeSlugToSearchQuery(episodeId);
-    const seriesOnlyQuery = expandEpisodeSlugToSearchQuery(
-      episodeId.replace(/-episode-\d+.*$/i, '')
-    );
+    const expectedSeriesSlug = episodeId.replace(/-episode-\d+.*$/i, '');
+    const seriesOnlyQuery = expandEpisodeSlugToSearchQuery(expectedSeriesSlug);
+    const epNumStr = numMatch?.[2] || '1';
+
+    if (!epTitle && detailFallback?.title) {
+      seriesSlug = detailFallback.slug || expectedSeriesSlug;
+      resolvedPoster = resolvedPoster || detailFallback.poster || '';
+      epTitle = allowMovieOrPv && isDonghiveMovieOrPvItem(seriesSlug, detailFallback.title)
+        ? detailFallback.title
+        : `${detailFallback.title} Episode ${epNumStr}`;
+    }
+
     if (!epTitle && (seriesOnlyQuery || cleanQuery)) {
       try {
         const searchHits = await scrapeDonghiveSearch(seriesOnlyQuery || cleanQuery);
-        const bestHit = searchHits[0];
+        const rankedHits = pickBestDonghiveHits(
+          searchHits,
+          expectedSeriesSlug,
+          seriesOnlyQuery || cleanQuery,
+          allowMovieOrPv
+        );
+        const bestHit = rankedHits[0];
         if (bestHit) {
-          seriesSlug = bestHit.slug || seriesSlug;
+          seriesSlug = bestHit.slug || seriesSlug || expectedSeriesSlug;
           resolvedPoster = resolvedPoster || bestHit.poster || '';
-          const epNumStr = numMatch?.[2] || '1';
           epTitle = bestHit.title
-            ? `${bestHit.title}${/movie/i.test(bestHit.title) ? '' : ` Episode ${epNumStr}`}`
+            ? `${bestHit.title}${allowMovieOrPv && /movie/i.test(bestHit.title) ? '' : ` Episode ${epNumStr}`}`
             : cleanQuery;
         }
       } catch {
@@ -955,16 +1021,17 @@ export async function scrapeDonghiveEpisode(episodeId: string) {
           .replace(/\b\w/g, (c) => c.toUpperCase())
           .replace(/\b(The|Of|To|And|In)\b/g, (w) => w.toLowerCase())
           .replace(/^\w/, (c) => c.toUpperCase());
-        epTitle = /(?:^pv-|\bmovie\b|\bpv\b)/i.test(episodeId)
+        epTitle = allowMovieOrPv
           ? `${formattedTitle} Movie`
-          : `${formattedTitle} Episode ${numMatch?.[2] || '1'}`;
+          : `${formattedTitle} Episode ${epNumStr}`;
       }
     }
 
-    if (servers.length === 0 && (epTitle || cleanQuery)) {
-      const dmServers = await searchDailymotionMirrorStreams(seriesOnlyQuery || epTitle || cleanQuery, {
+    if (servers.length === 0 && (detailFallback?.title || seriesOnlyQuery || epTitle || cleanQuery)) {
+      const mirrorQuery = detailFallback?.title || seriesOnlyQuery || epTitle || cleanQuery;
+      const dmServers = await searchDailymotionMirrorStreams(mirrorQuery, {
         episodeNumber: numMatch?.[2],
-        isPvOrMovie: /(?:^pv-|\bmovie\b|\bpv\b)/i.test(episodeId),
+        isPvOrMovie: allowMovieOrPv,
       });
       for (const s of dmServers) {
         if (!seenUrls.has(s.url)) {
@@ -1123,7 +1190,14 @@ export async function scrapeOtakudesuSearch(query: string) {
   );
   if (!html) return [];
 
-  const lis = html.match(/<li[^>]+style="list-style:none;">[\s\S]*?<\/li>/gi) || [];
+  const chivsrcBlock =
+    html.match(/<ul[^>]+class=["'][^"']*chivsrc[^"']*["'][^>]*>([\s\S]*?)<\/ul>/i)?.[1] || html;
+  const lis =
+    chivsrcBlock.match(
+      /<li[^>]*style=["'][^"']*list-style\s*:\s*none;?[^"']*["'][^>]*>[\s\S]*?<\/li>/gi
+    ) ||
+    (chivsrcBlock !== html ? chivsrcBlock.match(/<li[\s\S]*?<\/li>/gi) : null) ||
+    [];
   return lis
     .map((li) => {
       const linkMatch = li.match(/<h2[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
@@ -1170,8 +1244,13 @@ export async function scrapeOtakudesuDetail(rawId: string) {
       .replace(/-/g, ' ')
       .trim();
     const results = await scrapeOtakudesuSearch(query);
-    if (results[0]?.animeId) {
-      id = results[0].animeId;
+    const allowMovie = /movie/i.test(rawId);
+    const bestMatch =
+      results.find((r) => r.animeId === rawId) ||
+      results.find((r) => allowMovie || (!/movie/i.test(r.title) && !/-movie\b/i.test(r.animeId))) ||
+      results[0];
+    if (bestMatch?.animeId) {
+      id = bestMatch.animeId;
       html = await fetchHtml(`${OTAKUDESU_BASE}/anime/${encodeURIComponent(id)}/`);
     }
   }
@@ -1221,6 +1300,9 @@ export async function scrapeOtakudesuDetail(rawId: string) {
       if (!aMatch) return null;
       const episodeId = slugFromUrl(aMatch[1]);
       const epTitle = stripTags(aMatch[2]);
+      if (/pembatas-episode|dalam-proses/i.test(`${episodeId} ${epTitle}`)) {
+        return null;
+      }
       const date = stripTags(li.match(/class=['"]zeebr['"][^>]*>([\s\S]*?)<\/span>/i)?.[1] || '');
       const epsMatch = epTitle.match(/Episode\s*(\d+)/i);
       return {
@@ -1248,41 +1330,69 @@ export async function scrapeOtakudesuDetail(rawId: string) {
   };
 }
 
-let cachedOtakuNonce: { nonce: string; action: string; expiresAt: number } | null = null;
+let cachedOtakuNonce: {
+  nonce: string;
+  action: string;
+  ajaxUrl: string;
+  expiresAt: number;
+} | null = null;
 
 async function getOtakuAjaxConfig(
   html?: string
-): Promise<{ nonce: string; mirrorAction: string } | null> {
+): Promise<{ nonce: string; mirrorAction: string; ajaxUrl: string } | null> {
   const actions = html
     ? [...html.matchAll(/action\s*:\s*["']([a-f0-9]{16,})["']/gi)].map((m) => m[1])
     : [];
   const mirrorAction = actions[0] || '2a3505c93b0035d3f455df82bf976b84';
   const nonceAction = actions[1] || 'aa1208d27f29ca340c92c66d1926f13f';
+  const extractedAjax = html?.match(/["'](https?:\/\/[^"']+\/wp-admin\/admin-ajax\.php)["']/i)?.[1];
 
   if (cachedOtakuNonce && cachedOtakuNonce.expiresAt > Date.now()) {
-    return { nonce: cachedOtakuNonce.nonce, mirrorAction: cachedOtakuNonce.action };
+    return {
+      nonce: cachedOtakuNonce.nonce,
+      mirrorAction: cachedOtakuNonce.action,
+      ajaxUrl: extractedAjax || cachedOtakuNonce.ajaxUrl,
+    };
   }
 
-  try {
-    const resp = await fetch(`${OTAKUDESU_BASE}/wp-admin/admin-ajax.php`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'User-Agent': UA,
-      },
-      body: new URLSearchParams({ action: nonceAction }),
-    });
-    const json = (await resp.json()) as any;
-    if (json?.data) {
-      cachedOtakuNonce = {
-        nonce: String(json.data),
-        action: mirrorAction,
-        expiresAt: Date.now() + 15 * 60 * 1000,
-      };
-      return { nonce: cachedOtakuNonce.nonce, mirrorAction };
+  const candidateUrls = Array.from(
+    new Set(
+      [
+        extractedAjax,
+        'https://otakudesu.show/wp-admin/admin-ajax.php',
+        `${OTAKUDESU_BASE}/wp-admin/admin-ajax.php`,
+      ].filter((u): u is string => Boolean(u))
+    )
+  );
+
+  for (const ajaxUrl of candidateUrls) {
+    try {
+      const origin = new URL(ajaxUrl).origin;
+      const resp = await fetch(ajaxUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'User-Agent': UA,
+          Referer: `${origin}/`,
+          Origin: origin,
+        },
+        body: new URLSearchParams({ action: nonceAction }),
+      });
+      const text = await resp.text();
+      if (!text || text === '0') continue;
+      const json = JSON.parse(text) as any;
+      if (json?.data) {
+        cachedOtakuNonce = {
+          nonce: String(json.data),
+          action: mirrorAction,
+          ajaxUrl,
+          expiresAt: Date.now() + 15 * 60 * 1000,
+        };
+        return { nonce: cachedOtakuNonce.nonce, mirrorAction, ajaxUrl };
+      }
+    } catch {
+      // Try next candidate ajax endpoint
     }
-  } catch {
-    // Non-fatal
   }
   return null;
 }
@@ -1296,11 +1406,14 @@ export async function resolveOtakudesuServer(encodedServerId: string): Promise<s
     const cfg = await getOtakuAjaxConfig();
     if (!cfg) return '';
 
-    const resp = await fetch(`${OTAKUDESU_BASE}/wp-admin/admin-ajax.php`, {
+    const origin = new URL(cfg.ajaxUrl).origin;
+    const resp = await fetch(cfg.ajaxUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         'User-Agent': UA,
+        Referer: `${origin}/`,
+        Origin: origin,
       },
       body: new URLSearchParams({
         id: String(payload.id),
@@ -1330,7 +1443,7 @@ export async function scrapeOtakudesuEpisode(episodeId: string) {
 
   const epTitle = stripTags(html.match(/<h1 class="posttl">([\s\S]*?)<\/h1>/i)?.[1] || episodeId);
   const animeHref =
-    html.match(/href=["'](https:\/\/otakudesu\.(?:blog|best|cloud)\/anime\/[^"']+)["']/i)?.[1] ||
+    html.match(/href=["'](https?:\/\/otakudesu\.[a-z0-9.-]+\/anime\/[^"']+)["']/i)?.[1] ||
     '';
   const animeId = animeHref ? slugFromUrl(animeHref) : '';
 
@@ -1484,16 +1597,30 @@ function mapAniListMediaToCard(media: any) {
   const slug = `al-${media.id}-${slugifyTitle(title) || media.id}`;
   const poster = media.coverImage?.extraLarge || media.coverImage?.large || '';
 
-  const airedEps =
-    media.nextAiringEpisode?.episode && media.nextAiringEpisode.episode > 1
-      ? media.nextAiringEpisode.episode - 1
-      : media.episodes || (title.toLowerCase() === 'one piece' ? 1122 : 12);
+  const isUnreleased =
+    media.status === 'NOT_YET_RELEASED' &&
+    !(media.nextAiringEpisode?.episode && media.nextAiringEpisode.episode > 1) &&
+    !media.episodes;
+
+  const airedEps = isUnreleased
+    ? 0
+    : media.nextAiringEpisode?.episode && media.nextAiringEpisode.episode > 1
+    ? media.nextAiringEpisode.episode - 1
+    : media.episodes || (title.toLowerCase() === 'one piece' ? 1122 : 12);
 
   const isCompleted = media.status === 'FINISHED';
   const isMovie = media.format === 'MOVIE';
-  const status = isMovie ? 'Movie' : isCompleted ? 'Completed' : 'Ongoing';
+  const status = isMovie
+    ? 'Movie'
+    : isUnreleased
+    ? 'Upcoming'
+    : isCompleted
+    ? 'Completed'
+    : 'Ongoing';
   const episodeLabel = isMovie
     ? 'Movie'
+    : isUnreleased
+    ? 'Upcoming'
     : isCompleted
     ? `${airedEps} Eps`
     : `Ep ${airedEps}`;
@@ -1867,10 +1994,16 @@ export async function fetchGlobalMediaDetail(
     const poster = m.coverImage?.extraLarge || m.coverImage?.large || '';
     const backdrop = m.bannerImage || poster;
 
-    const totalEps =
-      m.nextAiringEpisode?.episode && m.nextAiringEpisode.episode > 1
-        ? m.nextAiringEpisode.episode - 1
-        : m.episodes || (title.toLowerCase() === 'one piece' ? 1122 : 12);
+    const isUnreleased =
+      m.status === 'NOT_YET_RELEASED' &&
+      !(m.nextAiringEpisode?.episode && m.nextAiringEpisode.episode > 1) &&
+      !m.episodes;
+
+    const totalEps = isUnreleased
+      ? 0
+      : m.nextAiringEpisode?.episode && m.nextAiringEpisode.episode > 1
+      ? m.nextAiringEpisode.episode - 1
+      : m.episodes || (title.toLowerCase() === 'one piece' ? 1122 : 12);
 
     const suffix = type === 'donghua' ? '-subtitle-indonesia' : '-sub-indo';
     const episodes = [];
@@ -1898,7 +2031,7 @@ export async function fetchGlobalMediaDetail(
       backdrop,
       hasWideBanner: Boolean(m.bannerImage),
       rating: m.averageScore ? (m.averageScore / 10).toFixed(2) : '8.50',
-      status: m.status === 'FINISHED' ? 'Completed' : 'Ongoing',
+      status: m.status === 'FINISHED' ? 'Completed' : isUnreleased ? 'Upcoming' : 'Ongoing',
       studio: m.studios?.nodes?.[0]?.name || (type === 'donghua' ? 'Donghua Studio' : 'Anime Studio'),
       duration: m.duration ? `${m.duration} min per ep` : '24 min per ep',
       released: m.seasonYear ? String(m.seasonYear) : 'Terbaru',
@@ -1960,7 +2093,7 @@ export async function searchDailymotionMirrorStreams(
     const resp = await fetch(
       `https://api.dailymotion.com/videos?search=${encodeURIComponent(
         searchTerm
-      )}&fields=id,title,duration&limit=6`,
+      )}&fields=id,title,duration&limit=12`,
       {
         signal: controller.signal,
         headers: { 'User-Agent': UA, Accept: 'application/json' },
@@ -1973,26 +2106,62 @@ export async function searchDailymotionMirrorStreams(
     const items = Array.isArray(json?.list) ? json.list : [];
     if (items.length === 0) return [];
 
-    // Filter to reasonable duration (>= 20s) and prefer entries with matching keywords
+    // Filter out trailers/teasers/clips/parodies/wrong episode numbers so full episodes are never polluted
     const queryWords = cleanQ
       .toLowerCase()
       .split(/\s+/)
       .filter((w) => w.length >= 3 && w !== 'episode' && w !== 'season');
+    const minDuration = opts?.isPvOrMovie ? 30 : 240;
+    const requestedEpNum = epNum ? Number(epNum) : null;
+    const nonEpisodeNoiseRx =
+      /\b(trailer|teaser|preview|promo|cm|clip|parod|parodie|abridged|amv|ost|opening|ending|cut\s*content|reaction|review|recap|shorts?|explained|theory)\b|#short/i;
+    const queryMentionsNoise = nonEpisodeNoiseRx.test(cleanQ);
 
     const ranked = items
-      .filter((it) => it?.id && (Number(it.duration) || 0) >= 20)
+      .filter((it) => {
+        if (!it?.id) return false;
+        const dur = Number(it.duration) || 0;
+        if (dur < minDuration) return false;
+
+        const titleLower = String(it.title || '').toLowerCase();
+        if (!opts?.isPvOrMovie && !queryMentionsNoise && nonEpisodeNoiseRx.test(titleLower)) {
+          return false;
+        }
+
+        if (requestedEpNum && Number.isFinite(requestedEpNum)) {
+          const mentionedEps = [
+            ...titleLower.matchAll(/(?:episode|ep|eps|#)\s*0*(\d+)/gi),
+          ].map((m) => Number(m[1]));
+          if (mentionedEps.length > 0 && !mentionedEps.includes(requestedEpNum)) {
+            return false;
+          }
+        }
+        return true;
+      })
       .map((it) => {
         const titleLower = String(it.title || '').toLowerCase();
+        const dur = Number(it.duration) || 0;
         const wordHits = queryWords.filter((w) => titleLower.includes(w)).length;
-        const hasIndoSub = /indo|sub indo|subtitle indonesia/i.test(titleLower) ? 2 : 0;
-        const has4kOrHd = /4k|1080|hd|full/i.test(titleLower) ? 1 : 0;
+        const epMatchBonus =
+          requestedEpNum &&
+          new RegExp(`(?:episode|ep|eps|#)\\s*0*${requestedEpNum}\\b`, 'i').test(titleLower)
+            ? 30
+            : 0;
+        const hasIndoSub = /indo|sub indo|subtitle indonesia/i.test(titleLower) ? 5 : 0;
+        const has4kOrHd = /4k|1080|hd|full/i.test(titleLower) ? 2 : 0;
+        const durationBonus = !opts?.isPvOrMovie && dur >= 600 ? 15 : 0;
         return {
           id: String(it.id),
           title: String(it.title || 'Mirror CDN'),
-          score: wordHits * 10 + hasIndoSub + has4kOrHd,
+          wordHits,
+          score: wordHits * 10 + epMatchBonus + durationBonus + hasIndoSub + has4kOrHd,
         };
       })
-      .filter((it) => queryWords.length === 0 || it.score >= 10)
+      .filter((it) => {
+        if (queryWords.length === 0) return true;
+        const minHits = queryWords.length === 1 ? 1 : Math.max(2, Math.ceil(queryWords.length * 0.6));
+        return it.wordHits >= minHits;
+      })
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
 
@@ -2022,7 +2191,7 @@ export async function searchDailymotionMirrorStreams(
           const proxiedUrl = `/api/stream/hls-proxy?url=${encodeURIComponent(autoUrl)}`;
           if (excludeSet.has(proxiedUrl.toLowerCase())) return null;
 
-          // Probe master m3u8 quickly to verify it returns 200 and detect highest available resolution
+          // Probe master m3u8 quickly to verify it returns 200, skip vertical shorts, and detect highest resolution
           let qualityLabel = '720p HD';
           try {
             const pCtrl = new AbortController();
@@ -2035,8 +2204,17 @@ export async function searchDailymotionMirrorStreams(
             const pt = await pr.text();
             if (!pt.trim().startsWith('#EXTM3U')) return null;
             let maxW = 0;
+            let maxH = 0;
+            let hasLandscape = false;
             for (const m of pt.matchAll(/RESOLUTION=(\d+)x(\d+)/gi)) {
-              maxW = Math.max(maxW, Number(m[1]) || 0);
+              const w = Number(m[1]) || 0;
+              const h = Number(m[2]) || 0;
+              if (w >= h && w > 0) hasLandscape = true;
+              maxW = Math.max(maxW, w);
+              maxH = Math.max(maxH, h);
+            }
+            if (!opts?.isPvOrMovie && maxH > 0 && !hasLandscape && maxH > maxW) {
+              return null;
             }
             if (maxW >= 1700) qualityLabel = '1080p Full HD';
             else if (maxW >= 1200) qualityLabel = '720p HD';

@@ -390,30 +390,41 @@ export function DetailPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {episodes.map((ep, idx) => (
-                  <button
-                    key={`${ep.episodeId}-${idx}`}
-                    type="button"
-                    onClick={() => handleEpisodeClick(ep)}
-                    className="min-h-[54px] p-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#14161D] dark:hover:bg-[#1D202A] border border-slate-200 dark:border-white/5 flex items-center justify-between gap-3 text-left transition-colors group shadow-sm dark:shadow-none"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#E84A18]">
-                        {detail.type === 'movie'
-                          ? 'Full Movie HD'
-                          : `Episode ${ep.episodeNumber || '—'}`}
-                      </p>
-                      <p className="text-xs text-slate-700 dark:text-gray-200 truncate mt-0.5">
-                        {ep.title}
-                      </p>
-                    </div>
-                    <span className="w-8 h-8 rounded-lg bg-[#E84A18]/15 group-hover:bg-[#E84A18] text-[#E84A18] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
-                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {episodes.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 text-center">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">
+                    Episode belum dirilis
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
+                    Judul ini belum menayangkan episode penuh. Cek kembali jadwal rilis terbaru.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {episodes.map((ep, idx) => (
+                    <button
+                      key={`${ep.episodeId}-${idx}`}
+                      type="button"
+                      onClick={() => handleEpisodeClick(ep)}
+                      className="min-h-[54px] p-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#14161D] dark:hover:bg-[#1D202A] border border-slate-200 dark:border-white/5 flex items-center justify-between gap-3 text-left transition-colors group shadow-sm dark:shadow-none"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#E84A18]">
+                          {detail.type === 'movie'
+                            ? 'Full Movie HD'
+                            : `Episode ${ep.episodeNumber || '—'}`}
+                        </p>
+                        <p className="text-xs text-slate-700 dark:text-gray-200 truncate mt-0.5">
+                          {ep.title}
+                        </p>
+                      </div>
+                      <span className="w-8 h-8 rounded-lg bg-[#E84A18]/15 group-hover:bg-[#E84A18] text-[#E84A18] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Community Comments & Exclusive VIP Emojis */}

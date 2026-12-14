@@ -178,8 +178,14 @@ function extractSeasonNum(raw: string): number | null {
     raw.match(/\bseason\s*(\d+)\b/i) ||
     raw.match(/\bs(\d+)\b/i) ||
     raw.match(/\b(\d+)(?:st|nd|rd|th)\s+season\b/i) ||
-    raw.match(/\bpart\s*(\d+)\b/i);
-  return m ? Number(m[1]) : null;
+    raw.match(/\bpart\s*(\d+)\b/i) ||
+    raw.match(/\s+([2-9])\s*(?::|–|—|-|$)/);
+  if (m) return Number(m[1]);
+  const roman = raw.match(/\s+(II|III|IV)\s*(?::|–|—|-|$)/);
+  if (roman) {
+    return roman[1] === 'II' ? 2 : roman[1] === 'III' ? 3 : 4;
+  }
+  return null;
 }
 
 function isConfidentTitleMatch(
@@ -187,6 +193,9 @@ function isConfidentTitleMatch(
   candidateTitles: Array<string | null | undefined>
 ): boolean {
   const qNormFull = stripSeasonSuffix(query)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+  const qPrefixNorm = stripSeasonSuffix(query.split(/[:–—]/)[0] || '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
   const qSeason = extractSeasonNum(query);
@@ -207,6 +216,14 @@ function isConfidentTitleMatch(
     }
 
     if (qNormFull === cNormFull) return true;
+
+    // Match identical main series prefix before subtitle colon (e.g. "Soul Land 2: ..." == "Soul Land 2: ...")
+    const cPrefixNorm = stripSeasonSuffix(cand.split(/[:–—]/)[0] || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    if (qPrefixNorm.length >= 6 && qPrefixNorm === cPrefixNorm && qSeason === cSeason) {
+      return true;
+    }
 
     // Single-word titles require exact full normalized equality to prevent false matches
     if (qWords.length === 1) continue;
@@ -229,6 +246,37 @@ function isConfidentTitleMatch(
     }
   }
   return false;
+}
+
+function buildGlobalSearchQueries(title?: string, altTitle?: string): string[] {
+  const raw = [title, altTitle].filter((s): s is string => Boolean(s && s.trim().length >= 2));
+  const out: string[] = [];
+  for (const r of raw) {
+    const clean = cleanTitle(r);
+    if (!clean) continue;
+    out.push(clean);
+    const ordinalNorm = clean
+      .replace(/\b(\d+)(?:st|nd|rd|th)\s+season\b/gi, 'Season $1')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (ordinalNorm !== clean) out.push(ordinalNorm);
+    const shortS = ordinalNorm.replace(/\bseason\s+(\d+)\b/gi, 'S$1').trim();
+    if (shortS !== ordinalNorm) out.push(shortS);
+    const beforeColon = clean.split(/[:–—]/)[0]?.trim();
+    if (beforeColon && beforeColon.length >= 4 && beforeColon !== clean) {
+      out.push(beforeColon);
+    }
+  }
+  return Array.from(new Set(out.filter((s) => s.length >= 2)));
+}
+
+function isNonMovieMatchAllowed(queryTitle: string, candSlug: string, candTitle: string): boolean {
+  const qWantsMovie = /\b(movie|film|ova|special)\b/i.test(queryTitle);
+  if (qWantsMovie) return true;
+  const candIsMovie =
+    /\b(movie|ova|special)\b/i.test(candTitle) ||
+    /(?:^|-)(?:movie|ova|special|pv)(?:-|$)/i.test(candSlug);
+  return !candIsMovie;
 }
 
 const hdArtworkCache = new Map<
@@ -1598,6 +1646,15 @@ router.get('/home', async (req, res) => {
         item.title || '',
         item.current_episode || 'Ep Baru'
       );
+      const epNumMatch =
+        String(item.slug || '').match(/-episode-0*(\d+)/i) ||
+        String(episodeLabel || '').match(/\b0*(\d+)\b/);
+      const epNum = epNumMatch ? Number(epNumMatch[1]) : 0;
+      if (epNum > 0 && epNum <= 2500) {
+        rememberMaxEpisode(seriesSlug, epNum);
+        rememberMaxEpisode(cleanSeriesTitle, epNum);
+      }
+
       const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
       rememberPoster(seriesSlug, rawPoster, false, 'donghua');
       rememberPoster(cleanSeriesTitle, rawPoster, false, 'donghua');
@@ -1623,6 +1680,13 @@ router.get('/home', async (req, res) => {
         item.title || '',
         item.episodes ? `Ep ${item.episodes}` : 'Ongoing'
       );
+      const epNumMatch = String(item.episodes || episodeLabel || '').match(/\b0*(\d+)\b/);
+      const epNum = epNumMatch ? Number(epNumMatch[1]) : 0;
+      if (epNum > 0 && epNum <= 2500) {
+        rememberMaxEpisode(item.animeId, epNum);
+        rememberMaxEpisode(cleanSeriesTitle, epNum);
+      }
+
       const rawPoster = isValidHttpImageUrl(item.poster) ? item.poster : '';
       rememberPoster(item.animeId, rawPoster, false, 'anime');
       rememberPoster(cleanSeriesTitle, rawPoster, false, 'anime');
@@ -1847,6 +1911,30 @@ router.get('/home', async (req, res) => {
         };
       },
     });
+
+    const syncedHomeLatest = (payload as any)?.latestEpisodes;
+    if (Array.isArray(syncedHomeLatest)) {
+      for (const ep of syncedHomeLatest) {
+        const epNumMatch =
+          String(ep.episodeId || '').match(/-episode-0*(\d+)/i) ||
+          String(ep.episodeLabel || '').match(/\b0*(\d+)\b/);
+        const epNum = epNumMatch ? Number(epNumMatch[1]) : 0;
+        if (epNum > 0 && epNum <= 2500) {
+          if (ep.id) rememberMaxEpisode(String(ep.id), epNum);
+          if (ep.title) rememberMaxEpisode(String(ep.title), epNum);
+        }
+      }
+      if (latestEpisodesSnapshot.length === 0 && syncedHomeLatest.length > 0) {
+        latestEpisodesSnapshot = syncedHomeLatest.slice(0, 30).map((ep: any) => ({
+          id: String(ep.id || ''),
+          episodeId: String(ep.episodeId || ''),
+          type: ep.type === 'donghua' ? 'donghua' : ep.type === 'movie' ? 'movie' : 'anime',
+          title: String(ep.title || ''),
+          episodeLabel: String(ep.episodeLabel || ''),
+          poster: String(ep.poster || ''),
+        }));
+      }
+    }
 
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=90, stale-while-revalidate=300');
     res.setHeader('X-Cache', cacheStatus);
@@ -2550,7 +2638,7 @@ function scoreSearchRelevance(item: any, normalizedQ: string, rawQ: string): num
   }
 
   // Boost main series over side movies when query doesn't ask for movie
-  if (!nq.includes('movie') && !nq.includes('film') && item.status !== 'Movie') {
+  if (!nq.includes('movie') && !nq.includes('film') && item.type !== 'movie' && item.status !== 'Movie') {
     score += 25;
   }
   const numericRating = parseFloat(String(item.rating || '0'));
@@ -3438,21 +3526,27 @@ router.get('/detail/:type/:id', async (req, res) => {
     if (isGlobalId) {
       const globalDetail = await fetchGlobalMediaDetail(id, type);
       if (globalDetail) {
-        const queries = Array.from(
-          new Set([globalDetail.title, globalDetail.altTitle].filter((s) => s && s.length >= 2))
-        );
+        const queries = buildGlobalSearchQueries(globalDetail.title, globalDetail.altTitle);
         for (const qTitle of queries) {
           try {
             if (globalDetail.type === 'donghua') {
               const hits = await scrapeDonghiveSearch(qTitle);
-              const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+              const best = hits.find(
+                (h) =>
+                  isNonMovieMatchAllowed(globalDetail.title, h.slug, h.title) &&
+                  isConfidentTitleMatch(qTitle, [h.title])
+              );
               if (best?.slug) {
                 id = best.slug;
                 break;
               }
             } else {
               const hits = await scrapeOtakudesuSearch(qTitle);
-              const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+              const best = hits.find(
+                (h) =>
+                  isNonMovieMatchAllowed(globalDetail.title, h.animeId, h.title) &&
+                  isConfidentTitleMatch(qTitle, [h.title])
+              );
               if (best?.animeId) {
                 id = best.animeId;
                 break;
@@ -3522,6 +3616,23 @@ router.get('/detail/:type/:id', async (req, res) => {
             releaseDate: ep.release_date || '',
           }))
         : [];
+
+      const snapMatch = latestEpisodesSnapshot.find(
+        (s) =>
+          s.type === 'donghua' &&
+          (s.id.toLowerCase() === id.toLowerCase() ||
+            normalizePosterKey(s.title) === normalizePosterKey(cleanName))
+      );
+      if (snapMatch) {
+        const snapNumMatch =
+          String(snapMatch.episodeId || '').match(/-episode-0*(\d+)/i) ||
+          String(snapMatch.episodeLabel || '').match(/\b0*(\d+)\b/);
+        const snapNum = snapNumMatch ? Number(snapNumMatch[1]) : 0;
+        if (snapNum > 0 && snapNum <= 2500) {
+          rememberMaxEpisode(id, snapNum);
+          rememberMaxEpisode(cleanName, snapNum);
+        }
+      }
 
       const episodes = ensureCompleteEpisodeSequence(rawEpisodes, id, cleanName, 'donghua');
 
@@ -3727,7 +3838,7 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
       const seriesTitle =
         globalDetail?.title || seriesSlug.replace(/^al-\d+-?/i, '').replace(/-/g, ' ');
       const altTitle = globalDetail?.altTitle || '';
-      const queries = Array.from(new Set([seriesTitle, altTitle].filter((s) => s.length >= 2)));
+      const queries = buildGlobalSearchQueries(seriesTitle, altTitle);
 
       // Try resolving this AniList episode to a REAL live Otakudesu / Donghive episode
       let mappedRealEpisodeId = '';
@@ -3735,7 +3846,11 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         try {
           if (type === 'donghua') {
             const hits = await scrapeDonghiveSearch(qTitle);
-            const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+            const best = hits.find(
+              (h) =>
+                isNonMovieMatchAllowed(seriesTitle, h.slug, h.title) &&
+                isConfidentTitleMatch(qTitle, [h.title])
+            );
             if (best?.slug) {
               const det = await scrapeDonghiveDetail(best.slug);
               const matchedEp = (det?.episodes_list || []).find(
@@ -3748,7 +3863,11 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
             }
           } else {
             const hits = await scrapeOtakudesuSearch(qTitle);
-            const best = hits.find((h) => isConfidentTitleMatch(qTitle, [h.title])) || hits[0];
+            const best = hits.find(
+              (h) =>
+                isNonMovieMatchAllowed(seriesTitle, h.animeId, h.title) &&
+                isConfidentTitleMatch(qTitle, [h.title])
+            );
             if (best?.animeId) {
               const det = await scrapeOtakudesuDetail(best.animeId);
               const matchedEp = (det?.episodeList || []).find(
@@ -3768,10 +3887,40 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
       if (mappedRealEpisodeId) {
         episodeId = mappedRealEpisodeId;
       } else {
-        const poster = globalDetail?.poster || lookupPoster(seriesSlug, seriesTitle);
+        const isUnreleased = globalDetail?.status === 'Upcoming';
+        const isPvOrMovie = /\bmovie\b/i.test(seriesTitle);
+        let fallbackServers: Array<{
+          name: string;
+          url: string;
+          quality: string;
+          streamType: 'hls' | 'mp4' | 'embed';
+        }> = [];
+        if (!isUnreleased) {
+          fallbackServers = await searchDailymotionMirrorStreams(seriesTitle, {
+            episodeNumber: String(epNum),
+            isPvOrMovie,
+          });
+          if (fallbackServers.length === 0 && altTitle) {
+            fallbackServers = await searchDailymotionMirrorStreams(altTitle, {
+              episodeNumber: String(epNum),
+              isPvOrMovie,
+            });
+          }
+          const primaryHls = fallbackServers.find((s) =>
+            s.url?.startsWith('/api/stream/hls-proxy')
+          );
+          if (primaryHls?.url) {
+            void prewarmHlsProxyStream(primaryHls.url);
+          }
+        }
+
+        const poster = globalDetail?.poster || lookupPoster(seriesSlug, seriesTitle, type);
         const episodesList =
-          globalDetail?.episodes ||
-          ensureCompleteEpisodeSequence([], seriesSlug, seriesTitle, type, Math.max(12, epNum));
+          isUnreleased
+            ? []
+            : globalDetail?.episodes && globalDetail.episodes.length > 0
+            ? globalDetail.episodes
+            : ensureCompleteEpisodeSequence([], seriesSlug, seriesTitle, type, Math.max(12, epNum));
         const prevFromList = episodesList.find((x: any) => Number(x.episodeNumber) === epNum - 1);
         const nextFromList = episodesList.find((x: any) => Number(x.episodeNumber) === epNum + 1);
 
@@ -3781,12 +3930,12 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
             episodeId,
             seriesId: globalDetail?.id || seriesSlug,
             seriesTitle,
-            poster: proxyPoster(poster),
+            poster: proxyPoster(poster, seriesTitle, globalDetail?.id || seriesSlug, type),
             type,
-            title: `${seriesTitle} Episode ${epNum}`,
-            episodeNumber: String(epNum),
-            defaultStreamingUrl: '',
-            servers: [],
+            title: isUnreleased ? `${seriesTitle} (Upcoming)` : `${seriesTitle} Episode ${epNum}`,
+            episodeNumber: isUnreleased ? '0' : String(epNum),
+            defaultStreamingUrl: fallbackServers[0]?.url || '',
+            servers: fallbackServers,
             prevEpisode: prevFromList ? { episodeId: prevFromList.episodeId, title: 'Prev' } : null,
             nextEpisode: nextFromList ? { episodeId: nextFromList.episodeId, title: 'Next' } : null,
             episodesList,
@@ -3957,7 +4106,14 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
       }
 
       const defaultUrl = servers[0]?.url || '';
-      const seriesId = ep.donghua_details?.slug || cleanDonghuaSeriesSlug(episodeId);
+      const isMovieOrPvEp = /(?:^pv-|\bmovie\b|\bpv\b|-movie-)/i.test(episodeId);
+      const rawEpSeriesSlug = String(ep.donghua_details?.slug || '').trim();
+      const isSwappedMovieSlug =
+        !isMovieOrPvEp && /(?:^|-)(?:movie|pv|special|ova)(?:-|$)/i.test(rawEpSeriesSlug);
+      const seriesId =
+        rawEpSeriesSlug && !isSwappedMovieSlug
+          ? rawEpSeriesSlug
+          : cleanDonghuaSeriesSlug(episodeId);
 
       let episodesList: NormalizedEpisodeEntry[] = Array.isArray(ep.episodes_list)
         ? ep.episodes_list.map((x: any) => ({
@@ -3968,34 +4124,49 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         : [];
 
       const { cleanSeriesTitle: parsedSeriesTitle } = parseSeriesAndEpisode(
-        ep.donghua_details?.title || ep.episode || episodeId.replace(/-/g, ' ')
+        (!isSwappedMovieSlug && ep.donghua_details?.title) ||
+          (!isSwappedMovieSlug && ep.episode) ||
+          cleanDonghuaSeriesSlug(episodeId).replace(/-/g, ' ')
       );
       let seriesTitle = parsedSeriesTitle;
-      let poster = isValidHttpImageUrl(ep.donghua_details?.poster) ? ep.donghua_details.poster : '';
+      let poster =
+        !isSwappedMovieSlug && isValidHttpImageUrl(ep.donghua_details?.poster)
+          ? ep.donghua_details.poster
+          : '';
 
       try {
-        let detail = (await getDonghuaDetailData(seriesId, episodeId))?.data;
+        let detail = (await getDonghuaDetailData(seriesId, isSwappedMovieSlug ? '' : episodeId))?.data;
         if (!detail) {
-          const searchQ = expandEpisodeSlugToSearchQuery(episodeId);
+          const searchQ = expandEpisodeSlugToSearchQuery(cleanDonghuaSeriesSlug(episodeId));
           if (searchQ) {
             const searchHits = await scrapeDonghiveSearch(searchQ).catch(() => []);
-            if (searchHits[0]?.slug) {
-              detail = (await getDonghuaDetailData(searchHits[0].slug, episodeId))?.data;
+            const bestHit = searchHits.find(
+              (h) =>
+                (isMovieOrPvEp || !/(?:^|-)(?:movie|pv|special|ova)(?:-|$)/i.test(h.slug)) &&
+                (h.slug === seriesId || isConfidentTitleMatch(seriesTitle, [h.title]))
+            );
+            if (bestHit?.slug) {
+              detail = (await getDonghuaDetailData(bestHit.slug, episodeId))?.data;
             }
           }
         }
         if (detail?.title) {
-          seriesTitle = parseSeriesAndEpisode(detail.title).cleanSeriesTitle || seriesTitle;
-          if (isValidHttpImageUrl(detail.poster)) {
-            poster = detail.poster;
-          }
-          const list = detail.episodes_list || [];
-          if (list.length > 0) {
-            episodesList = list.map((x: any) => ({
-              episodeId: x.slug,
-              title: cleanTitle(x.episode || ''),
-              episodeNumber: String(x.episode_number || ''),
-            }));
+          const detailSlug = String(detail.slug || seriesId);
+          const detailIsMovie = /(?:^|-)(?:movie|pv|special|ova)(?:-|$)/i.test(detailSlug) ||
+            /\b(movie|ova|special)\b/i.test(detail.title);
+          if (isMovieOrPvEp || !detailIsMovie) {
+            seriesTitle = parseSeriesAndEpisode(detail.title).cleanSeriesTitle || seriesTitle;
+            if (isValidHttpImageUrl(detail.poster)) {
+              poster = detail.poster;
+            }
+            const list = detail.episodes_list || [];
+            if (list.length > 0) {
+              episodesList = list.map((x: any) => ({
+                episodeId: x.slug,
+                title: cleanTitle(x.episode || ''),
+                episodeNumber: String(x.episode_number || ''),
+              }));
+            }
           }
         }
       } catch {
@@ -4239,7 +4410,6 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
     });
 
     const servers = rawServers;
-    const defaultStreamingUrl = servers.find((s) => Boolean(s.url))?.url || '';
 
     const { cleanSeriesTitle: parsedSeriesTitle } = parseSeriesAndEpisode(
       data.title || episodeId.replace(/-/g, ' ')
@@ -4266,6 +4436,31 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         // Optional enrichment
       }
     }
+
+    // Route-level safety net: if Otakudesu/Sanka yielded 0 streams (e.g. synthesized older episode like One Piece Ep 1),
+    // resolve live Alternative CDN HLS mirrors using the authentic seriesTitle
+    if (servers.length === 0) {
+      const epNumHint =
+        explicitEpNumMatch?.[1] ||
+        String(data.title || '').match(/episode\s*0*(\d+)/i)?.[1] ||
+        '1';
+      const cdnMirrors = await searchDailymotionMirrorStreams(seriesTitle || episodeId, {
+        episodeNumber: epNumHint,
+        isPvOrMovie: /(?:^pv-|\bmovie\b|\bpv\b)/i.test(episodeId),
+      });
+      for (const m of cdnMirrors) {
+        if (m.url && !isFrameBlockedHost(m.url) && !seenUrls.has(m.url)) {
+          seenUrls.add(m.url);
+          servers.push(m);
+        }
+      }
+      const primaryHls = servers.find((s) => s.url?.startsWith('/api/stream/hls-proxy'));
+      if (primaryHls?.url) {
+        void prewarmHlsProxyStream(primaryHls.url);
+      }
+    }
+
+    const defaultStreamingUrl = servers.find((s) => Boolean(s.url))?.url || '';
 
     episodesList = ensureCompleteEpisodeSequence(
       episodesList,
