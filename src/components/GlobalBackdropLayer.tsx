@@ -38,15 +38,15 @@ function AmbientMotionCanvas({
     let particles: Particle[] = [];
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const isMobile = window.innerWidth < 768;
+      const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.25);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const isMobile = width < 768;
-      const count = variant === 'aurora' ? (isMobile ? 22 : 36) : isMobile ? 20 : 38;
+      const count = variant === 'aurora' ? (isMobile ? 10 : 22) : isMobile ? 10 : 24;
 
       particles = Array.from({ length: count }, () => {
         if (variant === 'sakura') {
@@ -98,8 +98,9 @@ function AmbientMotionCanvas({
         animId = window.requestAnimationFrame(render);
         return;
       }
-      // Cap frame cadence cleanly (~30-45fps) so scroll stays effortless on low-end phones
-      if (now - lastTime < 22) {
+      // Cap frame cadence cleanly (~24fps on mobile, ~30fps on desktop) so scroll stays effortless
+      const minDelta = width < 768 ? 42 : 33;
+      if (now - lastTime < minDelta) {
         animId = window.requestAnimationFrame(render);
         return;
       }
@@ -217,8 +218,10 @@ export function GlobalBackdropLayer() {
   }
 
   const opacityFraction = Math.min(0.85, Math.max(0.15, config.opacity / 100));
-  const blurFilter = config.blurPx > 0 ? `blur(${config.blurPx}px)` : undefined;
-  const mediaScale = config.blurPx > 0 ? 'scale(1.06)' : 'scale(1.02)';
+  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+  const effectiveBlur = isCompactViewport ? Math.min(config.blurPx, 4) : Math.min(config.blurPx, 8);
+  const blurFilter = effectiveBlur > 0 ? `blur(${effectiveBlur}px)` : undefined;
+  const mediaScale = effectiveBlur > 0 ? 'scale(1.04)' : 'scale(1.01)';
 
   return (
     <div
@@ -226,11 +229,7 @@ export function GlobalBackdropLayer() {
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#F5F7FB] dark:bg-[#090A0E] select-none"
       style={{ contain: 'strict', transform: 'translateZ(0)' }}
     >
-      <div
-        className={`absolute inset-0 ${
-          config.mode === 'preset-motion' ? 'animate-backdrop-drift' : ''
-        }`}
-      >
+      <div className="absolute inset-0">
         {mediaSrc && mediaKind === 'video' ? (
           <video
             ref={videoRef}
@@ -256,7 +255,7 @@ export function GlobalBackdropLayer() {
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setUrlError(true)}
-            className="w-full h-full object-cover object-center transition-opacity duration-500"
+            className="w-full h-full object-cover object-center transition-opacity duration-300"
             style={{
               opacity: opacityFraction,
               filter: blurFilter,
@@ -266,8 +265,8 @@ export function GlobalBackdropLayer() {
         ) : null}
       </div>
 
-      {/* Smooth GPU-throttled Ambient Particles when a Live Motion preset is active */}
-      {config.mode === 'preset-motion' && activePreset?.motionVariant && (
+      {/* Smooth GPU-throttled Ambient Particles on desktop when Live Motion preset is active */}
+      {!isCompactViewport && config.mode === 'preset-motion' && activePreset?.motionVariant && (
         <AmbientMotionCanvas variant={activePreset.motionVariant} />
       )}
 

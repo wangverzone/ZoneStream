@@ -49,7 +49,9 @@ export function Layout({
   const t = UI_TRANSLATIONS[lang] || UI_TRANSLATIONS.id;
   const [unreadChat, setUnreadChat] = useState(0);
   const [showQuickGearMenu, setShowQuickGearMenu] = useState(false);
+  const [showDesktopTools, setShowDesktopTools] = useState(false);
   const [showAudioTranscribe, setShowAudioTranscribe] = useState(false);
+  const desktopToolsRef = useRef<HTMLDivElement | null>(null);
   const prevUnreadChatRef = useRef<{ uid: string; count: number } | null>(null);
 
   const desktopNavItems = [
@@ -77,7 +79,26 @@ export function Layout({
 
   useEffect(() => {
     setShowQuickGearMenu(false);
+    setShowDesktopTools(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!showDesktopTools) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (desktopToolsRef.current && !desktopToolsRef.current.contains(e.target as Node)) {
+        setShowDesktopTools(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowDesktopTools(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showDesktopTools]);
 
   useEffect(() => {
     if (!user) {
@@ -116,7 +137,11 @@ export function Layout({
       }
     };
     checkUnread();
-    const timer = setInterval(checkUnread, 8000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkUnread();
+      }
+    }, 20_000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -161,70 +186,62 @@ export function Layout({
         </div>
       )}
 
-      {/* Desktop Top Navigation Bar */}
-      <header className="hidden lg:flex sticky top-0 z-40 items-center justify-between gap-3 xl:gap-6 px-4 xl:px-8 h-16 bg-[#0D0E12]/90 backdrop-blur-xl border-b border-white/[0.06] transition-colors">
-        <Link
-          to="/"
-          className="flex items-center gap-2 xl:gap-2.5 text-base xl:text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0"
-        >
-          <img
-            src="/assets/aistudio/1089871178568589499_751994dc.jfif"
-            alt="ZoneStream Logo"
-            className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl object-cover ring-2 ring-[#2E90FA]/80 shadow-lg"
-          />
-          <span>ZoneStream</span>
-        </Link>
+      {/* Desktop Top Navigation Bar (Clean, Unclipped 1024px–1920px) */}
+      <header className="hidden lg:flex sticky top-0 z-40 items-center justify-between gap-4 xl:gap-6 px-4 xl:px-8 h-16 bg-[#0D0E12]/95 border-b border-white/[0.07]">
+        <div className="flex items-center gap-5 xl:gap-7 min-w-0">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-base xl:text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0"
+          >
+            <img
+              src="/assets/aistudio/1089871178568589499_751994dc.jfif"
+              alt="ZoneStream Logo"
+              className="w-8 h-8 rounded-xl object-cover ring-2 ring-[#2E90FA]/75"
+            />
+            <span>ZoneStream</span>
+          </Link>
 
-        <nav className="flex items-center gap-3 xl:gap-5 2xl:gap-7 text-[13px] xl:text-sm font-medium shrink-0">
-          {desktopNavItems.map((item) => {
-            const active = isActive(item.to);
-            const showUnread = item.to === '/chat' && unreadChat > 0;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`whitespace-nowrap shrink-0 py-1.5 transition-colors relative inline-flex items-center gap-1.5 ${
-                  active ? 'text-[#2E90FA] font-bold' : 'text-[#9CA3AF] hover:text-white'
-                }`}
-              >
-                <span>{item.label}</span>
-                {showUnread && (
-                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center font-mono-tabular">
-                    {unreadChat > 99 ? '99+' : unreadChat}
-                  </span>
-                )}
-                {active && (
-                  <span className="absolute inset-x-0 -bottom-[19px] h-0.5 bg-[#2E90FA] rounded-full" />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+          <nav className="flex items-center gap-3.5 xl:gap-5 text-[13px] xl:text-sm font-medium shrink-0">
+            {desktopNavItems.map((item) => {
+              const active = isActive(item.to);
+              const showUnread = item.to === '/chat' && unreadChat > 0;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`whitespace-nowrap shrink-0 py-1.5 transition-colors relative inline-flex items-center gap-1.5 ${
+                    active ? 'text-[#2E90FA] font-bold' : 'text-[#9CA3AF] hover:text-white'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {showUnread && (
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center font-mono-tabular">
+                      {unreadChat > 99 ? '99+' : unreadChat}
+                    </span>
+                  )}
+                  {active && (
+                    <span className="absolute inset-x-0 -bottom-[19px] h-0.5 bg-[#2E90FA] rounded-full" />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
-        <div className="flex items-center gap-1.5 xl:gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <HeaderSearch
-            className="w-40 xl:w-60 2xl:w-72"
+            className="w-40 xl:w-56 2xl:w-64"
             placeholder="Cari Anime, Donghua..."
             enableGlobalShortcut
             compact
-            dropdownClassName="right-0 left-auto w-[350px] xl:w-[400px]"
+            dropdownClassName="right-0 left-auto w-[340px] xl:w-[400px]"
           />
-
-          <button
-            type="button"
-            onClick={cycleLanguage}
-            title={`Bahasa: ${currentLanguageOption.label} (Klik untuk ganti)`}
-            className="h-10 px-2 xl:px-2.5 rounded-xl bg-[#161820] hover:bg-[#1E212B] border border-white/[0.08] text-xs font-bold text-gray-200 inline-flex items-center gap-1.5 transition-colors shrink-0"
-          >
-            <CountryFlagBadge countryCode={currentLanguageOption.countryCode} size="xs" />
-            <span className="uppercase">{currentLanguageOption.code}</span>
-          </button>
 
           <Link
             to="/library"
             aria-label="Watchlist & Riwayat"
             title="Watchlist & Riwayat"
-            className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-colors shrink-0 ${
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors shrink-0 ${
               isActive('/library')
                 ? 'bg-[#2E90FA]/15 border-[#2E90FA]/40 text-[#2E90FA]'
                 : 'bg-[#161820] hover:bg-[#1E212B] border-white/[0.08] text-gray-300'
@@ -232,24 +249,69 @@ export function Layout({
           >
             <Bookmark className="w-4 h-4" />
           </Link>
-          <button
-            type="button"
-            onClick={() => setShowAudioTranscribe(true)}
-            aria-label="Transkrip Suara (Mikrofon ke Teks)"
-            title="Transkrip Suara"
-            className="w-10 h-10 rounded-xl border bg-[#161820] hover:bg-[#1E212B] border-white/[0.08] text-gray-300 hover:text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-          >
-            <AudioLines className="w-4 h-4 text-[#E84A18]" />
-          </button>
+
           <NotificationBell />
-          <PWAInstallButton variant="compact" />
-          <TelegramCsButton />
-          <BackdropToggle compact />
-          <ThemeToggle compact />
+
+          <div ref={desktopToolsRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowDesktopTools((prev) => !prev)}
+              aria-label="Menu utilitas & tampilan"
+              title="Pengaturan Cepat"
+              aria-expanded={showDesktopTools}
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                showDesktopTools
+                  ? 'bg-[#2E90FA]/15 border-[#2E90FA]/40 text-[#2E90FA]'
+                  : 'bg-[#161820] hover:bg-[#1E212B] border-white/[0.08] text-gray-300 hover:text-white'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            {showDesktopTools && (
+              <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#161820] border border-white/10 shadow-2xl p-3 z-50 space-y-2.5">
+                <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+                  <span className="text-xs font-extrabold text-white">Pengaturan Cepat</span>
+                  <button
+                    type="button"
+                    onClick={cycleLanguage}
+                    className="h-7 px-2 rounded-lg bg-[#1E212B] hover:bg-[#282C3A] border border-white/[0.08] text-[11px] font-bold text-gray-200 inline-flex items-center gap-1.5"
+                  >
+                    <CountryFlagBadge countryCode={currentLanguageOption.countryCode} size="xs" />
+                    <span className="uppercase">{currentLanguageOption.code}</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDesktopTools(false);
+                      setShowAudioTranscribe(true);
+                    }}
+                    className="flex-1 h-9 px-2.5 rounded-xl bg-[#1E212B] hover:bg-[#282C3A] border border-white/[0.08] text-xs font-semibold text-gray-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <AudioLines className="w-3.5 h-3.5 text-[#E84A18]" />
+                    <span>Suara</span>
+                  </button>
+                  <ThemeToggle compact />
+                  <BackdropToggle compact />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
+                  <span className="text-[11px] text-gray-400 font-medium">Bantuan & Aplikasi</span>
+                  <div className="flex items-center gap-1.5">
+                    <PWAInstallButton variant="compact" />
+                    <TelegramCsButton />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
           <Link
             to="/profile"
-            className="flex items-center gap-2 py-1.5 px-2 xl:px-3 rounded-xl bg-[#161820] hover:bg-[#1E212B] border border-white/[0.08] transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 h-9 px-2.5 rounded-xl bg-[#161820] hover:bg-[#1E212B] border border-white/[0.08] transition-colors whitespace-nowrap shrink-0"
           >
             <AvatarDecoration
               src={user?.photoUrl}
@@ -259,9 +321,9 @@ export function Layout({
               isFounder={user?.role === 'founder'}
               size="xs"
             />
-            <span className="text-xs font-bold text-white flex items-center gap-1 xl:gap-1.5">
-              <span className="max-w-[68px] xl:max-w-[115px] truncate">
-                {user ? user.name : 'Masuk Akun'}
+            <span className="text-xs font-bold text-white flex items-center gap-1">
+              <span className="max-w-[92px] xl:max-w-[120px] truncate">
+                {user ? user.name : 'Masuk'}
               </span>
               {hasVipBadge && (
                 <VerifiedBadge
@@ -270,7 +332,6 @@ export function Layout({
                   badgeLabel={user?.activeBadge}
                 />
               )}
-              {user && <CountryFlagBadge countryCode={user.countryCode} size="xs" />}
               {hasVipBadge && user?.statusEmoji && (
                 <StatusEmojiBadge statusEmoji={user.statusEmoji} size="xs" />
               )}
@@ -334,7 +395,7 @@ export function Layout({
 
           {showQuickGearMenu && (
             <div
-              className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end justify-center p-3 pb-20"
+              className="lg:hidden fixed inset-0 z-50 bg-black/75 flex items-end justify-center p-3 pb-20"
               onClick={() => setShowQuickGearMenu(false)}
             >
               <div
@@ -430,7 +491,7 @@ export function Layout({
       {!hideBottomNav && (
         <nav
           aria-label="Navigasi utama"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D0E12]/98 backdrop-blur-xl border-t border-white/[0.06] pb-[env(safe-area-inset-bottom)]"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D0E12]/96 border-t border-white/[0.07] pb-[env(safe-area-inset-bottom)]"
         >
           <div className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto px-2">
             {mobileNavItems.map((item) => {

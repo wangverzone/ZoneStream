@@ -99,10 +99,12 @@ export function resolveFallbackPosterUrl(
 
 export function MediaCard({ item }: { item: MediaCardItem }) {
   const [retryStage, setRetryStage] = useState(0);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
     setRetryStage(0);
+    setImgLoaded(false);
   }, [item.poster, item.id, item.type]);
 
   const currentSrc = resolveFallbackPosterUrl(
@@ -115,12 +117,16 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
   const epQuery = item.episodeId ? `?ep=${encodeURIComponent(item.episodeId)}` : '';
   const targetHref = `/detail/${item.type}/${encodeURIComponent(item.id)}${epQuery}`;
   const backTo = `${location.pathname}${location.search}` || '/';
+  const showShimmer = Boolean(currentSrc && !imgLoaded);
 
   return (
     <Link
       to={targetHref}
       state={{ backTo, poster: item.poster, seriesTitle: item.title }}
-      className="group relative block rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#161820] skeleton-shimmer aspect-[3/4] border border-slate-200/80 dark:border-white/[0.07] shadow-sm transition-transform duration-200 active:scale-[0.98] lg:hover:-translate-y-1 hover:border-[#2E90FA]/50"
+      style={{ contain: 'layout paint style' }}
+      className={`group relative block rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#161820] aspect-[3/4] border border-slate-200/80 dark:border-white/[0.07] shadow-sm transition-transform duration-150 active:scale-[0.98] lg:hover:-translate-y-0.5 hover:border-[#2E90FA]/50 ${
+        showShimmer ? 'skeleton-shimmer' : ''
+      }`}
     >
       {currentSrc ? (
         <img
@@ -130,11 +136,17 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          onLoad={() => setImgLoaded(true)}
           onError={() => {
             if (retryStage < 2) setRetryStage((prev) => prev + 1);
-            else setRetryStage(3);
+            else {
+              setRetryStage(3);
+              setImgLoaded(true);
+            }
           }}
-          className="relative z-[1] w-full h-full object-cover lg:transition-transform lg:duration-500 lg:group-hover:scale-105"
+          className={`relative z-[1] w-full h-full object-cover transition-opacity duration-200 lg:transition-transform lg:duration-300 lg:group-hover:scale-105 ${
+            imgLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
         />
       ) : (
         <div className="w-full h-full bg-gradient-to-br from-[#1C1F2B] via-[#13151E] to-[#0B0C10] flex flex-col items-center justify-center p-3 text-center">
@@ -152,28 +164,28 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
 
       {/* Top Left "New" Sky-Blue Badge */}
       <div className="absolute top-2 left-2 z-[2]">
-        <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-[#2E90FA] text-white text-[10px] sm:text-[11px] font-extrabold leading-none shadow-md shadow-[#2E90FA]/30">
+        <span className="inline-flex items-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-[#2E90FA] text-white text-[10px] sm:text-[11px] font-extrabold leading-none shadow-sm">
           {item.isNew === false && item.episodeLabel
             ? item.episodeLabel.replace(/Episode\s*/i, 'Ep ')
             : 'New'}
         </span>
       </div>
 
-      {/* Top Right Star Rating */}
-      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-lg bg-black/65 backdrop-blur-md text-white text-[10px] sm:text-[11px] font-extrabold flex items-center gap-0.5 font-mono-tabular z-[2]">
+      {/* Top Right Star Rating (opaque scrim instead of heavy per-card backdrop-blur) */}
+      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-lg bg-black/75 text-white text-[10px] sm:text-[11px] font-extrabold flex items-center gap-0.5 font-mono-tabular z-[2]">
         <Star className="w-2.5 h-2.5 text-amber-400 fill-amber-400 shrink-0" />
         <span>{item.rating || '7.48'}</span>
       </span>
 
       {/* Desktop Hover Play Overlay */}
-      <div className="hidden lg:flex absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-200 items-center justify-center pointer-events-none z-[2]">
-        <div className="w-11 h-11 rounded-full bg-[#2E90FA] text-white flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-200">
+      <div className="hidden lg:flex absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-150 items-center justify-center pointer-events-none z-[2]">
+        <div className="w-11 h-11 rounded-full bg-[#2E90FA] text-white flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-150">
           <Play className="w-5 h-5 fill-current ml-0.5" />
         </div>
       </div>
 
       {/* Clean Bottom Title & Episode Scrim */}
-      <div className="absolute inset-x-0 bottom-0 p-2.5 pt-10 bg-gradient-to-t from-black/95 via-black/70 to-transparent z-[2]">
+      <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 pt-9 bg-gradient-to-t from-black/95 via-black/70 to-transparent z-[2]">
         {item.episodeLabel && (
           <p className="text-[10px] font-bold text-sky-300 truncate mb-0.5">
             {item.episodeLabel}

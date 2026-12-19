@@ -225,25 +225,21 @@ html.theme-transitioning::after {
 }
 
 @media (max-width: 767px) {
-  .animate-streak-spin {
-    animation-duration: 28s;
+  .animate-streak-spin,
+  .animate-streak-spin-slow,
+  .animate-streak-spin-rev,
+  .animate-streak-pulse,
+  .animate-streak-shimmer,
+  .animate-tier-aura-glow,
+  .animate-tier-sweep,
+  .animate-tier-emblem {
+    animation: none !important;
   }
+}
 
-  .animate-streak-spin-slow {
-    animation-duration: 42s;
-  }
-
-  .animate-streak-spin-rev {
-    animation-duration: 32s;
-  }
-
-  .animate-streak-pulse {
-    animation-duration: 5.2s;
-  }
-
-  .animate-streak-shimmer {
-    animation-duration: 5.8s;
-  }
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
 @keyframes skeletonSweep {

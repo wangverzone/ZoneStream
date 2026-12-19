@@ -990,7 +990,7 @@ export function ProfilePage() {
             )}
 
             {/* Auth Card */}
-            <div className="rounded-3xl bg-white/95 dark:bg-[#13151C]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 p-5 sm:p-6 shadow-2xl">
+            <div className="rounded-3xl bg-white dark:bg-[#13151C] border border-slate-200 dark:border-white/10 p-5 sm:p-6 shadow-2xl">
               <button
                 type="button"
                 disabled={googleBusy}
@@ -1414,7 +1414,7 @@ export function ProfilePage() {
                 <Link
                   to="/profile/edit"
                   aria-label="Edit Foto Profil & Latar Belakang"
-                  className="min-h-[38px] px-3.5 rounded-xl bg-black/60 hover:bg-[#E84A18] border border-white/20 backdrop-blur-md text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md whitespace-nowrap shrink-0"
+                  className="min-h-[38px] px-3.5 rounded-xl bg-black/75 hover:bg-[#E84A18] border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md whitespace-nowrap shrink-0"
                 >
                   <Pencil className="w-3.5 h-3.5" />
                   <span>Edit Profil</span>
@@ -1424,7 +1424,7 @@ export function ProfilePage() {
                 type="button"
                 onClick={() => setActiveProfileTab('settings')}
                 aria-label="Buka Pengaturan"
-                className="min-h-[38px] px-3 rounded-xl bg-black/60 hover:bg-black/80 border border-white/20 backdrop-blur-md text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md whitespace-nowrap shrink-0"
+                className="min-h-[38px] px-3 rounded-xl bg-black/75 hover:bg-black/90 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md whitespace-nowrap shrink-0"
               >
                 <Settings className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Pengaturan</span>

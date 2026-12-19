@@ -294,7 +294,7 @@ export function HomePage() {
       if (document.visibilityState === 'visible') {
         void syncRealtimeSocial();
       }
-    }, 30_000);
+    }, 60_000);
     const streamTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void loadHome(false);
@@ -759,12 +759,15 @@ export function HomePage() {
 
   return (
     <Layout>
-      <div className="px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 max-w-5xl mx-auto">
-        {/* 1. TOP USER PROFILE & EXP CARD (Synced 3D Avatar & Real-Time Status) */}
-        <section
-          aria-label="Profil & Progres EXP"
-          className="rounded-[22px] bg-[#181A20] border border-white/[0.08] p-3.5 sm:p-4 shadow-lg"
-        >
+      <div className="px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 max-w-7xl mx-auto">
+        {/* TOP HERO GRID: Compact vertical stack on mobile, balanced 2-column layout on PC */}
+        <div className="lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch space-y-3 lg:space-y-0">
+          <div className="lg:col-span-5 flex flex-col gap-3 min-w-0">
+            {/* 1. TOP USER PROFILE & EXP CARD (Synced 3D Avatar & Real-Time Status) */}
+            <section
+              aria-label="Profil & Progres EXP"
+              className="rounded-[22px] bg-[#181A20] border border-white/[0.08] p-3.5 sm:p-4 shadow-md"
+            >
           <div className="flex items-center justify-between gap-3">
             <Link to="/profile" className="flex items-center gap-3.5 min-w-0 flex-1 group">
               <AvatarDecoration
@@ -859,19 +862,37 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 2. FULL-WIDTH SEARCH BAR (Clean without Minigame button) */}
-        <section className="mt-3">
-          <HeaderSearch
-            className="w-full"
-            placeholder="Cari Anime Di Sini"
-            dropdownClassName="left-0 right-0"
-          />
-        </section>
+            {/* 2. FULL-WIDTH SEARCH BAR (Clean on mobile; desktop also has header search) */}
+            <section className="lg:hidden">
+              <HeaderSearch
+                className="w-full"
+                placeholder="Cari Anime Di Sini"
+                dropdownClassName="left-0 right-0"
+              />
+            </section>
 
+            {/* 4. SLEEK SINGLE-ROW PREMIUM BANNER (Pinned inside left column on PC) */}
+            <Link
+              to="/profile"
+              className="hidden lg:flex mt-auto rounded-2xl bg-gradient-to-r from-[#162032] via-[#1B2B44] to-[#1F3454] border border-sky-400/20 p-3.5 items-center justify-between gap-3 shadow-md hover:border-sky-400/40 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="px-3 py-1.5 rounded-xl bg-[#2E90FA] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 shadow-sm">
+                  <Crown className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+                  <span>Premium</span>
+                </span>
+                <span className="text-xs sm:text-sm font-semibold text-gray-100 truncate">
+                  {isPremium
+                    ? 'Status VIP Aktif — Bebas iklan & 2x EXP'
+                    : 'Mulai Rp12.000, tanpa iklan'}
+                </span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
+            </Link>
+          </div>
 
-
-        {/* 3. FEATURED 5-SLIDE REAL-TIME TOP RANKING & SPOTLIGHT CAROUSEL */}
-        <section aria-label="Peringkat & Sorotan Real-Time" className="mt-3.5">
+          {/* 3. FEATURED 5-SLIDE REAL-TIME TOP RANKING & SPOTLIGHT CAROUSEL */}
+          <section aria-label="Peringkat & Sorotan Real-Time" className="lg:col-span-7 min-w-0">
           {widgetSlide === 0 && (
             <div className="rounded-[24px] bg-gradient-to-br from-[#611F3A] via-[#3E1629] to-[#23101B] border border-pink-300/25 p-3.5 sm:p-4 shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between gap-2">
@@ -1082,15 +1103,16 @@ export function HomePage() {
               />
             ))}
           </div>
-        </section>
+          </section>
+        </div>
 
-        {/* 4. SLEEK SINGLE-ROW PREMIUM BANNER */}
+        {/* 4. SLEEK SINGLE-ROW PREMIUM BANNER (Mobile only; shown in hero split on PC) */}
         <Link
           to="/profile"
-          className="mt-3 rounded-2xl bg-gradient-to-r from-[#162032] via-[#1B2B44] to-[#1F3454] border border-sky-400/20 p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-md hover:border-sky-400/40 transition-all"
+          className="lg:hidden mt-3 rounded-2xl bg-gradient-to-r from-[#162032] via-[#1B2B44] to-[#1F3454] border border-sky-400/20 p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-md hover:border-sky-400/40 transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <span className="px-3 py-1.5 rounded-xl bg-[#2E90FA] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 shadow">
+            <span className="px-3 py-1.5 rounded-xl bg-[#2E90FA] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 shadow-sm">
               <Crown className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
               <span>Premium</span>
             </span>
@@ -1193,9 +1215,9 @@ export function HomePage() {
                         {/* Contrast scrim for legible episode metadata & progress overlay */}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-black/10 pointer-events-none" />
 
-                        {/* Center play indicator */}
+                        {/* Center play indicator (opaque scrim instead of per-card blur) */}
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                          <div className="w-9 h-9 rounded-full bg-black/55 border border-white/25 backdrop-blur-xs flex items-center justify-center opacity-85 group-hover:opacity-100 group-hover:bg-[#E84A18] group-hover:border-[#E84A18] transition-all">
+                          <div className="w-9 h-9 rounded-full bg-black/65 border border-white/25 flex items-center justify-center opacity-85 group-hover:opacity-100 group-hover:bg-[#E84A18] group-hover:border-[#E84A18] transition-colors">
                             <Play className="w-4 h-4 text-white fill-current ml-0.5" />
                           </div>
                         </div>
@@ -1512,7 +1534,7 @@ export function HomePage() {
 
             {/* 8A-2. REKOMENDASI UNTUK KAMU (Personalized from Watch History) */}
             {!loading && recommendedForYou.length > 0 && activeGenre === 'all' && (
-              <section className="mt-7">
+              <section className="cv-auto mt-7">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 min-w-0">
                     <h2 className="text-base sm:text-lg font-extrabold text-white truncate">

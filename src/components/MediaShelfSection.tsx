@@ -32,7 +32,7 @@ export function MediaShelfSection({
   if (sliced.length === 0) return null;
 
   return (
-    <section className={extraMarginClassName}>
+    <section className={`cv-auto ${extraMarginClassName}`}>
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <h2 className="text-base sm:text-lg font-extrabold text-white truncate">{title}</h2>
@@ -73,7 +73,7 @@ export function MediaShelfSection({
 
           <Link
             to={viewAllTo}
-            className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors"
+            className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
           >
             <span>Semua</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -82,11 +82,11 @@ export function MediaShelfSection({
       </div>
 
       {displayMode === 'slider' ? (
-        <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
+        <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x">
           {sliced.map((item, idx) => (
             <div
               key={`${keyPrefix}-slider-${item.id}-${idx}`}
-              className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
+              className="w-[116px] sm:w-[140px] lg:w-[168px] shrink-0 snap-start"
             >
               <MediaCard item={item} />
             </div>
