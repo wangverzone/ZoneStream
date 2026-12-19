@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import firebaseAppletConfig from '../../firebase-applet-config.json';
 import {
   ArrowRight,
   BadgeCheck,
@@ -1049,32 +1050,32 @@ export function ProfilePage() {
                   <p>{authError}</p>
                   {authError.includes('Authorized Domains') && typeof window !== 'undefined' && (
                     <>
-                      <p className="text-[11px] text-slate-600 dark:text-gray-300 leading-relaxed">
-                        Selama preview atau sebelum domain Vercel ditambahkan, Anda tetap bisa masuk &amp; mengecek semua fitur akun langsung lewat form <strong>Email/Username &amp; Password</strong> di bawah atau tab <strong>Daftar Member</strong>.
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyNumber(window.location.hostname)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white/10 text-white text-[11px] font-bold inline-flex items-center gap-1 hover:bg-[#E84A18] transition-colors"
-                        >
-                          {copiedText ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                          <span>
-                            {copiedText
-                              ? 'Domain Tersalin!'
-                              : `Salin Domain: ${window.location.hostname}`}
-                          </span>
-                        </button>
-                        <a
-                          href="https://console.firebase.google.com/project/zonestream-61ffe/authentication/settings"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white text-[11px] font-semibold inline-flex items-center gap-1 hover:underline"
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                          <span>Buka Firebase Console</span>
-                        </a>
-                      </div>
+                        <p className="text-[11px] text-slate-600 dark:text-gray-300 leading-relaxed">
+                          Tambahkan domain ke project Firebase aktif: <strong>{firebaseAppletConfig.projectId}</strong> (bukan project lain). Selama preview atau sebelum ditambahkan, Anda tetap bisa masuk lewat form <strong>Email/Username &amp; Password</strong> di bawah atau tab <strong>Daftar Member</strong>.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyNumber(window.location.hostname)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white/10 text-white text-[11px] font-bold inline-flex items-center gap-1 hover:bg-[#E84A18] transition-colors"
+                          >
+                            {copiedText ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            <span>
+                              {copiedText
+                                ? 'Domain Tersalin!'
+                                : `Salin Domain: ${window.location.hostname}`}
+                            </span>
+                          </button>
+                          <a
+                            href={`https://console.firebase.google.com/project/${firebaseAppletConfig.projectId}/authentication/settings`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white text-[11px] font-semibold inline-flex items-center gap-1 hover:underline"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Buka Firebase Console</span>
+                          </a>
+                        </div>
                     </>
                   )}
                 </div>

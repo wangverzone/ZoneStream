@@ -1,38 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import fs from 'fs';
 import path from 'path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-
-const MONETAG_SW_SNIPPET = `self.options = {
-    "domain": "5gvci.com",
-    "zoneId": 12528983
-}
-self.lary = ""
-importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw')
-`;
-
-function monetagSwHeaderPlugin(): Plugin {
-  return {
-    name: 'monetag-sw-header',
-    apply: 'build',
-    enforce: 'post',
-    closeBundle: {
-      order: 'post',
-      sequential: true,
-      handler() {
-        const distSwPath = path.resolve(__dirname, 'dist', 'sw.js');
-        if (!fs.existsSync(distSwPath)) return;
-        const existing = fs.readFileSync(distSwPath, 'utf-8');
-        if (existing.includes('"zoneId": 12528983') || existing.includes('5gvci.com/act/files/service-worker.min.js')) {
-          return;
-        }
-        fs.writeFileSync(distSwPath, `${MONETAG_SW_SNIPPET}\n${existing}`, 'utf-8');
-      },
-    },
-  };
-}
 
 export default defineConfig(() => {
   return {
@@ -42,7 +12,7 @@ export default defineConfig(() => {
       VitePWA({
         strategies: 'injectManifest',
         srcDir: 'src',
-        filename: 'sw.ts',
+        filename: 'zonestream-sw.ts',
         registerType: 'autoUpdate',
         includeAssets: [
           'icon.svg',
@@ -53,6 +23,7 @@ export default defineConfig(() => {
         ],
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
+          globIgnores: ['sw.js', '**/sw.js'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         },
         manifest: {
@@ -94,7 +65,6 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
-      monetagSwHeaderPlugin(),
     ],
     resolve: {
       alias: {
