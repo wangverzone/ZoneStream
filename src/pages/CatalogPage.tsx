@@ -7,11 +7,12 @@ import {
   Globe,
   RotateCcw,
   Search,
+  Shuffle,
   Sparkles,
   Users,
   X,
 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { MediaCard } from '../components/MediaCard';
 import {
@@ -19,110 +20,22 @@ import {
   MediaGridSkeleton,
   SkeletonBlock,
 } from '../components/SkeletonLoaders';
-import { seedCatalogIndex } from '../utils/catalogSearch';
+import { saveRecentSearch, seedCatalogIndex } from '../utils/catalogSearch';
 import type { MediaCardItem } from '../types';
 
-const TYPE_TABS = [
-  { id: 'all', label: 'Semua Konten' },
-  { id: 'anime', label: 'Anime' },
-  { id: 'donghua', label: 'Donghua' },
-  { id: 'movie', label: 'Film' },
-  { id: 'completed', label: 'Tamat' },
-];
-
-const REGION_OPTIONS = [
-  { id: '', label: 'Semua Film' },
-  { id: 'modern', label: 'Terbaru 2024–2026' },
-  { id: 'hollywood', label: 'Hollywood' },
-  { id: 'asian', label: 'Asia' },
-  { id: 'europe', label: 'Eropa' },
-  { id: 'popular', label: 'Populer 2021–2023' },
-];
-
-export interface GenreOption {
-  id: string;
-  label: string;
-  subLabel: string;
-  keywords: string[];
-}
-
-const GENRE_OPTIONS: GenreOption[] = [
-  { id: 'action', label: 'Action', subLabel: 'Aksi & Pertarungan', keywords: ['action', 'aksi'] },
-  {
-    id: 'adventure',
-    label: 'Adventure',
-    subLabel: 'Petualangan',
-    keywords: ['adventure', 'petualangan'],
-  },
-  { id: 'fantasy', label: 'Fantasy', subLabel: 'Dunia Fantasi', keywords: ['fantasy', 'fantasi'] },
-  { id: 'isekai', label: 'Isekai', subLabel: 'Dunia Lain', keywords: ['isekai', 'reincarnation'] },
-  {
-    id: 'martial-arts',
-    label: 'Martial Arts',
-    subLabel: 'Bela Diri',
-    keywords: ['martial arts', 'martial-arts', 'action'],
-  },
-  {
-    id: 'cultivation',
-    label: 'Cultivation',
-    subLabel: 'Kultivasi Abadi',
-    keywords: ['cultivation', 'xianxia', 'fantasy'],
-  },
-  { id: 'romance', label: 'Romance', subLabel: 'Romantis', keywords: ['romance', 'romantis'] },
-  { id: 'comedy', label: 'Comedy', subLabel: 'Komedi', keywords: ['comedy', 'komedi'] },
-  { id: 'sci-fi', label: 'Sci-Fi', subLabel: 'Fiksi Ilmiah', keywords: ['sci-fi', 'scifi'] },
-  { id: 'mecha', label: 'Mecha', subLabel: 'Robot & Mecha', keywords: ['mecha', 'sci-fi'] },
-  {
-    id: 'slice-of-life',
-    label: 'Slice of Life',
-    subLabel: 'Keseharian',
-    keywords: ['slice of life', 'slice-of-life'],
-  },
-  { id: 'school', label: 'School', subLabel: 'Sekolah', keywords: ['school', 'slice of life'] },
-  {
-    id: 'supernatural',
-    label: 'Supernatural',
-    subLabel: 'Supranatural',
-    keywords: ['supernatural'],
-  },
-  { id: 'mystery', label: 'Mystery', subLabel: 'Misteri', keywords: ['mystery', 'misteri'] },
-  {
-    id: 'psychological',
-    label: 'Psychological',
-    subLabel: 'Psikologis',
-    keywords: ['psychological'],
-  },
-  { id: 'thriller', label: 'Thriller', subLabel: 'Ketegangan', keywords: ['thriller', 'suspense'] },
-  { id: 'magic', label: 'Magic', subLabel: 'Sihir', keywords: ['magic', 'fantasy'] },
-  {
-    id: 'historical',
-    label: 'Historical',
-    subLabel: 'Sejarah & Kerajaan',
-    keywords: ['historical', 'drama'],
-  },
-  { id: 'drama', label: 'Drama', subLabel: 'Cerita Emosional', keywords: ['drama'] },
-  { id: 'horror', label: 'Horror', subLabel: 'Horor & Gelap', keywords: ['horror', 'horor'] },
-  { id: 'sports', label: 'Sports', subLabel: 'Olahraga', keywords: ['sports', 'olahraga'] },
-  { id: 'music', label: 'Music', subLabel: 'Musik & Idol', keywords: ['music', 'musik'] },
-];
-
-const GENRE_MAP = new Map(GENRE_OPTIONS.map((g) => [g.id, g]));
-
-type SortMode = 'popular' | 'rating' | 'title';
-
-function parseGenreParam(raw: string | null): string[] {
-  if (!raw) return [];
-  return Array.from(
-    new Set(
-      raw
-        .split(',')
-        .map((s) => s.trim().toLowerCase())
-        .filter((s) => GENRE_MAP.has(s))
-    )
-  );
-}
+import {
+  GENRE_MAP,
+  GENRE_OPTIONS,
+  REGION_OPTIONS,
+  TYPE_TABS,
+  parseGenreParam,
+  type GenreOption,
+  type SortMode,
+} from '../data/catalogOptions';
+export type { GenreOption };
 
 export function CatalogPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQ = searchParams.get('q') || '';
   const initialType = searchParams.get('type') || 'all';
@@ -281,6 +194,7 @@ export function CatalogPage() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (query.trim()) saveRecentSearch(query.trim());
     syncUrlParams({ q: query });
   };
 
@@ -374,9 +288,27 @@ export function CatalogPage() {
           </div>
           <button
             type="submit"
-            className="px-5 h-11 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-bold transition-colors"
+            className="px-5 h-11 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-bold transition-colors shrink-0"
           >
             Cari
+          </button>
+          <button
+            type="button"
+            disabled={displayedItems.length === 0}
+            onClick={() => {
+              if (displayedItems.length === 0) return;
+              const pick = displayedItems[Math.floor(Math.random() * displayedItems.length)];
+              if (pick) {
+                navigate(`/detail/${pick.type}/${encodeURIComponent(pick.id)}`, {
+                  state: { backTo: '/catalog', poster: pick.poster, seriesTitle: pick.title },
+                });
+              }
+            }}
+            title="Pilih judul acak dari daftar ini"
+            className="px-3.5 h-11 rounded-xl bg-white dark:bg-[#15171F] hover:border-[#E84A18] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0 transition-colors"
+          >
+            <Shuffle className="w-4 h-4 text-[#E84A18]" />
+            <span className="hidden sm:inline">Pilih Acak</span>
           </button>
         </form>
 

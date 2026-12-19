@@ -14,6 +14,7 @@ import {
   Gauge,
   Globe,
   Layers,
+  PictureInPicture2,
   RefreshCw,
   Server,
   SlidersHorizontal,
@@ -60,181 +61,38 @@ import {
   type HlsQualityLevel,
   type ResolutionOption,
 } from '../components/QualitySelectorDrawer';
+import { SubtitleSettingsPanel } from '../components/SubtitleSettingsPanel';
+import { PlayerGestureLayer } from '../components/PlayerGestureLayer';
+import { NextEpisodeCountdownCard, SkipIntroButton } from '../components/NextEpisodeOverlay';
+import { upsertOfflineEpisode } from '../utils/offlineLibrary';
+import {
+  PLAYBACK_SPEEDS,
+  SUBTITLE_FONT_SIZE_MAP,
+  loadPlayerPreferences,
+  resetPlayerPreferences,
+  savePlayerPreferences,
+  type PlayerPreferences,
+  type SubtitleStylePrefs,
+} from '../utils/playerPreferences';
+import {
+  HLS_HARD_CAP_MS,
+  HLS_IDLE_TIMEOUT_MS,
+  MIDROLL_INTERVAL_SECONDS,
+  REBUFFER_SWITCH_THRESHOLD_MS,
+  STREAM_LOAD_TIMEOUT_MS,
+  describeMediaError,
+  detectStreamKind,
+  formatCountdown,
+  getServerKey,
+  is1080pServer,
+  isDirectMp4File,
+  isFrameBlockedHost,
+  isHlsStream,
+  scoreServerQuality,
+  type PlaybackErrorCategory,
+  type PlaybackErrorDetails,
+} from '../utils/streamHelpers';
 import type { EpisodeStreamData, StreamServer, WatchHistoryReward } from '../types';
-
-const MIDROLL_INTERVAL_SECONDS = 120; // Iklan muncul setiap 2 menit untuk user gratis
-const STREAM_LOAD_TIMEOUT_MS = 14_000; // Batas waktu muat MP4/embed sebelum Auto-Switch Source aktif
-const HLS_IDLE_TIMEOUT_MS = 24_000; // Batas diam jaringan HLS (diselaraskan dengan fragLoadingTimeOut 26s)
-const HLS_HARD_CAP_MS = 40_000; // Batas maksimum inisialisasi segmen 1080p sebelum Auto-Switch Source
-const REBUFFER_SWITCH_THRESHOLD_MS = 3_000; // Pindah otomatis ke CDN terdekat jika rebuffering > 3 detik
-
-type PlaybackErrorCategory =
-  | 'episode_fetch'
-  | 'server_resolve'
-  | 'hls_network'
-  | 'hls_media'
-  | 'hls_other'
-  | 'media_element'
-  | 'load_timeout'
-  | 'rebuffering_timeout'
-  | 'iframe_error'
-  | 'blocked_host'
-  | 'unsupported_hls';
-
-interface PlaybackErrorDetails {
-  category: PlaybackErrorCategory;
-  reason: string;
-  serverName?: string;
-  serverQuality?: string;
-  streamType?: 'mp4' | 'hls' | 'embed';
-  sourceUrl?: string;
-  httpStatus?: number;
-  mediaErrorCode?: number;
-  mediaErrorLabel?: string;
-  networkState?: number;
-  readyState?: number;
-  hlsErrorType?: string;
-  hlsErrorDetails?: string;
-  hlsFatal?: boolean;
-  rawError?: unknown;
-}
-
-function getServerKey(srv: Pick<StreamServer, 'name' | 'url' | 'serverId'>, index = 0): string {
-  return `${srv.name || 'server'}::${srv.url || srv.serverId || index}`;
-}
-
-function describeMediaError(err?: MediaError | null): {
-  code: number;
-  label: string;
-  userMessage: string;
-} {
-  const code = err?.code || 0;
-  switch (code) {
-    case 1:
-      return {
-        code,
-        label: 'MEDIA_ERR_ABORTED',
-        userMessage: 'Pemutaran video dibatalkan sebelum selesai dimuat',
-      };
-    case 2:
-      return {
-        code,
-        label: 'MEDIA_ERR_NETWORK',
-        userMessage: 'Koneksi ke server video terputus',
-      };
-    case 3:
-      return {
-        code,
-        label: 'MEDIA_ERR_DECODE',
-        userMessage: 'Stream video korup atau gagal didekode browser',
-      };
-    case 4:
-      return {
-        code,
-        label: 'MEDIA_ERR_SRC_NOT_SUPPORTED',
-        userMessage: 'Format atau sumber stream tidak didukung/tidak ditemukan',
-      };
-    default:
-      return {
-        code,
-        label: 'MEDIA_ERR_UNKNOWN',
-        userMessage: err?.message || 'Terjadi kesalahan pemutaran video',
-      };
-  }
-}
-
-function isFrameBlockedHost(url?: string): boolean {
-  const u = String(url || '').toLowerCase();
-  return (
-    u.includes('youtube.com') ||
-    u.includes('youtu.be') ||
-    u.includes('youtube-nocookie.com') ||
-    u.includes('commondatastorage.googleapis.com/gtv-videos-bucket') ||
-    u.includes('desustream.net') ||
-    u.includes('desustream.com') ||
-    u.includes('desustream.info') ||
-    u.includes('ondesuhd') ||
-    u.includes('odcdn') ||
-    u.includes('blogger.com/video.g') ||
-    u.includes('googlevideo.com/videoplayback') ||
-    // Anti-sandbox movie embeds that throw "can't be embedded in a sandboxed frame"
-    u.includes('vidfast.pro') ||
-    u.includes('vidlink.pro') ||
-    u.includes('moviesapi.to') ||
-    u.includes('vidsrc.sh') ||
-    u.includes('vidsrc.me') ||
-    u.includes('vidsrc.su') ||
-    u.includes('2embed.cc') ||
-    u.includes('2embed.skin') ||
-    u.includes('cinemaos.tech') ||
-    u.includes('vidrock.net') ||
-    u.includes('vidnest.fun') ||
-    u.includes('autoembed.me')
-  );
-}
-
-function isHlsStream(url?: string, streamType?: string): boolean {
-  if (streamType === 'hls') return true;
-  const u = String(url || '').toLowerCase();
-  return /\.m3u8(\?|#|$)/i.test(u) || u.includes('/api/stream/hls-proxy');
-}
-
-function isDirectMp4File(url?: string, streamType?: string): boolean {
-  if (streamType === 'mp4') return true;
-  const u = String(url || '').toLowerCase();
-  return /\.mp4(\?|$)/i.test(u) || u.includes('pixeldrain.com/api/file/');
-}
-
-function detectStreamKind(url?: string, streamType?: string): 'mp4' | 'hls' | 'embed' {
-  if (isHlsStream(url, streamType)) return 'hls';
-  if (isDirectMp4File(url, streamType)) return 'mp4';
-  return 'embed';
-}
-
-function is1080pServer(srv?: Pick<StreamServer, 'name' | 'quality' | 'url'> | null): boolean {
-  if (!srv) return false;
-  const label = `${srv.name || ''} ${srv.quality || ''} ${srv.url || ''}`.toLowerCase();
-  return /\b(1080p?|fhd|full\s*hd|2160p?|4k)\b/i.test(label);
-}
-
-function scoreServerQuality(srv: StreamServer): number {
-  if (!srv.url && !srv.serverId) return -999;
-  if (srv.url && isFrameBlockedHost(srv.url)) return -500;
-  let score = 0;
-
-  // Strongly prioritize 1080p / Full HD streams automatically over lower resolutions
-  const label = `${srv.name || ''} ${srv.quality || ''}`.toLowerCase();
-  if (/\b(2160p?|4k)\b/i.test(label)) score += 340;
-  else if (/\b(1080p?|fhd|full\s*hd)\b/i.test(label)) score += 300;
-  else if (/\b720p?\b/i.test(label) || /\bhd\b/i.test(label)) score += 140;
-  else if (/\b480p?\b/i.test(label)) score += 60;
-  else if (/\b360p?\b/i.test(label)) score += 20;
-  else score += 90;
-
-  // Always prioritize native HTML5 Direct HLS / MP4 (100% sandbox-proof, zero pop-ups) over third-party iframes,
-  // while ranking 1080p Full HD highest within each tier
-  if (srv.url && isHlsStream(srv.url, srv.streamType)) score += 420;
-  else if (srv.url && isDirectMp4File(srv.url, srv.streamType)) score += 400;
-  else if (srv.url) score += 40;
-
-  const u = String(srv.url || '').toLowerCase();
-  if (u.includes('/api/stream/hls-proxy')) score += 40;
-  else if (u.includes('nontongo.win')) score += 30;
-  else if (u.includes('111movies.net')) score += 26;
-  else if (u.includes('2embed.stream')) score += 22;
-  else if (u.includes('odysee.com')) score += 24;
-  else if (u.includes('dailymotion.com')) score += 22;
-  else if (u.includes('ok.ru')) score += 20;
-  else if (u.includes('filedon') || u.includes('morencius') || u.includes('vidhide')) score += 18;
-
-  return score;
-}
-
-function formatCountdown(totalSeconds: number): string {
-  const m = Math.floor(Math.max(0, totalSeconds) / 60);
-  const s = Math.max(0, totalSeconds) % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
 
 export function WatchPage() {
   const { type = 'donghua', episodeId = '' } = useParams();
@@ -325,6 +183,22 @@ export function WatchPage() {
   const [adUnlocked, setAdUnlocked] = useState(isPremium || alreadyUnlockedByNav);
   const [nextAdSeconds, setNextAdSeconds] = useState(MIDROLL_INTERVAL_SECONDS);
   const [reward, setReward] = useState<WatchHistoryReward | null>(null);
+  const [playerPrefs, setPlayerPrefs] = useState<PlayerPreferences>(() => loadPlayerPreferences());
+  const [subtitlePanelOpen, setSubtitlePanelOpen] = useState(false);
+  const [playerBrightness, setPlayerBrightness] = useState(1);
+  const [probingLatency, setProbingLatency] = useState(false);
+  const [showSkipIntro, setShowSkipIntro] = useState(false);
+  const [nextEpCountdown, setNextEpCountdown] = useState<number | null>(null);
+  const [dualCueText, setDualCueText] = useState<{ primary: string; secondary: string }>({
+    primary: '',
+    secondary: '',
+  });
+  const [watchPartyVideoTime, setWatchPartyVideoTime] = useState(0);
+  const [watchPartyIsPlaying, setWatchPartyIsPlaying] = useState(true);
+  const introAutoSkippedRef = useRef(false);
+  const nextEpCancelledRef = useRef(false);
+  const pipSupported =
+    typeof document !== 'undefined' && Boolean(document.pictureInPictureEnabled);
 
   // Refs for stale-closure-safe error logging and Auto-Switch Source coordination
   const streamRef = useRef<EpisodeStreamData | null>(null);
@@ -539,6 +413,11 @@ export function WatchPage() {
     activeServerKeyRef.current = '';
     autoSwitchInProgressRef.current = false;
     playbackReadyRef.current = false;
+    introAutoSkippedRef.current = false;
+    nextEpCancelledRef.current = false;
+    setShowSkipIntro(false);
+    setNextEpCountdown(null);
+    setDualCueText({ primary: '', secondary: '' });
 
     const tryAlternativeCdnBootstrap = async (reasonText: string, existingEp?: EpisodeStreamData) => {
       try {
@@ -1576,6 +1455,44 @@ export function WatchPage() {
         ? 100
         : Math.min(99, Math.max(1, Math.round((currentTime / duration) * 100)));
 
+      setWatchPartyVideoTime(Math.floor(currentTime));
+      setWatchPartyIsPlaying(!videoEl.paused && !videoEl.ended);
+
+      // Smart Intro skip button & auto-skip logic (series episodes only)
+      if (stream.type !== 'movie' && duration > playerPrefs.introSkipSeconds + 45) {
+        if (currentTime >= 3 && currentTime < playerPrefs.introSkipSeconds) {
+          if (playerPrefs.autoSkipIntro && !introAutoSkippedRef.current) {
+            introAutoSkippedRef.current = true;
+            try {
+              videoEl.currentTime = playerPrefs.introSkipSeconds;
+              setAutoSwitchNotice(`Auto-Skip Intro (+${playerPrefs.introSkipSeconds}d)`);
+            } catch {
+              // ignore seek failure
+            }
+            setShowSkipIntro(false);
+          } else {
+            setShowSkipIntro(true);
+          }
+        } else {
+          setShowSkipIntro(false);
+        }
+      } else {
+        setShowSkipIntro(false);
+      }
+
+      // Smart Outro / Next-Episode Autoplay countdown
+      if (stream.nextEpisode && !nextEpCancelledRef.current) {
+        const remaining = duration - currentTime;
+        const shouldTriggerOutro =
+          playerPrefs.autoSkipOutro &&
+          duration > playerPrefs.outroThresholdSeconds + 90 &&
+          remaining > 1 &&
+          remaining <= playerPrefs.outroThresholdSeconds;
+        if ((completed && playerPrefs.autoPlayNext) || shouldTriggerOutro) {
+          setNextEpCountdown((prev) => (prev === null ? playerPrefs.nextEpisodeCountdownSec : prev));
+        }
+      }
+
       updateWatchProgress({
         id: stream.seriesId || episodeId,
         type: stream.type,
@@ -1589,7 +1506,20 @@ export function WatchPage() {
         durationSec: Number.isFinite(duration) && duration > 0 ? Math.floor(duration) : undefined,
       });
     },
-    [adUnlocked, episodeId, navState?.poster, navState?.seriesTitle, stream, updateWatchProgress]
+    [
+      adUnlocked,
+      episodeId,
+      navState?.poster,
+      navState?.seriesTitle,
+      playerPrefs.autoPlayNext,
+      playerPrefs.autoSkipIntro,
+      playerPrefs.autoSkipOutro,
+      playerPrefs.introSkipSeconds,
+      playerPrefs.nextEpisodeCountdownSec,
+      playerPrefs.outroThresholdSeconds,
+      stream,
+      updateWatchProgress,
+    ]
   );
 
   const handleNativeVideoError = (e: React.SyntheticEvent<HTMLVideoElement>) => {
@@ -2142,6 +2072,24 @@ export function WatchPage() {
       setOfflineTargetSegments(progress.totalTargetSegments);
       if (progress.done) {
         setOfflineCaching(false);
+        const cur = streamRef.current;
+        if (progress.manifestCached && cur) {
+          upsertOfflineEpisode({
+            episodeId: cur.episodeId || episodeId,
+            seriesId: cur.seriesId || episodeId,
+            type: cur.type,
+            seriesTitle: cur.seriesTitle || navState?.seriesTitle || cur.title,
+            episodeTitle: cur.title,
+            episodeNumber: cur.episodeNumber || '1',
+            poster: cur.poster || navState?.poster || '',
+            manifestUrl: resolved,
+            cachedSegments: progress.cachedSegments,
+            totalTargetSegments: progress.totalTargetSegments,
+            qualityLabel: activeServerQualityRef.current || undefined,
+            serverName: activeServerNameRef.current || undefined,
+            savedAt: new Date().toISOString(),
+          });
+        }
       }
     });
 
@@ -2149,12 +2097,30 @@ export function WatchPage() {
       mounted = false;
       unsubscribe();
     };
-  }, [activeUrl, useHlsEngine]);
+  }, [activeUrl, useHlsEngine, episodeId, navState?.poster, navState?.seriesTitle]);
 
   const handleSaveStreamOffline = async () => {
     if (!activeUrl || !useHlsEngine || offlineCaching) return;
     setOfflineCaching(true);
     const resolved = resolveApiUrl(activeUrl);
+    const cur = streamRef.current;
+    if (cur) {
+      upsertOfflineEpisode({
+        episodeId: cur.episodeId || episodeId,
+        seriesId: cur.seriesId || episodeId,
+        type: cur.type,
+        seriesTitle: cur.seriesTitle || navState?.seriesTitle || cur.title,
+        episodeTitle: cur.title,
+        episodeNumber: cur.episodeNumber || '1',
+        poster: cur.poster || navState?.poster || '',
+        manifestUrl: resolved,
+        cachedSegments: offlineCachedSegments,
+        totalTargetSegments: 20,
+        qualityLabel: activeServerQualityRef.current || undefined,
+        serverName: activeServerNameRef.current || undefined,
+        savedAt: new Date().toISOString(),
+      });
+    }
     const sent = await precacheStreamForOffline({
       manifestUrl: resolved,
       episodeApiUrl: `/api/stream/episode/${type}/${encodeURIComponent(episodeId)}`,
@@ -2165,25 +2131,182 @@ export function WatchPage() {
       setOfflineCaching(false);
       setAutoSwitchNotice('Service Worker belum aktif. Muat ulang halaman sekali untuk mengaktifkan cache offline.');
     } else {
-      setAutoSwitchNotice('Menyimpan manifes stream & segmen ke cache offline...');
+      setAutoSwitchNotice('Menyimpan manifes stream & segmen ke Library Offline...');
     }
   };
 
-  // Dynamically toggle active subtitle track on native <video> without restarting playback
+  // Player preference updaters
+  const handleUpdatePlayerPrefs = useCallback((patch: Partial<PlayerPreferences>) => {
+    setPlayerPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      savePlayerPreferences(next);
+      return next;
+    });
+  }, []);
+
+  const handleUpdateSubtitleStyle = useCallback((patch: Partial<SubtitleStylePrefs>) => {
+    setPlayerPrefs((prev) => {
+      const next = {
+        ...prev,
+        subtitleStyle: { ...prev.subtitleStyle, ...patch },
+      };
+      savePlayerPreferences(next);
+      return next;
+    });
+  }, []);
+
+  const handleResetPlayerPrefs = useCallback(() => {
+    setPlayerPrefs(resetPlayerPreferences());
+  }, []);
+
+  // Apply playback rate to native video
   useEffect(() => {
     const videoEl = videoRef.current;
     if (!videoEl || !useNativeVideoTag) return;
-    const applyTrackMode = () => {
-      const tracks = videoEl.textTracks;
-      for (let i = 0; i < tracks.length; i++) {
-        const track = tracks[i];
-        track.mode = subLang !== 'off' && track.language === subLang ? 'showing' : 'hidden';
-      }
-    };
-    applyTrackMode();
-    const timer = window.setTimeout(applyTrackMode, 400);
+    try {
+      videoEl.playbackRate = playerPrefs.playbackRate;
+    } catch {
+      // ignore unsupported rate
+    }
+  }, [playerPrefs.playbackRate, activeUrl, useNativeVideoTag]);
+
+  // Countdown timer for next-episode autoplay
+  useEffect(() => {
+    if (nextEpCountdown === null || !stream?.nextEpisode) return;
+    if (nextEpCountdown <= 0) {
+      const targetId = stream.nextEpisode.episodeId;
+      setNextEpCountdown(null);
+      handleSwitchEpisode(targetId);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setNextEpCountdown((c) => (c !== null ? c - 1 : null));
+    }, 1000);
     return () => window.clearTimeout(timer);
-  }, [subLang, activeUrl, useNativeVideoTag, stream?.subtitles]);
+  }, [nextEpCountdown, stream?.nextEpisode]);
+
+  const handleSkipIntro = () => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    introAutoSkippedRef.current = true;
+    try {
+      videoEl.currentTime = Math.min(
+        Number.isFinite(videoEl.duration) ? Math.max(0, videoEl.duration - 5) : playerPrefs.introSkipSeconds,
+        playerPrefs.introSkipSeconds
+      );
+    } catch {
+      // ignore seek failure
+    }
+    setShowSkipIntro(false);
+  };
+
+  const handleTogglePiP = async () => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !pipSupported) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else {
+        await videoEl.requestPictureInPicture();
+      }
+    } catch {
+      setAutoSwitchNotice('Mode Picture-in-Picture belum tersedia untuk video ini.');
+    }
+  };
+
+  const handleProbeServerLatency = useCallback(async () => {
+    const list = (streamRef.current?.servers || []).filter((s) => s.url && !isFrameBlockedHost(s.url));
+    if (list.length === 0 || probingLatency) return;
+    setProbingLatency(true);
+    try {
+      const targets = list.slice(0, 8).map((s) => ({ name: s.name, url: s.url! }));
+      const t0 = performance.now();
+      const resp = await fetch('/api/stream/cdn-probe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targets }),
+      });
+      recordRttSample(performance.now() - t0, 'CDN Probe');
+      const json = await resp.json().catch(() => null);
+      if (Array.isArray(json?.results)) {
+        setCdnProbes(json.results);
+      }
+    } catch {
+      // ignore probe failure
+    } finally {
+      setProbingLatency(false);
+    }
+  }, [probingLatency, recordRttSample]);
+
+  // Styled & Dual Subtitle Cue Sync for native <video>
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !useNativeVideoTag || subLang === 'off') {
+      setDualCueText({ primary: '', secondary: '' });
+      return;
+    }
+
+    const extractCueText = (track: TextTrack | undefined): string => {
+      if (!track || !track.activeCues || track.activeCues.length === 0) return '';
+      const texts: string[] = [];
+      for (let i = 0; i < track.activeCues.length; i++) {
+        const cue = track.activeCues[i] as VTTCue;
+        if (cue?.text) {
+          texts.push(String(cue.text).replace(/<[^>]+>/g, '').trim());
+        }
+      }
+      return texts.filter(Boolean).join(' ');
+    };
+
+    const listeners: Array<() => void> = [];
+    const bindTracks = () => {
+      const tracks = videoEl.textTracks;
+      const secondaryLang = playerPrefs.subtitleStyle.dualEnabled
+        ? playerPrefs.subtitleStyle.secondaryLang
+        : '';
+
+      const updateCues = () => {
+        let pTrack: TextTrack | undefined;
+        let sTrack: TextTrack | undefined;
+        for (let i = 0; i < tracks.length; i++) {
+          const tr = tracks[i];
+          if (tr.language === subLang) pTrack = tr;
+          else if (secondaryLang && tr.language === secondaryLang) sTrack = tr;
+        }
+        setDualCueText({
+          primary: extractCueText(pTrack),
+          secondary: secondaryLang ? extractCueText(sTrack) : '',
+        });
+      };
+
+      for (let i = 0; i < tracks.length; i++) {
+        const tr = tracks[i];
+        // Keep tracks 'hidden' so cues stay active for our custom styled/dual overlay without double browser rendering
+        tr.mode =
+          tr.language === subLang || (secondaryLang && tr.language === secondaryLang)
+            ? 'hidden'
+            : 'disabled';
+        const handler = () => updateCues();
+        tr.addEventListener('cuechange', handler);
+        listeners.push(() => tr.removeEventListener('cuechange', handler));
+      }
+      updateCues();
+    };
+
+    bindTracks();
+    const timer = window.setTimeout(bindTracks, 450);
+    return () => {
+      window.clearTimeout(timer);
+      for (const off of listeners) off();
+    };
+  }, [
+    subLang,
+    activeUrl,
+    useNativeVideoTag,
+    stream?.subtitles,
+    playerPrefs.subtitleStyle.dualEnabled,
+    playerPrefs.subtitleStyle.secondaryLang,
+  ]);
 
   const activeSubObj = APP_LANGUAGES.find((l) => l.code === subLang);
   const isFullHdActive = is1080pServer({
@@ -2394,65 +2517,155 @@ export function WatchPage() {
                   </div>
                 </div>
               ) : activeUrl && useNativeVideoTag ? (
-                <video
-                  ref={videoRef}
-                  key={activeUrl}
-                  src={useHlsEngine ? undefined : resolveApiUrl(activeUrl)}
-                  poster={
-                    stream?.poster
-                      ? resolveFallbackPosterUrl(
-                          stream.poster,
-                          0,
-                          stream.seriesTitle || stream.title,
-                          stream.episodeId || episodeId,
-                          stream.type
-                        )
+                <div
+                  className="relative w-full h-full bg-black"
+                  style={
+                    playerBrightness !== 1
+                      ? { filter: `brightness(${playerBrightness})` }
                       : undefined
                   }
-                  controls
-                  playsInline
-                  autoPlay
-                  crossOrigin="anonymous"
-                  onLoadedMetadata={handleNativeVideoReady}
-                  onCanPlay={handleNativeVideoReady}
-                  onPlaying={handleNativeVideoReady}
-                  onTimeUpdate={() => syncVideoPlaybackProgress(false, false)}
-                  onPause={() => {
-                    clearRebufferingState();
-                    syncVideoPlaybackProgress(true, false);
-                  }}
-                  onEnded={() => {
-                    clearRebufferingState();
-                    syncVideoPlaybackProgress(true, true);
-                  }}
-                  onWaiting={() => markRebufferingStart('video waiting event')}
-                  onStalled={() => markRebufferingStart('video stalled event')}
-                  onError={useHlsEngine && Hls.isSupported() ? undefined : handleNativeVideoError}
-                  className="w-full h-full object-contain bg-black"
                 >
-                  {subLang !== 'off' &&
-                    APP_LANGUAGES.map((l) => {
-                      const realSub = stream?.subtitles?.find((s) => s.lang === l.code);
-                      return (
-                        <track
-                          key={`${l.code}-${realSub ? 'real' : 'gen'}`}
-                          kind="subtitles"
-                          srcLang={l.code}
-                          label={l.subLabel}
-                          default={subLang === l.code}
-                          src={
-                            realSub
-                              ? resolveApiUrl(realSub.url)
-                              : buildWebVttDataUrl(
-                                  l.code,
-                                  stream?.seriesTitle || stream?.title || 'ZoneStream',
-                                  stream?.episodeNumber || '1'
-                                )
-                          }
-                        />
-                      );
-                    })}
-                </video>
+                  <video
+                    ref={videoRef}
+                    key={activeUrl}
+                    src={useHlsEngine ? undefined : resolveApiUrl(activeUrl)}
+                    poster={
+                      stream?.poster
+                        ? resolveFallbackPosterUrl(
+                            stream.poster,
+                            0,
+                            stream.seriesTitle || stream.title,
+                            stream.episodeId || episodeId,
+                            stream.type
+                          )
+                        : undefined
+                    }
+                    controls
+                    playsInline
+                    autoPlay
+                    crossOrigin="anonymous"
+                    onLoadedMetadata={handleNativeVideoReady}
+                    onCanPlay={handleNativeVideoReady}
+                    onPlaying={() => {
+                      setWatchPartyIsPlaying(true);
+                      handleNativeVideoReady();
+                    }}
+                    onTimeUpdate={() => syncVideoPlaybackProgress(false, false)}
+                    onPause={() => {
+                      setWatchPartyIsPlaying(false);
+                      clearRebufferingState();
+                      syncVideoPlaybackProgress(true, false);
+                    }}
+                    onEnded={() => {
+                      setWatchPartyIsPlaying(false);
+                      clearRebufferingState();
+                      syncVideoPlaybackProgress(true, true);
+                    }}
+                    onWaiting={() => markRebufferingStart('video waiting event')}
+                    onStalled={() => markRebufferingStart('video stalled event')}
+                    onError={useHlsEngine && Hls.isSupported() ? undefined : handleNativeVideoError}
+                    className="w-full h-full object-contain bg-black"
+                  >
+                    {subLang !== 'off' &&
+                      APP_LANGUAGES.map((l) => {
+                        const realSub = stream?.subtitles?.find((s) => s.lang === l.code);
+                        return (
+                          <track
+                            key={`${l.code}-${realSub ? 'real' : 'gen'}`}
+                            kind="subtitles"
+                            srcLang={l.code}
+                            label={l.subLabel}
+                            default={subLang === l.code}
+                            src={
+                              realSub
+                                ? resolveApiUrl(realSub.url)
+                                : buildWebVttDataUrl(
+                                    l.code,
+                                    stream?.seriesTitle || stream?.title || 'ZoneStream',
+                                    stream?.episodeNumber || '1'
+                                  )
+                            }
+                          />
+                        );
+                      })}
+                  </video>
+
+                  {/* Custom Styled & Dual Subtitle Overlay */}
+                  {subLang !== 'off' && (dualCueText.primary || dualCueText.secondary) && (
+                    <div
+                      aria-live="polite"
+                      className="absolute inset-x-4 z-[15] pointer-events-none flex flex-col items-center gap-1 text-center"
+                      style={{ bottom: `${playerPrefs.subtitleStyle.bottomOffsetPx}px` }}
+                    >
+                      {dualCueText.primary && (
+                        <span
+                          className="px-2.5 py-0.5 rounded-md font-semibold leading-snug max-w-[92%]"
+                          style={{
+                            fontSize: SUBTITLE_FONT_SIZE_MAP[playerPrefs.subtitleStyle.fontSize].cssPx,
+                            color: playerPrefs.subtitleStyle.color,
+                            backgroundColor: `rgba(0, 0, 0, ${playerPrefs.subtitleStyle.bgOpacity / 100})`,
+                            textShadow: '0 1px 3px rgba(0,0,0,0.95)',
+                          }}
+                        >
+                          {dualCueText.primary}
+                        </span>
+                      )}
+                      {playerPrefs.subtitleStyle.dualEnabled &&
+                        dualCueText.secondary &&
+                        playerPrefs.subtitleStyle.secondaryLang !== subLang && (
+                          <span
+                            className="px-2 py-0.5 rounded-md font-medium leading-snug max-w-[90%] opacity-95"
+                            style={{
+                              fontSize: `calc(${SUBTITLE_FONT_SIZE_MAP[playerPrefs.subtitleStyle.fontSize].cssPx} * 0.82)`,
+                              color: '#E2E8F0',
+                              backgroundColor: `rgba(0, 0, 0, ${Math.max(20, playerPrefs.subtitleStyle.bgOpacity - 10) / 100})`,
+                              textShadow: '0 1px 2px rgba(0,0,0,0.95)',
+                            }}
+                          >
+                            {dualCueText.secondary}
+                          </span>
+                        )}
+                    </div>
+                  )}
+
+                  {/* Mobile Touch Gesture Overlay (double-tap ±10s, vertical swipe brightness/volume) */}
+                  <PlayerGestureLayer
+                    videoRef={videoRef}
+                    brightness={playerBrightness}
+                    onChangeBrightness={setPlayerBrightness}
+                    disabled={!adUnlocked || loading || switchingMirror}
+                  />
+
+                  {/* Skip Intro Button */}
+                  <SkipIntroButton
+                    visible={adUnlocked && !loading && showSkipIntro && nextEpCountdown === null}
+                    skipSeconds={playerPrefs.introSkipSeconds}
+                    onSkip={handleSkipIntro}
+                  />
+
+                  {/* Next Episode Autoplay Countdown */}
+                  {stream?.nextEpisode && (
+                    <NextEpisodeCountdownCard
+                      visible={nextEpCountdown !== null}
+                      nextTitle={stream.nextEpisode.title}
+                      nextNumber={
+                        stream.episodesList?.find(
+                          (e) => e.episodeId === stream.nextEpisode?.episodeId
+                        )?.episodeNumber
+                      }
+                      countdown={nextEpCountdown ?? 0}
+                      onPlayNow={() => {
+                        const targetId = stream.nextEpisode!.episodeId;
+                        setNextEpCountdown(null);
+                        handleSwitchEpisode(targetId);
+                      }}
+                      onCancel={() => {
+                        nextEpCancelledRef.current = true;
+                        setNextEpCountdown(null);
+                      }}
+                    />
+                  )}
+                </div>
               ) : activeUrl ? (
                 <iframe
                   key={activeUrl}
@@ -2662,6 +2875,38 @@ export function WatchPage() {
                         <span>{fetchingMirrorSource ? 'Mencari CDN...' : 'Mirror Source'}</span>
                       </button>
 
+                      {useNativeVideoTag && (
+                        <>
+                          <select
+                            aria-label="Kecepatan Putar"
+                            value={playerPrefs.playbackRate}
+                            onChange={(e) =>
+                              handleUpdatePlayerPrefs({ playbackRate: Number(e.target.value) })
+                            }
+                            className="min-h-[44px] px-2.5 rounded-xl bg-slate-100 dark:bg-[#1B1E26] border border-slate-200 dark:border-white/10 text-xs font-bold font-mono-tabular text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18] shrink-0"
+                          >
+                            {PLAYBACK_SPEEDS.map((spd) => (
+                              <option key={spd} value={spd}>
+                                {spd}x
+                              </option>
+                            ))}
+                          </select>
+
+                          {pipSupported && (
+                            <button
+                              type="button"
+                              onClick={() => void handleTogglePiP()}
+                              title="Picture-in-Picture"
+                              aria-label="Aktifkan Picture-in-Picture"
+                              className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#1B1E26] dark:hover:bg-[#242834] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                            >
+                              <PictureInPicture2 className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">PiP</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+
                       {useHlsEngine && (
                         <button
                           type="button"
@@ -2762,6 +3007,14 @@ export function WatchPage() {
                     >
                       <Globe className="w-3 h-3" />
                       <span>{t.subOff}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSubtitlePanelOpen(true)}
+                      className="min-h-[40px] px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 bg-[#E84A18]/12 hover:bg-[#E84A18]/20 text-[#E84A18] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <SlidersHorizontal className="w-3 h-3" />
+                      <span>Gaya &amp; Skip</span>
                     </button>
                   </div>
                 </div>
@@ -2963,6 +3216,21 @@ export function WatchPage() {
               roomId={customRoomId}
               isOpen={showWatchParty}
               onClose={() => setShowWatchParty(false)}
+              currentTimeSeconds={watchPartyVideoTime}
+              isPlayingVideo={watchPartyIsPlaying}
+              onRemoteSync={({ isPlaying, currentTime }) => {
+                const videoEl = videoRef.current;
+                if (!videoEl || !useNativeVideoTag) return;
+                try {
+                  if (Math.abs(videoEl.currentTime - currentTime) > 3) {
+                    videoEl.currentTime = currentTime;
+                  }
+                  if (isPlaying) void videoEl.play().catch(() => {});
+                  else videoEl.pause();
+                } catch {
+                  // ignore sync failure
+                }
+              }}
             />
           )}
         </div>
@@ -2997,6 +3265,22 @@ export function WatchPage() {
           })
         }
         onCycleMirror={() => void handleCycleMirror()}
+        cdnProbes={cdnProbes}
+        streamRttMs={streamRttMs}
+        probingLatency={probingLatency}
+        onProbeLatency={() => void handleProbeServerLatency()}
+      />
+
+      {/* Subtitle Styling, Dual Subtitles & Auto-Skip Settings Panel */}
+      <SubtitleSettingsPanel
+        open={subtitlePanelOpen}
+        onClose={() => setSubtitlePanelOpen(false)}
+        primaryLang={subLang}
+        onChangePrimaryLang={(code) => changeSubtitle(code as typeof subLang)}
+        prefs={playerPrefs}
+        onUpdatePrefs={handleUpdatePlayerPrefs}
+        onUpdateSubtitleStyle={handleUpdateSubtitleStyle}
+        onResetDefaults={handleResetPlayerPrefs}
       />
 
       {/* Watch Ads Modal (10s timer + Clean 300x250) on initial start and every 2 minutes for free users */}

@@ -373,24 +373,25 @@ export const WatchPartySidebar: React.FC<WatchPartySidebarProps> = ({
       <div className="px-3.5 py-3 bg-gradient-to-r from-[#1A1D29] to-[#23192D] border-b border-white/10">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
             <div className="min-w-0">
               <h4 className="text-xs font-extrabold text-white flex items-center gap-1.5">
                 <Radio className="w-3.5 h-3.5 text-rose-400" />
-                <span>Nobar Live (Watch Party)</span>
+                <span>Nobar Live</span>
               </h4>
               <p className="text-[10px] text-slate-400 truncate max-w-[180px]">{seriesTitle}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-extrabold">
-              {onlineCount} Online
+            <span className="text-[11px] font-bold text-emerald-300 font-mono-tabular">
+              {onlineCount} online
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              aria-label="Tutup Watch Party"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>

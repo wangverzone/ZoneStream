@@ -1696,4 +1696,229 @@ router.post('/chest/open', requireAuth, async (req: AuthenticatedRequest, res) =
   }
 });
 
+// ============================================================================
+// ARENA KUIS: REWARD KOIN, EXP, STREAK HARIAN & PAPAN PERINGKAT
+// ============================================================================
+
+interface QuizUserRecord {
+  uid: string;
+  username: string;
+  name: string;
+  photoUrl: string;
+  activeBorder?: string;
+  role?: 'member' | 'founder';
+  totalScore: number;
+  bestScore: number;
+  runsCount: number;
+  perfectRuns: number;
+  streak: number;
+  lastPlayedDate: string;
+  rewardedTodayCount: number;
+  rewardedDate: string;
+  updatedAt: string;
+}
+
+const QUIZ_DAILY_REWARD_LIMIT = 3;
+const QUIZ_MAX_POINTS_PER_RUN = 1600;
+
+async function getQuizRecordsMap(): Promise<Record<string, QuizUserRecord>> {
+  return loadKV<Record<string, QuizUserRecord>>(
+    'arena_quiz_records_v1',
+    'arena-quiz-records-v1.json',
+    {}
+  );
+}
+
+router.get('/quiz/status', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const uid = req.authUser!.uid;
+    const todayStr = getJakartaDateString(0);
+    const records = await getQuizRecordsMap();
+    const rec = records[uid];
+    const rewardedToday = rec && rec.rewardedDate === todayStr ? rec.rewardedTodayCount : 0;
+    const remainingRewards = Math.max(0, QUIZ_DAILY_REWARD_LIMIT - rewardedToday);
+    return res.json({
+      ok: true,
+      today: todayStr,
+      streak: rec?.streak || 0,
+      bestScore: rec?.bestScore || 0,
+      totalScore: rec?.totalScore || 0,
+      runsCount: rec?.runsCount || 0,
+      rewardedToday,
+      remainingRewards,
+      dailyLimit: QUIZ_DAILY_REWARD_LIMIT,
+    });
+  } catch (err) {
+    console.error('[Quiz Status Error]', err);
+    return res.status(500).json({ error: 'Gagal memuat status Arena Kuis.' });
+  }
+});
+
+router.get('/quiz/leaderboard', async (_req, res) => {
+  try {
+    const records = await getQuizRecordsMap();
+    const entries = Object.values(records)
+      .filter((r) => r && r.totalScore > 0)
+      .sort(
+        (a, b) =>
+          b.totalScore - a.totalScore ||
+          b.bestScore - a.bestScore ||
+          b.streak - a.streak
+      )
+      .slice(0, 30)
+      .map((r, index) => ({
+        rank: index + 1,
+        uid: r.uid,
+        username: r.username,
+        name: r.name,
+        photoUrl: r.photoUrl,
+        activeBorder: r.activeBorder || 'classic',
+        role: r.role || 'member',
+        totalScore: r.totalScore,
+        bestScore: r.bestScore,
+        runsCount: r.runsCount,
+        perfectRuns: r.perfectRuns,
+        streak: r.streak,
+        updatedAt: r.updatedAt,
+      }));
+
+    return res.json({ ok: true, leaderboard: entries });
+  } catch (err) {
+    console.error('[Quiz Leaderboard Error]', err);
+    return res.status(500).json({ error: 'Gagal memuat papan peringkat kuis.' });
+  }
+});
+
+router.post('/quiz/submit', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const uid = req.authUser!.uid;
+    const rawCorrect = Math.floor(Number(req.body?.correctCount) || 0);
+    const rawTotal = Math.floor(Number(req.body?.totalQuestions) || 0);
+    const category = String(req.body?.category || 'Semua').trim().slice(0, 40);
+
+    if (rawTotal <= 0 || rawTotal > 40 || rawCorrect < 0 || rawCorrect > rawTotal) {
+      return res.status(400).json({ error: 'Data skor kuis tidak valid.' });
+    }
+
+    const user = await findUserByUid(uid);
+    if (!user) {
+      return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    }
+
+    const pub = sanitizeUser(user);
+    const todayStr = getJakartaDateString(0);
+    const yesterdayStr = getJakartaDateString(-1);
+    const scorePoints = Math.min(QUIZ_MAX_POINTS_PER_RUN, rawCorrect * 50);
+    const isPerfect = rawCorrect === rawTotal && rawTotal >= 4;
+
+    const records = await getQuizRecordsMap();
+    const prev = records[uid];
+    const nextStreak = !prev
+      ? 1
+      : prev.lastPlayedDate === todayStr
+      ? Math.max(1, prev.streak)
+      : prev.lastPlayedDate === yesterdayStr
+      ? prev.streak + 1
+      : 1;
+
+    const rewardedToday =
+      prev && prev.rewardedDate === todayStr ? prev.rewardedTodayCount : 0;
+    const eligibleForReward = rewardedToday < QUIZ_DAILY_REWARD_LIMIT && rawCorrect > 0;
+
+    let coinsAwarded = 0;
+    let expAwarded = 0;
+    let levelUp = false;
+    let newLevel = user.level || 1;
+    let sanitized = pub;
+
+    if (eligibleForReward) {
+      const perfectBonusCoins = isPerfect ? 25 : 0;
+      const perfectBonusExp = isPerfect ? 40 : 0;
+      const streakBonusCoins = Math.min(30, Math.max(0, (nextStreak - 1) * 5));
+      coinsAwarded = Math.min(180, rawCorrect * 10 + perfectBonusCoins + streakBonusCoins);
+      expAwarded = Math.min(320, rawCorrect * 18 + perfectBonusExp);
+
+      const expProgression = applyExpAndLevelRewards(user, expAwarded);
+      const totalCoinsAdded = coinsAwarded + expProgression.coinsGained;
+      const nextCoins =
+        user.role === 'founder'
+          ? Math.max(50000, (user.coins ?? 50000) + totalCoinsAdded)
+          : Math.max(0, (user.coins ?? 0) + totalCoinsAdded);
+      const nextTotalEarned =
+        user.role === 'founder'
+          ? Math.max(nextCoins, (user.totalCoinsEarned ?? 50000) + totalCoinsAdded)
+          : Math.max(nextCoins, (user.totalCoinsEarned ?? 0) + totalCoinsAdded);
+
+      const updatedUser = await updateUserByUid(uid, (u) => ({
+        ...u,
+        level: expProgression.nextLevel,
+        exp: expProgression.nextExp,
+        coins: nextCoins,
+        totalCoinsEarned: nextTotalEarned,
+      }));
+      sanitized = sanitizeUser(updatedUser || user);
+      levelUp = expProgression.levelUp;
+      newLevel = expProgression.nextLevel;
+
+      await recordCoinLedgerEntry({
+        uid,
+        type: 'daily_checkin',
+        amount: totalCoinsAdded,
+        balanceAfter: nextCoins,
+        requestId: `quiz_${todayStr}_${rewardedToday + 1}_${uid}`,
+        note: `Hadiah Arena Kuis (${category}, ${rawCorrect}/${rawTotal} benar)`,
+      });
+    }
+
+    records[uid] = {
+      uid,
+      username: pub.username,
+      name: pub.name,
+      photoUrl: pub.photoUrl || '',
+      activeBorder: pub.activeBorder || 'classic',
+      role: pub.role,
+      totalScore: (prev?.totalScore || 0) + scorePoints,
+      bestScore: Math.max(prev?.bestScore || 0, scorePoints),
+      runsCount: (prev?.runsCount || 0) + 1,
+      perfectRuns: (prev?.perfectRuns || 0) + (isPerfect ? 1 : 0),
+      streak: nextStreak,
+      lastPlayedDate: todayStr,
+      rewardedTodayCount: eligibleForReward ? rewardedToday + 1 : rewardedToday,
+      rewardedDate: todayStr,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveKV('arena_quiz_records_v1', 'arena-quiz-records-v1.json', records);
+
+    const remainingRewards = Math.max(
+      0,
+      QUIZ_DAILY_REWARD_LIMIT - records[uid].rewardedTodayCount
+    );
+
+    return res.json({
+      ok: true,
+      scorePoints,
+      isPerfect,
+      streak: nextStreak,
+      bestScore: records[uid].bestScore,
+      totalScore: records[uid].totalScore,
+      rewardGranted: eligibleForReward,
+      coinsAwarded,
+      expAwarded,
+      levelUp,
+      newLevel,
+      remainingRewards,
+      dailyLimit: QUIZ_DAILY_REWARD_LIMIT,
+      message: eligibleForReward
+        ? `Hadiah Arena Kuis diklaim: +${coinsAwarded} Koin & +${expAwarded} EXP! Streak hari ini: ${nextStreak} hari.`
+        : rawCorrect === 0
+        ? 'Belum ada jawaban benar. Coba lagi untuk mendapatkan Koin & EXP!'
+        : `Kuota hadiah harian (${QUIZ_DAILY_REWARD_LIMIT}x) sudah tercapai, tetapi skormu tetap tercatat di Peringkat Kuis!`,
+      user: sanitized,
+    });
+  } catch (err) {
+    console.error('[Quiz Submit Error]', err);
+    return res.status(500).json({ error: 'Gagal menyimpan hasil kuis.' });
+  }
+});
+
 export default router;

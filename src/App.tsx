@@ -42,6 +42,9 @@ const ChatPage = lazy(() =>
 const LeaderboardPage = lazy(() =>
   import('./pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage }))
 );
+const QuizPage = lazy(() =>
+  import('./pages/QuizPage').then((m) => ({ default: m.QuizPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -83,6 +86,7 @@ export default function App() {
                   <Route path="/profile/edit" element={<PageTransition><EditProfilePage /></PageTransition>} />
                   <Route path="/detail/:type/:id" element={<PageTransition><DetailPage /></PageTransition>} />
                   <Route path="/watch/:type/:episodeId" element={<PageTransition><WatchPage /></PageTransition>} />
+                  <Route path="/quiz" element={<PageTransition><QuizPage /></PageTransition>} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Suspense>

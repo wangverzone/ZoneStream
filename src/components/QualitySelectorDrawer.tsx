@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import type { CdnLatencyProbeResult } from './StreamDiagnosticsOverlay';
 import type { StreamServer } from '../types';
 
 export interface HlsQualityLevel {
@@ -59,6 +60,10 @@ interface QualitySelectorDrawerProps {
   onSelectServer: (srv: StreamServer, index: number) => void;
   onFetchMirrorSource: () => void;
   onCycleMirror: () => void;
+  cdnProbes?: CdnLatencyProbeResult[];
+  streamRttMs?: number | null;
+  probingLatency?: boolean;
+  onProbeLatency?: () => void;
 }
 
 const STANDARD_TIERS: Array<{ value: ResolutionOption; label: string; hint: string; targetH: number }> = [
@@ -99,6 +104,10 @@ export function QualitySelectorDrawer({
   onSelectServer,
   onFetchMirrorSource,
   onCycleMirror,
+  cdnProbes = [],
+  streamRttMs = null,
+  probingLatency = false,
+  onProbeLatency,
 }: QualitySelectorDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -118,6 +127,7 @@ export function QualitySelectorDrawer({
   if (!open) return null;
 
   const failedSet = new Set(failedServerKeys);
+  const probeByUrl = new Map(cdnProbes.map((p) => [p.url, p]));
   const sortedHlsLevels = [...hlsLevels].sort((a, b) => (b.height || b.bitrate) - (a.height || a.bitrate));
   const activeLevelObj =
     activeHlsLevelIndex >= 0
@@ -245,6 +255,22 @@ export function QualitySelectorDrawer({
                 <span aria-hidden="true">·</span>
                 <span className="shrink-0 font-mono-tabular">
                   {sortedHlsLevels.length} level ABR
+                </span>
+              </>
+            )}
+            {streamRttMs !== null && streamRttMs > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  className={`shrink-0 font-mono-tabular font-semibold ${
+                    streamRttMs < 250
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : streamRttMs < 700
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {streamRttMs} ms
                 </span>
               </>
             )}
@@ -411,9 +437,21 @@ export function QualitySelectorDrawer({
                 <Server className="w-3.5 h-3.5 text-[#E84A18]" />
                 <span>Daftar Mirror Stream ({servers.length})</span>
               </h3>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                Ketuk untuk ganti manual
-              </span>
+              {onProbeLatency ? (
+                <button
+                  type="button"
+                  disabled={probingLatency || servers.length === 0}
+                  onClick={onProbeLatency}
+                  className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${probingLatency ? 'animate-spin' : ''}`} />
+                  <span>{probingLatency ? 'Mengukur...' : 'Cek Kecepatan'}</span>
+                </button>
+              ) : (
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Ketuk untuk ganti manual
+                </span>
+              )}
             </div>
 
             {servers.length === 0 ? (
@@ -428,6 +466,13 @@ export function QualitySelectorDrawer({
                   const isFailed = failedSet.has(key);
                   const kind = describeStreamKind(srv);
                   const qLabel = srv.quality || (kind !== 'Mirror Embed' ? 'HD' : 'Auto');
+                  const probe = srv.url ? probeByUrl.get(srv.url) : undefined;
+                  const rttText =
+                    probe?.reachable && probe.rttMs !== null
+                      ? `${probe.rttMs} ms`
+                      : probe && !probe.reachable
+                      ? 'Timeout'
+                      : null;
 
                   return (
                     <button
@@ -452,11 +497,27 @@ export function QualitySelectorDrawer({
                           <span>{kind}</span>
                           <span aria-hidden="true">·</span>
                           <span>{qLabel}</span>
+                          {rttText && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                className={`font-mono-tabular font-semibold ${
+                                  probe?.reachable && (probe.rttMs ?? 9999) < 300
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : probe?.reachable
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {rttText}
+                              </span>
+                            </>
+                          )}
                           {isFailed && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                                Sempat gagal (ketuk untuk coba lagi)
+                                Sempat gagal (coba lagi)
                               </span>
                             </>
                           )}

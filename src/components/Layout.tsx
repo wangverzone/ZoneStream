@@ -56,6 +56,7 @@ export function Layout({
     { to: '/', label: t.navHome, icon: Home },
     { to: '/schedule', label: t.navSchedule, icon: CalendarDays },
     { to: '/catalog', label: t.navCatalog, icon: Compass },
+    { to: '/quiz', label: 'Kuis', icon: Sparkles },
     { to: '/community', label: t.navCommunity, icon: Users },
     { to: '/chat', label: t.navChat, icon: MessageCircle },
   ];
@@ -366,12 +367,12 @@ export function Layout({
                     )}
                   </Link>
                   <Link
-                    to="/profile?tab=settings&section=features"
+                    to="/quiz"
                     onClick={() => setShowQuickGearMenu(false)}
                     className="p-2.5 rounded-2xl bg-[#1E212B] hover:bg-[#262A36] border border-white/[0.07] flex flex-col items-center gap-1.5 text-center"
                   >
                     <Sparkles className="w-4 h-4 text-amber-400" />
-                    <span className="text-[10px] font-bold text-white">Aktivitas</span>
+                    <span className="text-[10px] font-bold text-white">Kuis</span>
                   </Link>
                   <Link
                     to="/leaderboard"

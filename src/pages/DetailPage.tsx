@@ -1,20 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
+  Bell,
+  BellRing,
   Bookmark,
+  Check,
   Clock,
   Film,
   Play,
+  Search,
+  Share2,
   Star,
 } from 'lucide-react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { AdsterraBanner300x250 } from '../components/AdsterraAds';
-import { resolveFallbackPosterUrl } from '../components/MediaCard';
+import { MediaCard, resolveFallbackPosterUrl } from '../components/MediaCard';
 import { WatchAdsModal } from '../components/WatchAdsModal';
 import { CommentSection } from '../components/CommentSection';
-import { useAuth } from '../context/AuthContext';
+import { HISTORY_UPDATED_EVENT, useAuth } from '../context/AuthContext';
+import { ensureCatalogLoaded, type CatalogSearchItem } from '../utils/catalogSearch';
+import {
+  hasReleaseReminder,
+  RELEASE_REMINDERS_CHANGED_EVENT,
+  toggleReleaseReminder,
+} from '../utils/releaseReminders';
 import type { EpisodeItem, MediaDetail } from '../types';
 
 export function DetailPage() {
@@ -23,7 +34,7 @@ export function DetailPage() {
   const epHint = searchParams.get('ep') || '';
   const navigate = useNavigate();
   const location = useLocation();
-  const { isPremium, getLocalBookmarks, toggleBookmark } = useAuth();
+  const { isPremium, getLocalBookmarks, getLocalHistory, toggleBookmark } = useAuth();
 
   const navState = (location.state as {
     backTo?: string;
@@ -39,15 +50,33 @@ export function DetailPage() {
   const [detail, setDetail] = useState<MediaDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [sortAsc, setSortAsc] = useState(false);
+  const [episodeQuery, setEpisodeQuery] = useState('');
   const [pendingEpisode, setPendingEpisode] = useState<EpisodeItem | null>(null);
   const [posterStage, setPosterStage] = useState(0);
   const [backdropStage, setBackdropStage] = useState(0);
+  const [shareFeedback, setShareFeedback] = useState('');
+  const [relatedItems, setRelatedItems] = useState<CatalogSearchItem[]>([]);
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const [reminderActive, setReminderActive] = useState(() => hasReleaseReminder(type, id));
+
+  useEffect(() => {
+    setReminderActive(hasReleaseReminder(type, id));
+    const onReminderSync = () => setReminderActive(hasReleaseReminder(type, id));
+    const onHistorySync = () => setHistoryRevision((r) => r + 1);
+    window.addEventListener(RELEASE_REMINDERS_CHANGED_EVENT, onReminderSync);
+    window.addEventListener(HISTORY_UPDATED_EVENT, onHistorySync);
+    return () => {
+      window.removeEventListener(RELEASE_REMINDERS_CHANGED_EVENT, onReminderSync);
+      window.removeEventListener(HISTORY_UPDATED_EVENT, onHistorySync);
+    };
+  }, [type, id]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setPosterStage(0);
     setBackdropStage(0);
+    setEpisodeQuery('');
     const epQuery = epHint ? `?ep=${encodeURIComponent(epHint)}` : '';
     fetch(`/api/stream/detail/${type}/${encodeURIComponent(id)}${epQuery}`)
       .then((r) => r.json())
@@ -74,8 +103,58 @@ export function DetailPage() {
     };
   }, [type, id, epHint]);
 
+  // Load related series recommendations matching type & genre
+  useEffect(() => {
+    if (!detail) {
+      setRelatedItems([]);
+      return;
+    }
+    let active = true;
+    ensureCatalogLoaded().then((catalog) => {
+      if (!active) return;
+      const targetGenres = new Set(detail.genres.map((g) => g.toLowerCase()));
+      const candidates = catalog
+        .filter((item) => !(item.id === detail.id && item.type === detail.type))
+        .map((item) => {
+          let score = item.type === detail.type ? 20 : 0;
+          const genreMatches = (item.genres || []).filter((g) =>
+            targetGenres.has(g.toLowerCase())
+          ).length;
+          score += genreMatches * 12;
+          score += (parseFloat(item.rating || '0') || 0) * 1.5;
+          return { item, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 12)
+        .map((c) => c.item);
+      setRelatedItems(candidates);
+    });
+    return () => {
+      active = false;
+    };
+  }, [detail]);
+
   const bookmarks = getLocalBookmarks();
   const isBookmarked = bookmarks.some((b) => b.id === id && b.type === type);
+
+  // Local watch history lookup for Continue CTA & watched episode badges
+  const seriesHistory = useMemo(() => {
+    const all = getLocalHistory();
+    return all.find((h) => h.id === id && h.type === type) || null;
+  }, [getLocalHistory, id, type, historyRevision]);
+
+  const lastWatchedEpisode = useMemo(() => {
+    if (!detail || !seriesHistory?.episodeId) return null;
+    return (
+      detail.episodes.find((ep) => ep.episodeId === seriesHistory.episodeId) || null
+    );
+  }, [detail, seriesHistory]);
+
+  const lastWatchedNumber = useMemo(() => {
+    if (lastWatchedEpisode?.episodeNumber) return lastWatchedEpisode.episodeNumber;
+    if (seriesHistory?.episodeNumber) return seriesHistory.episodeNumber;
+    return 0;
+  }, [lastWatchedEpisode, seriesHistory]);
 
   const handleBack = () => {
     navigate(safeBackTo, { replace: true });
@@ -114,11 +193,75 @@ export function DetailPage() {
     }
   };
 
-  const episodes = detail?.episodes
-    ? sortAsc
-      ? [...detail.episodes].reverse()
-      : detail.episodes
-    : [];
+  const handleToggleReminder = () => {
+    if (!detail) return;
+    const enabled = toggleReleaseReminder({
+      id: detail.id,
+      type: detail.type,
+      title: detail.title,
+      poster: effectivePoster,
+    });
+    setReminderActive(enabled);
+    // Ensure bookmarked so NotificationBell favorite_episode alerts fire automatically
+    if (enabled && !isBookmarked) {
+      toggleBookmark({
+        id: detail.id,
+        type: detail.type,
+        title: detail.title,
+        poster: effectivePoster,
+        rating: detail.rating,
+        status: detail.status,
+      });
+    }
+  };
+
+  const handleShare = async () => {
+    if (!detail) return;
+    const shareUrl = window.location.href;
+    const shareText = `Nonton ${detail.title} di ZoneStream`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: detail.title, text: shareText, url: shareUrl });
+        return;
+      }
+    } catch {
+      // User cancelled share or unsupported — fallback to clipboard
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareFeedback('Tautan disalin');
+    } catch {
+      setShareFeedback('Gagal menyalin');
+    }
+    window.setTimeout(() => setShareFeedback(''), 2200);
+  };
+
+  const orderedEpisodes = useMemo(() => {
+    if (!detail?.episodes) return [];
+    return sortAsc ? [...detail.episodes].reverse() : detail.episodes;
+  }, [detail, sortAsc]);
+
+  const filteredEpisodes = useMemo(() => {
+    const q = episodeQuery.trim().toLowerCase();
+    if (!q) return orderedEpisodes;
+    return orderedEpisodes.filter((ep) => {
+      const epNum = String(ep.episodeNumber ?? '');
+      return epNum.includes(q) || ep.title.toLowerCase().includes(q);
+    });
+  }, [orderedEpisodes, episodeQuery]);
+
+  const handleJumpEpisode = () => {
+    const q = episodeQuery.trim();
+    if (!q || !detail) return;
+    const numeric = Number(q);
+    const match =
+      Number.isFinite(numeric) && numeric > 0
+        ? detail.episodes.find((ep) => Number(ep.episodeNumber) === numeric)
+        : filteredEpisodes[0];
+    if (match) {
+      handleEpisodeClick(match);
+    }
+  };
 
   return (
     <Layout>
@@ -236,7 +379,20 @@ export function DetailPage() {
 
                 {/* Action Buttons */}
                 <div className="flex items-center flex-wrap gap-2.5 mt-4">
-                  {detail.episodes.length > 0 && (
+                  {lastWatchedEpisode ? (
+                    <button
+                      type="button"
+                      onClick={() => handleEpisodeClick(lastWatchedEpisode)}
+                      className="min-h-[44px] px-5 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-[#E84A18]/25 transition-all"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>
+                        {detail.type === 'movie'
+                          ? 'Lanjutkan Film'
+                          : `Lanjutkan Ep ${lastWatchedEpisode.episodeNumber || lastWatchedNumber || ''}`}
+                      </span>
+                    </button>
+                  ) : detail.episodes.length > 0 ? (
                     <button
                       type="button"
                       onClick={() => handleEpisodeClick(detail.episodes[0])}
@@ -247,7 +403,19 @@ export function DetailPage() {
                         {detail.type === 'movie' ? 'Tonton Full Movie HD' : 'Tonton Episode Terbaru'}
                       </span>
                     </button>
-                  )}
+                  ) : null}
+
+                  {lastWatchedEpisode &&
+                    detail.episodes[0] &&
+                    detail.episodes[0].episodeId !== lastWatchedEpisode.episodeId && (
+                      <button
+                        type="button"
+                        onClick={() => handleEpisodeClick(detail.episodes[0])}
+                        className="min-h-[44px] px-4 rounded-xl bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-[#1E212B] text-xs sm:text-sm font-semibold flex items-center gap-1.5"
+                      >
+                        <span>Terbaru</span>
+                      </button>
+                    )}
 
                   <button
                     type="button"
@@ -269,6 +437,39 @@ export function DetailPage() {
                   >
                     <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
                     <span>{isBookmarked ? 'Tersimpan' : 'Simpan'}</span>
+                  </button>
+
+                  {detail.type !== 'movie' && (
+                    <button
+                      type="button"
+                      onClick={handleToggleReminder}
+                      className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 border transition-colors ${
+                        reminderActive
+                          ? 'bg-amber-500/15 border-amber-500/60 text-amber-500 dark:text-amber-300'
+                          : 'bg-white dark:bg-[#16181F] border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-[#1E212B]'
+                      }`}
+                    >
+                      {reminderActive ? (
+                        <BellRing className="w-4 h-4" />
+                      ) : (
+                        <Bell className="w-4 h-4" />
+                      )}
+                      <span>{reminderActive ? 'Pengingat Aktif' : 'Ingatkan Rilis'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void handleShare()}
+                    aria-label="Bagikan judul"
+                    className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-[#1E212B] text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    {shareFeedback ? (
+                      <Check className="w-4 h-4 text-emerald-500" />
+                    ) : (
+                      <Share2 className="w-4 h-4" />
+                    )}
+                    <span>{shareFeedback || 'Bagikan'}</span>
                   </button>
                 </div>
               </div>
@@ -355,9 +556,7 @@ export function DetailPage() {
                           <p className="text-xs font-extrabold truncate">{s.title}</p>
                           <p
                             className={`text-[10px] font-semibold mt-0.5 ${
-                              isCurrentSeason
-                                ? 'text-white/90'
-                                : 'text-[#E84A18]'
+                              isCurrentSeason ? 'text-white/90' : 'text-[#E84A18]'
                             }`}
                           >
                             {s.episodeLabel || s.status}
@@ -370,62 +569,169 @@ export function DetailPage() {
               </div>
             )}
 
-            {/* Episode List */}
+            {/* Episode List with Search / Jump & Watched Badges */}
             <div className="mt-8">
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   {detail.type === 'movie'
                     ? 'Putar Film Full HD'
                     : `Daftar Episode Lengkap (${detail.episodes.length})`}
                 </h2>
-                {detail.type !== 'movie' && (
-                  <button
-                    type="button"
-                    onClick={() => setSortAsc((s) => !s)}
-                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/5 text-xs font-semibold text-slate-700 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5"
-                  >
-                    <ArrowUpDown className="w-3.5 h-3.5 text-[#E84A18]" />
-                    <span>{sortAsc ? 'Urut Ep 1 → Terbaru' : 'Urut Terbaru → Ep 1'}</span>
-                  </button>
+                {detail.type !== 'movie' && detail.episodes.length > 0 && (
+                  <div className="flex items-center flex-wrap gap-2">
+                    <div className="relative flex items-center">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={episodeQuery}
+                        onChange={(e) => setEpisodeQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleJumpEpisode();
+                        }}
+                        placeholder="Cari / no. eps..."
+                        className="h-9 w-36 sm:w-44 pl-8 pr-2.5 rounded-lg bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#E84A18]"
+                      />
+                    </div>
+                    {episodeQuery.trim() && (
+                      <button
+                        type="button"
+                        onClick={handleJumpEpisode}
+                        className="h-9 px-3 rounded-lg bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-bold shrink-0"
+                      >
+                        Lompat
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSortAsc((s) => !s)}
+                      className="h-9 px-3 rounded-lg bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/5 text-xs font-semibold text-slate-700 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5"
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5 text-[#E84A18]" />
+                      <span>{sortAsc ? 'Ep 1 → Baru' : 'Baru → Ep 1'}</span>
+                    </button>
+                  </div>
                 )}
               </div>
 
-              {episodes.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 text-center">
+              {filteredEpisodes.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 text-center space-y-2">
                   <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">
-                    Episode belum dirilis
+                    {episodeQuery.trim() ? 'Episode tidak ditemukan' : 'Episode belum dirilis'}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
-                    Judul ini belum menayangkan episode penuh. Cek kembali jadwal rilis terbaru.
+                  <p className="text-xs text-slate-500 dark:text-gray-400">
+                    {episodeQuery.trim()
+                      ? `Tidak ada episode yang cocok dengan "${episodeQuery}".`
+                      : 'Judul ini belum menayangkan episode penuh. Cek kembali jadwal rilis terbaru.'}
                   </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {episodes.map((ep, idx) => (
-                    <button
-                      key={`${ep.episodeId}-${idx}`}
-                      type="button"
-                      onClick={() => handleEpisodeClick(ep)}
-                      className="min-h-[54px] p-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-[#14161D] dark:hover:bg-[#1D202A] border border-slate-200 dark:border-white/5 flex items-center justify-between gap-3 text-left transition-colors group shadow-sm dark:shadow-none"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#E84A18]">
-                          {detail.type === 'movie'
-                            ? 'Full Movie HD'
-                            : `Episode ${ep.episodeNumber || '—'}`}
-                        </p>
-                        <p className="text-xs text-slate-700 dark:text-gray-200 truncate mt-0.5">
-                          {ep.title}
-                        </p>
-                      </div>
-                      <span className="w-8 h-8 rounded-lg bg-[#E84A18]/15 group-hover:bg-[#E84A18] text-[#E84A18] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
-                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                      </span>
-                    </button>
-                  ))}
+                  {filteredEpisodes.map((ep, idx) => {
+                    const isLastWatched = Boolean(
+                      seriesHistory?.episodeId && ep.episodeId === seriesHistory.episodeId
+                    );
+                    const epNumVal = Number(ep.episodeNumber) || 0;
+                    const lastWatchedNumVal = Number(lastWatchedNumber) || 0;
+                    const isPreviouslyWatched = Boolean(
+                      !isLastWatched &&
+                        lastWatchedNumVal > 0 &&
+                        epNumVal > 0 &&
+                        epNumVal < lastWatchedNumVal
+                    );
+                    const progressPct = isLastWatched
+                      ? Math.min(100, Math.max(5, Math.round(Number(seriesHistory?.progress) || 0)))
+                      : isPreviouslyWatched
+                      ? 100
+                      : 0;
+
+                    return (
+                      <button
+                        key={`${ep.episodeId}-${idx}`}
+                        type="button"
+                        onClick={() => handleEpisodeClick(ep)}
+                        className={`relative overflow-hidden min-h-[58px] p-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-colors group shadow-sm dark:shadow-none ${
+                          isLastWatched
+                            ? 'bg-[#E84A18]/10 border-[#E84A18]/60 hover:bg-[#E84A18]/15'
+                            : 'bg-white hover:bg-slate-50 dark:bg-[#14161D] dark:hover:bg-[#1D202A] border-slate-200 dark:border-white/5'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs font-bold text-[#E84A18]">
+                              {detail.type === 'movie'
+                                ? 'Full Movie HD'
+                                : `Episode ${ep.episodeNumber || '—'}`}
+                            </p>
+                            {isLastWatched && (
+                              <span className="text-[10px] font-bold text-amber-400 font-mono-tabular">
+                                Terakhir · {progressPct}%
+                              </span>
+                            )}
+                            {isPreviouslyWatched && (
+                              <span className="text-[10px] font-semibold text-emerald-400">
+                                Selesai
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-700 dark:text-gray-200 truncate mt-0.5">
+                            {ep.title}
+                          </p>
+                        </div>
+                        <span className="w-8 h-8 rounded-lg bg-[#E84A18]/15 group-hover:bg-[#E84A18] text-[#E84A18] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                        </span>
+
+                        {progressPct > 0 && (
+                          <span className="absolute inset-x-0 bottom-0 h-1 bg-white/10">
+                            <span
+                              className={`block h-full ${
+                                isLastWatched ? 'bg-[#E84A18]' : 'bg-emerald-500/70'
+                              }`}
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
+
+            {/* Related Series Recommendations */}
+            {relatedItems.length > 0 && (
+              <div className="mt-8">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    Rekomendasi Terkait
+                  </h2>
+                  <span className="text-xs text-slate-500 dark:text-gray-400">
+                    Berdasarkan genre &amp; kategori
+                  </span>
+                </div>
+                <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 snap-x">
+                  {relatedItems.map((item) => (
+                    <div
+                      key={`related-${item.type}-${item.id}`}
+                      className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
+                    >
+                      <MediaCard
+                        item={{
+                          id: item.id,
+                          type: item.type,
+                          title: item.title,
+                          poster: item.poster,
+                          rating: item.rating || '8.0',
+                          episodeLabel: item.episodeLabel || '',
+                          episodeId: item.episodeId,
+                          status: item.status || '',
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Community Comments & Exclusive VIP Emojis */}
             <CommentSection

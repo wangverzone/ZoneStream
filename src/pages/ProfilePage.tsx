@@ -69,6 +69,7 @@ import { FounderUserMonitorPanel } from '../components/FounderUserMonitorPanel';
 import { LevelUpCard } from '../components/LevelUpCard';
 import { DailyCheckInCard } from '../components/DailyCheckInCard';
 import { CoinWalletCard } from '../components/CoinWalletCard';
+import { ProfileAchievementsCard } from '../components/ProfileAchievementsCard';
 import { CoinTransactionHistoryModal } from '../components/CoinTransactionHistoryModal';
 import { GiftPremiumModal } from '../components/GiftPremiumModal';
 import { PremiumTierIndicator } from '../components/PremiumTierIndicator';
@@ -1718,6 +1719,21 @@ export function ProfilePage() {
                   user={user}
                   cardClass={activeTheme.cardClass}
                   onOpenHistoryModal={() => setShowCoinHistoryModal(true)}
+                />
+              )}
+
+              {/* Watch Stats & Unlockable Achievements */}
+              {user && (
+                <ProfileAchievementsCard
+                  cardClass={activeTheme.cardClass}
+                  history={user.watchHistory || []}
+                  bookmarksCount={user.bookmarks?.length || 0}
+                  totalEpisodesWatched={user.totalEpisodesWatched || historyCount}
+                  totalWatchMinutes={user.totalWatchMinutes}
+                  watchStreak={watchStreak}
+                  isPremium={isPremium}
+                  isFounder={isFounderUser}
+                  level={level}
                 />
               )}
 

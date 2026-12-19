@@ -34,6 +34,7 @@ import {
   computeClientDailyRewardState,
 } from '../components/DailyRewardModal';
 import { MediaGridSkeleton } from '../components/SkeletonLoaders';
+import { MediaShelfSection } from '../components/MediaShelfSection';
 import { HISTORY_UPDATED_EVENT, useAuth } from '../context/AuthContext';
 import { seedCatalogIndex } from '../utils/catalogSearch';
 import type { HeroSlide, MediaCardItem, ScheduleDay, WatchHistoryItem } from '../types';
@@ -171,6 +172,36 @@ export function HomePage() {
   }, []);
 
   const history = useMemo(() => getLocalHistory(), [getLocalHistory, historyRevision]);
+
+  const recommendedForYou = useMemo(() => {
+    if (history.length === 0) return [];
+    const watchedIds = new Set(history.map((h) => `${h.type}:${h.id}`));
+    const watchedTitles = new Set(history.map((h) => normalizeLookupKey(h.title)));
+    const typeCounts: Record<'donghua' | 'anime' | 'movie', number> = {
+      donghua: 0,
+      anime: 0,
+      movie: 0,
+    };
+    for (const h of history) {
+      if (h.type === 'donghua' || h.type === 'anime' || h.type === 'movie') {
+        typeCounts[h.type] += 1;
+      }
+    }
+    const pool: MediaCardItem[] = [...donghuaList, ...animeList, ...moviesList];
+    const seen = new Set<string>();
+    const scored: Array<{ item: MediaCardItem; score: number }> = [];
+    for (const item of pool) {
+      const k = `${item.type}:${item.id}`;
+      const tk = normalizeLookupKey(item.title);
+      if (seen.has(k) || watchedIds.has(k) || (tk && watchedTitles.has(tk))) continue;
+      seen.add(k);
+      const typeBoost = (typeCounts[item.type] || 0) * 15;
+      const ratingBoost = (parseFloat(item.rating) || 0) * 4;
+      scored.push({ item, score: typeBoost + ratingBoost });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 12).map((s) => s.item);
+  }, [history, donghuaList, animeList, moviesList]);
 
   const getAuthHeaders = useCallback((): Record<string, string> => {
     const token =
@@ -1479,220 +1510,85 @@ export function HomePage() {
               )}
             </section>
 
-            {/* 8B. DONGHUA POPULER (Shelf Rel Horizontal & Grid Toggle) */}
-            {!loading && donghuaList.length > 0 && activeGenre === 'all' && (
+            {/* 8A-2. REKOMENDASI UNTUK KAMU (Personalized from Watch History) */}
+            {!loading && recommendedForYou.length > 0 && activeGenre === 'all' && (
               <section className="mt-7">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base sm:text-lg font-extrabold text-white">
-                      Donghua Populer
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
+                      Untuk Kamu
                     </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 text-[10px] font-extrabold">
-                      {donghuaList.length} Judul
+                    <span className="text-[11px] font-medium text-gray-400 truncate hidden sm:inline">
+                      · Berdasarkan riwayat tontonanmu
                     </span>
                   </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="flex items-center rounded-lg bg-[#181A20] border border-white/[0.08] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setDonghuaDisplayMode('slider')}
-                        title="Tampilan Rel Geser"
-                        className={`p-1.5 rounded-md transition-colors ${
-                          donghuaDisplayMode === 'slider'
-                            ? 'bg-[#2E90FA] text-white shadow-xs'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        <Layers className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDonghuaDisplayMode('grid')}
-                        title="Tampilan Kisi Grid"
-                        className={`p-1.5 rounded-md transition-colors ${
-                          donghuaDisplayMode === 'grid'
-                            ? 'bg-[#2E90FA] text-white shadow-xs'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        <LayoutGrid className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <Link
-                      to="/catalog?type=donghua"
-                      className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors"
-                    >
-                      <span>Semua</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+                  <Link
+                    to="/quiz"
+                    className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-amber-300 inline-flex items-center gap-1 transition-colors shrink-0"
+                  >
+                    <Trophy className="w-3.5 h-3.5" />
+                    <span>Kuis Wibu</span>
+                  </Link>
                 </div>
 
-                {donghuaDisplayMode === 'slider' ? (
-                  <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
-                    {donghuaList.slice(0, 12).map((item, idx) => (
-                      <div
-                        key={`dh-slider-${item.id}-${idx}`}
-                        className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
-                      >
-                        <MediaCard item={item} />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-                    {donghuaList.slice(0, 12).map((item, idx) => (
-                      <MediaCard key={`dh-grid-${item.id}-${idx}`} item={item} />
-                    ))}
-                  </div>
-                )}
+                <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
+                  {recommendedForYou.map((item, idx) => (
+                    <div
+                      key={`rec-${item.type}-${item.id}-${idx}`}
+                      className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
+                    >
+                      <MediaCard item={item} />
+                    </div>
+                  ))}
+                </div>
               </section>
+            )}
+
+            {/* 8B. DONGHUA POPULER (Shelf Rel Horizontal & Grid Toggle) */}
+            {!loading && donghuaList.length > 0 && activeGenre === 'all' && (
+              <MediaShelfSection
+                title="Donghua Populer"
+                countLabel={`${donghuaList.length} Judul`}
+                badgeClassName="bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
+                items={donghuaList}
+                maxItems={12}
+                viewAllTo="/catalog?type=donghua"
+                displayMode={donghuaDisplayMode}
+                onChangeDisplayMode={setDonghuaDisplayMode}
+                keyPrefix="dh"
+              />
             )}
 
             {/* 8C. KOLEKSI ANIME PILIHAN (Shelf Rel Horizontal & Grid Toggle) */}
             {!loading && animeList.length > 0 && activeGenre === 'all' && (
-              <section className="mt-7 mb-4">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base sm:text-lg font-extrabold text-white">
-                      Koleksi Anime Pilihan
-                    </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/20 text-[10px] font-extrabold">
-                      {animeList.length} Judul
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="flex items-center rounded-lg bg-[#181A20] border border-white/[0.08] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setAnimeDisplayMode('slider')}
-                        title="Tampilan Rel Geser"
-                        className={`p-1.5 rounded-md transition-colors ${
-                          animeDisplayMode === 'slider'
-                            ? 'bg-[#2E90FA] text-white shadow-xs'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        <Layers className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAnimeDisplayMode('grid')}
-                        title="Tampilan Kisi Grid"
-                        className={`p-1.5 rounded-md transition-colors ${
-                          animeDisplayMode === 'grid'
-                            ? 'bg-[#2E90FA] text-white shadow-xs'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        <LayoutGrid className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <Link
-                      to="/catalog?type=anime"
-                      className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors"
-                    >
-                      <span>Semua</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-
-                {animeDisplayMode === 'slider' ? (
-                  <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
-                    {animeList.slice(0, 12).map((item, idx) => (
-                      <div
-                        key={`an-slider-${item.id}-${idx}`}
-                        className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
-                      >
-                        <MediaCard item={item} />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-                    {animeList.slice(0, 12).map((item, idx) => (
-                      <MediaCard key={`an-grid-${item.id}-${idx}`} item={item} />
-                    ))}
-                  </div>
-                )}
-              </section>
+              <MediaShelfSection
+                title="Koleksi Anime Pilihan"
+                countLabel={`${animeList.length} Judul`}
+                badgeClassName="bg-indigo-500/15 text-indigo-400 border-indigo-500/20"
+                items={animeList}
+                maxItems={12}
+                viewAllTo="/catalog?type=anime"
+                displayMode={animeDisplayMode}
+                onChangeDisplayMode={setAnimeDisplayMode}
+                keyPrefix="an"
+                extraMarginClassName="mt-7 mb-4"
+              />
             )}
 
             {/* 8C-2. FILM DUNIA FULL HD (Shelf Rel Horizontal & Grid Toggle) */}
             {!loading && moviesList.length > 0 && activeGenre === 'all' && (
-              <section className="mt-7 mb-4">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base sm:text-lg font-extrabold text-white">
-                      Film Full HD
-                    </h2>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/20 text-[10px] font-extrabold">
-                      {moviesList.length} Film
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <div className="flex items-center rounded-lg bg-[#181A20] border border-white/[0.08] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setMovieDisplayMode('slider')}
-                        title="Tampilan Rel Geser"
-                        className={`p-1.5 rounded-md transition-colors ${
-                          movieDisplayMode === 'slider'
-                            ? 'bg-[#2E90FA] text-white shadow-xs'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        <Layers className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMovieDisplayMode('grid')}
-                        title="Tampilan Kisi Grid"
-                        className={`p-1.5 rounded-md transition-colors ${
-                          movieDisplayMode === 'grid'
-                            ? 'bg-[#2E90FA] text-white shadow-xs'
-                            : 'text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        <LayoutGrid className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <Link
-                      to="/catalog?type=movie"
-                      className="px-3 py-1.5 rounded-full bg-[#181A20] hover:bg-[#22252F] border border-white/[0.09] text-xs font-semibold text-gray-300 inline-flex items-center gap-1 transition-colors"
-                    >
-                      <span>Semua</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-
-                {movieDisplayMode === 'slider' ? (
-                  <div className="flex gap-2.5 sm:gap-3.5 overflow-x-auto no-scrollbar pb-2 pt-0.5 snap-x scroll-smooth">
-                    {moviesList.slice(0, 24).map((item, idx) => (
-                      <div
-                        key={`mv-slider-${item.id}-${idx}`}
-                        className="w-[114px] sm:w-[136px] md:w-[150px] shrink-0 snap-start"
-                      >
-                        <MediaCard item={item} />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-                    {moviesList.slice(0, 24).map((item, idx) => (
-                      <MediaCard key={`mv-grid-${item.id}-${idx}`} item={item} />
-                    ))}
-                  </div>
-                )}
-              </section>
+              <MediaShelfSection
+                title="Film Full HD"
+                countLabel={`${moviesList.length} Film`}
+                badgeClassName="bg-amber-500/15 text-amber-400 border-amber-500/20"
+                items={moviesList}
+                maxItems={24}
+                viewAllTo="/catalog?type=movie"
+                displayMode={movieDisplayMode}
+                onChangeDisplayMode={setMovieDisplayMode}
+                keyPrefix="mv"
+                extraMarginClassName="mt-7 mb-4"
+              />
             )}
           </>
         )}
