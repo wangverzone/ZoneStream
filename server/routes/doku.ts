@@ -980,9 +980,12 @@ router.post('/create-payment', async (req, res) => {
   const successUrl = `${returnBase}?status=success&orderId=${encodeURIComponent(rawOrderId)}&amount=${amount}&item=${encodeURIComponent(itemName)}`;
   const cancelUrl = `${returnBase}?status=failed&orderId=${encodeURIComponent(rawOrderId)}&amount=${amount}&item=${encodeURIComponent(itemName)}`;
 
-  // Standard Checkout v1 payload — intentionally NO payment_method_types restriction
-  // so all ACTIVE channels configured in the merchant dashboard are shown automatically.
-  const checkoutPayload = {
+  const configuredMethodTypes = String(process.env.DOKU_PAYMENT_METHOD_TYPES || '')
+    .split(',')
+    .map((m) => m.trim().toUpperCase())
+    .filter(Boolean);
+
+  const buildCheckoutPayload = (methodTypes?: string[]) => ({
     order: {
       amount,
       invoice_number: rawOrderId.slice(0, 64),
@@ -1001,13 +1004,14 @@ router.post('/create-payment', async (req, res) => {
     },
     payment: {
       payment_due_date: 60,
+      ...(methodTypes && methodTypes.length > 0 ? { payment_method_types: methodTypes } : {}),
     },
     customer: {
       ...(uid ? { id: uid.slice(0, 32) } : {}),
       name: rawCustomerName.slice(0, 50),
       email: rawCustomerEmail.slice(0, 80),
     },
-  };
+  });
 
   // Persist pending transaction record before calling gateway
   const txRecord: ITransaction = {
@@ -1032,21 +1036,21 @@ router.post('/create-payment', async (req, res) => {
     expiredAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   };
 
-  const jsonBody = JSON.stringify(checkoutPayload);
-  const requestId = crypto.randomUUID();
-  const timestamp = formatDokuTimestamp();
   const requestTarget = '/checkout/v1/payment';
-  const digest = computeDokuDigest(jsonBody);
-  const signature = computeDokuSignature({
-    clientId,
-    secretKey,
-    requestId,
-    timestamp,
-    requestTarget,
-    digest,
-  });
+  const sendCheckoutRequest = async (methodTypes?: string[]) => {
+    const jsonBody = JSON.stringify(buildCheckoutPayload(methodTypes));
+    const requestId = crypto.randomUUID();
+    const timestamp = formatDokuTimestamp();
+    const digest = computeDokuDigest(jsonBody);
+    const signature = computeDokuSignature({
+      clientId,
+      secretKey,
+      requestId,
+      timestamp,
+      requestTarget,
+      digest,
+    });
 
-  try {
     const upstream = await fetch(`${getDokuBaseUrl()}${requestTarget}`, {
       method: 'POST',
       headers: {
@@ -1058,19 +1062,48 @@ router.post('/create-payment', async (req, res) => {
       },
       body: jsonBody,
     });
-
     const data = await upstream.json().catch(() => null);
+    return { upstream, data };
+  };
+
+  const extractUpstreamMsg = (upstream: Response, data: any) => {
+    const messages: string[] = [];
+    if (data?.error?.message) messages.push(String(data.error.message));
+    if (Array.isArray(data?.error?.messages)) messages.push(...data.error.messages.map(String));
+    if (Array.isArray(data?.message)) messages.push(...data.message.map(String));
+    else if (typeof data?.message === 'string') messages.push(data.message);
+    return messages.filter(Boolean).join(', ') || `HTTP ${upstream.status}`;
+  };
+
+  try {
+    let { upstream, data } = await sendCheckoutRequest(
+      configuredMethodTypes.length > 0 ? configuredMethodTypes : undefined
+    );
+
+    if (!upstream.ok && configuredMethodTypes.length === 0) {
+      const initialMsg = extractUpstreamMsg(upstream, data);
+      if (/another payment method/i.test(initialMsg)) {
+        const fallbackSets: string[][] = [
+          ['EMONEY_DOKU', 'ONLINE_TO_ONLINE_ALFA'],
+          ['EMONEY_DOKU'],
+        ];
+        for (const candidateSet of fallbackSets) {
+          const retry = await sendCheckoutRequest(candidateSet);
+          if (retry.upstream.ok) {
+            upstream = retry.upstream;
+            data = retry.data;
+            break;
+          }
+        }
+      }
+    }
+
     if (!upstream.ok) {
-      const messages: string[] = [];
-      if (data?.error?.message) messages.push(String(data.error.message));
-      if (Array.isArray(data?.error?.messages)) messages.push(...data.error.messages.map(String));
-      if (Array.isArray(data?.message)) messages.push(...data.message.map(String));
-      else if (typeof data?.message === 'string') messages.push(data.message);
-      const upstreamMsg = messages.filter(Boolean).join(', ') || `HTTP ${upstream.status}`;
+      const upstreamMsg = extractUpstreamMsg(upstream, data);
       const errorCode = String(data?.error?.code || data?.code || '').trim();
 
       const detailHint = /another payment method/i.test(upstreamMsg)
-        ? 'Pastikan layanan Checkout & minimal satu saluran pembayaran berstatus ACTIVE di dashboard merchant (QRIS masih UPDATING belum bisa dipakai).'
+        ? 'Pastikan layanan Checkout aktif di Settings → Service dan centang metode pembayaran yang sudah ACTIVE (mis. DOKU e-Wallet / Alfa Group / VA) di Settings → Accept Payments → Checkout Appearance → Payment Method Settings lalu Save.'
         : /channel is inactive/i.test(upstreamMsg)
         ? 'Saluran pembayaran yang dipilih belum berstatus ACTIVE di dashboard merchant.'
         : '';
