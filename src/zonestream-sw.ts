@@ -50,9 +50,9 @@ const PRECACHE_NAME = 'zonestream-precache-v2';
 const SHELL_CACHE = 'zonestream-shell-v2';
 const ASSETS_CACHE = 'zonestream-assets-v2';
 const POSTERS_CACHE = 'zonestream-hd-posters-v2';
-const STREAM_META_CACHE = 'zonestream-stream-meta-v2';
-const STREAM_MANIFEST_CACHE = 'zonestream-stream-manifests-v2';
-const STREAM_SEGMENT_CACHE = 'zonestream-stream-segments-v2';
+const STREAM_META_CACHE = 'zonestream-stream-meta-v3';
+const STREAM_MANIFEST_CACHE = 'zonestream-stream-manifests-v3';
+const STREAM_SEGMENT_CACHE = 'zonestream-stream-segments-v3';
 const FEED_CACHE = 'zonestream-feed-cache-v2';
 
 const ACTIVE_CACHES = new Set([
@@ -474,52 +474,19 @@ function revalidateManifestInBackground(request: Request, cacheKey: string): Pro
 async function handleHlsStreamRequest(request: Request, url: URL): Promise<Response> {
   const cacheKey = request.url;
   const manifestCache = await sw.caches.open(STREAM_MANIFEST_CACHE);
-  const cachedManifest = await manifestCache.match(cacheKey);
-
-  // 1. If we already have the stream manifest cached:
-  if (cachedManifest) {
-    const cachedAt = getCachedTimestamp(cachedManifest);
-    const ageMs = cachedAt > 0 ? Date.now() - cachedAt : MANIFEST_FRESH_MS + 1;
-    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-
-    // Aggressive Stale-While-Revalidate: return cached manifest in 0ms when fresh or offline
-    if (isOffline || ageMs <= MANIFEST_FRESH_MS) {
-      if (!isOffline) {
-        void revalidateManifestInBackground(request, cacheKey);
-      }
-      return cachedManifest;
-    }
-
-    // Slightly older cached manifest while online: race network up to 2.4s, fall back to cached on slow/unstable network
-    try {
-      const freshResp = await Promise.race([
-        fetchWithTimeout(request, MANIFEST_STALE_RACE_MS),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), MANIFEST_STALE_RACE_MS)),
-      ]);
-      if (freshResp && freshResp.ok) {
-        const ct = freshResp.headers.get('content-type') || '';
-        const textCheck = await freshResp.clone().text();
-        if (isManifestContentType(ct) || textCheck.trim().startsWith('#EXTM3U')) {
-          const stamped = await stampManifestResponse(freshResp);
-          await safeCachePut(STREAM_MANIFEST_CACHE, cacheKey, stamped.clone(), MAX_MANIFEST_ENTRIES);
-          return stamped;
-        }
-        return freshResp;
-      }
-    } catch {
-      // Unstable connection -> fall through to reliable cached manifest
-    }
-    return cachedManifest;
-  }
-
-  // 2. Check cached media segment / AES decryption key / init map (Cache-First for offline & seek resilience)
   const segCache = await sw.caches.open(STREAM_SEGMENT_CACHE);
-  const cachedSeg = await segCache.match(cacheKey);
-  if (cachedSeg) {
-    return cachedSeg;
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  // Offline-only instant cache serving: when online, always fetch fresh stream URLs
+  // because CDN tokens (e.g. Dailymotion sec2 / 2embed) expire quickly and break Direct HLS.
+  if (isOffline) {
+    const cachedManifest = await manifestCache.match(cacheKey);
+    if (cachedManifest) return cachedManifest;
+    const cachedSeg = await segCache.match(cacheKey);
+    if (cachedSeg) return cachedSeg;
   }
 
-  // 3. Cold network fetch: classify response dynamically into manifest cache vs segment cache
+  // 3. Network-first fetch: classify response dynamically into manifest cache vs segment cache
   try {
     const networkResp = await fetch(request);
     if (!networkResp.ok || networkResp.status === 206) {
@@ -825,10 +792,10 @@ sw.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Episode, Detail, Mirror-Source & Server Resolution APIs: Network-First (4.5s cached race, 18s cold timeout)
+  // 3. Episode, Detail, Mirror-Source & Server Resolution APIs: Network-First (prefer fresh tokens online)
   if (isStreamMetaRequest(url)) {
     event.respondWith(
-      networkFirstWithCache(request, STREAM_META_CACHE, MAX_META_ENTRIES, 4_500, undefined, 18_000)
+      networkFirstWithCache(request, STREAM_META_CACHE, MAX_META_ENTRIES, 12_000, undefined, 20_000)
     );
     return;
   }

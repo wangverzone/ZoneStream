@@ -84,7 +84,7 @@ router.get('/', async (req, res) => {
       if (uids.length > 0) {
         const users = await UserModel.find({ uid: { $in: uids } })
           .select(
-            'uid name photoUrl bannerUrl role isPremium isVerified activeBadge activeBorder profileTheme statusEmoji countryCode level'
+            'uid name photoUrl bannerUrl role isPremium isVerified activeBadge activeBorder activeTitle activeNameColor profileTheme statusEmoji countryCode level'
           )
           .lean();
         const userMap = new Map(users.map((u: any) => [u.uid, u]));
@@ -114,6 +114,8 @@ router.get('/', async (req, res) => {
               authorIsPremium: liveIsPremium,
               authorBadge: safeBadge,
               authorBorder: live.activeBorder || c.authorBorder,
+              authorTitle: live.activeTitle || c.authorTitle || '',
+              authorNameColor: live.activeNameColor || c.authorNameColor || '',
               authorTheme: live.profileTheme || c.authorTheme || 'default',
               authorStatusEmoji: live.statusEmoji || c.authorStatusEmoji || '',
               authorCountry: (live.countryCode || c.authorCountry || 'ID').toUpperCase(),
@@ -148,6 +150,8 @@ router.get('/', async (req, res) => {
       authorIsPremium: Boolean(c.authorIsPremium),
       authorBadge: c.authorBadge || 'Member',
       authorBorder: c.authorBorder || 'classic',
+      authorTitle: c.authorTitle || '',
+      authorNameColor: c.authorNameColor || '',
       authorTheme: c.authorTheme || 'default',
       authorStatusEmoji: c.authorStatusEmoji || '',
       authorCountry: (c.authorCountry || 'ID').toUpperCase(),
@@ -218,6 +222,8 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
             : 'Member'
           : user.activeBadge || (hasVipPrivilege ? 'Verified VIP' : 'Member'),
       authorBorder: user.activeBorder || 'classic',
+      authorTitle: user.activeTitle || '',
+      authorNameColor: user.activeNameColor || '',
       authorTheme: user.profileTheme || 'default',
       authorStatusEmoji: hasVipPrivilege ? user.statusEmoji || '' : '',
       authorCountry: countryCode,

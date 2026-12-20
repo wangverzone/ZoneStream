@@ -207,6 +207,7 @@ interface AuthContextValue {
     durationSec?: number;
   }) => void;
   removeLocalHistoryItem: (seriesId: string, type?: string) => void;
+  clearLocalHistory: () => void;
   recordWatchDuration: (
     minutes: number,
     meta?: { title?: string }
@@ -1563,6 +1564,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const clearLocalHistory = useCallback(() => {
+    setLocalSessionHistory([]);
+    writeLocalSessionHistory([]);
+    setGuestData((prev) => {
+      const next = { ...prev, history: [] };
+      writeGuestData(next);
+      return next;
+    });
+    setUserState((prev) => {
+      if (!prev) return prev;
+      const nextUser: UserProfile = { ...prev, watchHistory: [] };
+      writeCachedUser(nextUser);
+      return nextUser;
+    });
+    try {
+      window.dispatchEvent(new CustomEvent(HISTORY_UPDATED_EVENT));
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const recordWatchDuration = async (
     minutes: number,
     meta?: { title?: string }
@@ -1728,6 +1750,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         recordWatchHistory,
         updateWatchProgress,
         removeLocalHistoryItem,
+        clearLocalHistory,
         recordWatchDuration,
         applyUserSnapshot,
         toggleBookmark,

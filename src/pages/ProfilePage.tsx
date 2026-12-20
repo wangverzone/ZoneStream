@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import firebaseAppletConfig from '../../firebase-applet-config.json';
 import {
@@ -26,6 +26,7 @@ import {
   Moon,
   Palette,
   Pencil,
+  Plus,
   QrCode,
   RefreshCw,
   Send,
@@ -36,6 +37,7 @@ import {
   Smile,
   Sparkles,
   Star,
+  Store,
   Sun,
   UserPlus,
   Users,
@@ -50,6 +52,7 @@ import {
   ImagePlus,
   FileCheck2,
   Loader2,
+  PackageCheck,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
@@ -66,18 +69,40 @@ import {
   getLevelRankTier,
   normalizeDecorationId,
 } from '../components/AvatarDecoration';
-import { FounderUserMonitorPanel } from '../components/FounderUserMonitorPanel';
-import { LevelUpCard } from '../components/LevelUpCard';
 import { DailyCheckInCard } from '../components/DailyCheckInCard';
 import { CoinWalletCard } from '../components/CoinWalletCard';
 import { ProfileAchievementsCard } from '../components/ProfileAchievementsCard';
-import { CoinTransactionHistoryModal } from '../components/CoinTransactionHistoryModal';
-import { GiftPremiumModal } from '../components/GiftPremiumModal';
 import { PremiumTierIndicator } from '../components/PremiumTierIndicator';
 import { SoundSettingsPanel } from '../components/SoundSettingsPanel';
 import { VipBenefitsLog } from '../components/VipBenefitsLog';
-import { CommunityFeaturesHub } from '../components/CommunityFeaturesHub';
 import { BannerMedia } from '../components/BannerMedia';
+import { InventorySection } from '../components/profile/InventorySection';
+import { getNameColorClass, getTitleBadgeClasses } from '../data/storeCatalog';
+import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
+import { RewardedAdButton } from '../components/RewardedAdButton';
+import { XpGuideModal } from '../components/profile/XpGuideModal';
+import { ProfileWatchlistSection } from '../components/profile/ProfileWatchlistSection';
+import { DokuCheckoutModal } from '../components/DokuCheckoutModal';
+
+const FounderUserMonitorPanel = lazy(() =>
+  import('../components/FounderUserMonitorPanel').then((m) => ({
+    default: m.FounderUserMonitorPanel,
+  }))
+);
+const LevelUpCard = lazy(() =>
+  import('../components/LevelUpCard').then((m) => ({ default: m.LevelUpCard }))
+);
+const CoinTransactionHistoryModal = lazy(() =>
+  import('../components/CoinTransactionHistoryModal').then((m) => ({
+    default: m.CoinTransactionHistoryModal,
+  }))
+);
+const GiftPremiumModal = lazy(() =>
+  import('../components/GiftPremiumModal').then((m) => ({ default: m.GiftPremiumModal }))
+);
+const CommunityFeaturesHub = lazy(() =>
+  import('../components/CommunityFeaturesHub').then((m) => ({ default: m.CommunityFeaturesHub }))
+);
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { useAuth, PROFILE_THEMES } from '../context/AuthContext';
 import { useBackground } from '../context/BackgroundContext';
@@ -242,6 +267,7 @@ export function ProfilePage() {
   const [showXpModal, setShowXpModal] = useState(false);
   const [showGiftCoinModal, setShowGiftCoinModal] = useState(false);
   const [showCoinHistoryModal, setShowCoinHistoryModal] = useState(false);
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [giftCoinMode, setGiftCoinMode] = useState<'gift' | 'self'>('gift');
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [packages, setPackages] = useState<PremiumPackage[]>(FALLBACK_PACKAGES);
@@ -423,8 +449,19 @@ export function ProfilePage() {
     rawTab === 'nobar' ||
     rawTab === 'features' ||
     rawTab === 'aktivitas';
-  const activeProfileTab: 'overview' | 'wallet' | 'streak' | 'settings' | 'founder' =
+  const activeProfileTab:
+    | 'overview'
+    | 'watchlist'
+    | 'history'
+    | 'wallet'
+    | 'inventory'
+    | 'streak'
+    | 'settings'
+    | 'founder' =
+    rawTab === 'watchlist' ||
+    rawTab === 'history' ||
     rawTab === 'wallet' ||
+    rawTab === 'inventory' ||
     rawTab === 'streak' ||
     rawTab === 'settings' ||
     isFeatureSubTab ||
@@ -463,7 +500,7 @@ export function ProfilePage() {
   }, [rawTab, isFeatureSubTab]);
 
   const setActiveProfileTab = (
-    tab: 'overview' | 'wallet' | 'streak' | 'settings' | 'founder',
+    tab: 'overview' | 'watchlist' | 'history' | 'wallet' | 'inventory' | 'streak' | 'settings' | 'founder',
     section?: 'features' | 'appearance' | 'sound' | 'account'
   ) => {
     if (tab === 'overview') {
@@ -1271,7 +1308,7 @@ export function ProfilePage() {
 
         {/* Forgot Password Modal */}
         {showForgotModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
             <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -1460,9 +1497,21 @@ export function ProfilePage() {
 
                 <div className="min-w-0 sm:pb-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                    <h1
+                      className={`text-xl sm:text-2xl font-extrabold tracking-tight truncate ${
+                        getNameColorClass(user?.activeNameColor) || 'text-slate-900 dark:text-white'
+                      }`}
+                    >
                       {user?.name || 'Memuat...'}
                     </h1>
+                    {isPremium && (
+                      <span
+                        title="Member VIP Aktif"
+                        className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-400 shrink-0"
+                      >
+                        <Crown className="w-3.5 h-3.5" />
+                      </span>
+                    )}
                     <CountryFlagBadge countryCode={user?.countryCode} size="sm" />
                     {hasVipBadge && (
                       <VerifiedBadge
@@ -1470,6 +1519,16 @@ export function ProfilePage() {
                         isFounder={isFounderUser}
                         badgeLabel={user?.activeBadge}
                       />
+                    )}
+                    {user?.activeTitle && (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold whitespace-nowrap ${getTitleBadgeClasses(
+                          user.activeTitle
+                        )}`}
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        {user.activeTitle}
+                      </span>
                     )}
                     {hasVipBadge && user?.statusEmoji && (
                       <StatusEmojiBadge statusEmoji={user.statusEmoji} size="md" />
@@ -1553,15 +1612,29 @@ export function ProfilePage() {
               {user && (
                 <div className="flex flex-wrap items-center gap-2 shrink-0 sm:pb-1">
                   <Link
+                    to="/settings?tab=profile"
+                    className="min-h-[40px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#191C26] dark:hover:bg-[#222634] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-primary" />
+                    <span>Edit Profil</span>
+                  </Link>
+                  <Link
+                    to="/store"
+                    className="min-h-[40px] px-3.5 rounded-xl bg-primary hover:opacity-90 text-primary-content text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-all whitespace-nowrap shrink-0"
+                  >
+                    <Store className="w-3.5 h-3.5" />
+                    <span>Buka ZonaStream Store</span>
+                  </Link>
+                  <Link
                     to="/chat"
-                    className="min-h-[38px] px-3.5 rounded-xl bg-[#00A884] hover:bg-[#06CF9C] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[#00A884] hover:bg-[#06CF9C] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap shrink-0"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>Chat</span>
                   </Link>
                   <Link
                     to={`/u/${user.uid}`}
-                    className="min-h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#191C26] dark:hover:bg-[#222634] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[40px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-[#191C26] dark:hover:bg-[#222634] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                   >
                     <Eye className="w-3.5 h-3.5 text-[#E84A18]" />
                     <span>Profil Publik</span>
@@ -1592,6 +1665,42 @@ export function ProfilePage() {
 
               <button
                 type="button"
+                onClick={() => setActiveProfileTab('watchlist')}
+                className={`min-h-[46px] px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                  activeProfileTab === 'watchlist'
+                    ? 'border-[#E84A18] text-[#E84A18]'
+                    : 'border-transparent text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Bookmark className="w-4 h-4" />
+                <span>Daftar Tonton</span>
+                {bookmarkCount > 0 && (
+                  <span className="text-[11px] font-mono tabular-nums opacity-75">
+                    ({bookmarkCount})
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveProfileTab('history')}
+                className={`min-h-[46px] px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                  activeProfileTab === 'history'
+                    ? 'border-[#E84A18] text-[#E84A18]'
+                    : 'border-transparent text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <History className="w-4 h-4" />
+                <span>Riwayat Tontonan</span>
+                {historyCount > 0 && (
+                  <span className="text-[11px] font-mono tabular-nums opacity-75">
+                    ({historyCount})
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setActiveProfileTab('wallet')}
                 className={`min-h-[46px] px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
                   activeProfileTab === 'wallet'
@@ -1610,6 +1719,19 @@ export function ProfilePage() {
 
               <button
                 type="button"
+                onClick={() => setActiveProfileTab('inventory')}
+                className={`min-h-[46px] px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                  activeProfileTab === 'inventory'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <PackageCheck className="w-4 h-4" />
+                <span>Inventaris Saya</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setActiveProfileTab('streak')}
                 className={`min-h-[46px] px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
                   activeProfileTab === 'streak'
@@ -1621,18 +1743,13 @@ export function ProfilePage() {
                 <span>Streak &amp; Frame</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveProfileTab('settings')}
-                className={`min-h-[46px] px-3 sm:px-4 border-b-2 text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
-                  activeProfileTab === 'settings'
-                    ? 'border-[#E84A18] text-[#E84A18]'
-                    : 'border-transparent text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+              <Link
+                to="/settings"
+                className="min-h-[46px] px-3 sm:px-4 border-b-2 border-transparent text-xs sm:text-sm font-bold text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Settings className="w-4 h-4" />
                 <span>Pengaturan</span>
-              </button>
+              </Link>
 
               {isFounderUser && (
                 <button
@@ -1657,60 +1774,95 @@ export function ProfilePage() {
           {/* TAB 1: RINGKASAN (OVERVIEW) */}
           {activeProfileTab === 'overview' && (
             <>
-              {/* 4-Column Summary KPIs */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Link
-                  to="/library?tab=history"
-                  className={`rounded-2xl border p-4 hover:border-[#E84A18]/50 transition-colors ${activeTheme.cardClass}`}
-                >
+              {/* 3-Column Stats & Balance Cards (VIP Duration, Coin Balance + Top Up, Total Watched) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {/* VIP Remaining Card */}
+                <div className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 ${activeTheme.cardClass}`}>
                   <div className="flex items-center justify-between text-slate-500 dark:text-[#9CA3AF]">
-                    <span className="text-xs font-semibold">Ditonton</span>
-                    <History className="w-4 h-4 text-[#E84A18]" />
-                  </div>
-                  <p className="mt-1.5 text-xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
-                    {historyCount}
-                  </p>
-                </Link>
-
-                <Link
-                  to="/library"
-                  className={`rounded-2xl border p-4 hover:border-[#E84A18]/50 transition-colors ${activeTheme.cardClass}`}
-                >
-                  <div className="flex items-center justify-between text-slate-500 dark:text-[#9CA3AF]">
-                    <span className="text-xs font-semibold">Watchlist</span>
-                    <Bookmark className="w-4 h-4 text-[#3B82F6]" />
-                  </div>
-                  <p className="mt-1.5 text-xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
-                    {bookmarkCount}
-                  </p>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveProfileTab('streak')}
-                  className={`rounded-2xl border p-4 text-left hover:border-[#E84A18]/50 transition-colors ${activeTheme.cardClass}`}
-                >
-                  <div className="flex items-center justify-between text-slate-500 dark:text-[#9CA3AF]">
-                    <span className="text-xs font-semibold">Watch Streak</span>
-                    <Flame className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <p className="mt-1.5 text-xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
-                    {watchStreak} Hari
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveProfileTab('wallet')}
-                  className={`rounded-2xl border p-4 text-left hover:border-[#E84A18]/50 transition-colors ${activeTheme.cardClass}`}
-                >
-                  <div className="flex items-center justify-between text-slate-500 dark:text-[#9CA3AF]">
-                    <span className="text-xs font-semibold">Keanggotaan</span>
+                    <span className="text-xs font-semibold">Sisa Masa Aktif VIP</span>
                     <Crown className="w-4 h-4 text-amber-500" />
                   </div>
-                  <p className="mt-1.5 text-xl font-extrabold text-slate-900 dark:text-white truncate">
-                    {isFounderUser ? 'Founder' : isPremium ? 'VIP Aktif' : 'Member'}
-                  </p>
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums truncate">
+                        {isFounderUser
+                          ? 'Selamanya'
+                          : isPremium && user?.premiumExpiryDate
+                          ? (() => {
+                              const diffMs =
+                                new Date(user.premiumExpiryDate).getTime() - Date.now();
+                              if (diffMs <= 0) return 'Berakhir';
+                              const days = Math.floor(diffMs / 86400000);
+                              const hours = Math.floor((diffMs % 86400000) / 3600000);
+                              return days > 0 ? `${days} Hari ${hours}j` : `${Math.max(1, hours)} Jam`;
+                            })()
+                          : 'Non-VIP'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5">
+                        {isFounderUser
+                          ? 'Akses Founder Penuh'
+                          : isPremium
+                          ? 'Bebas iklan & Full HD / 4K'
+                          : 'Upgrade untuk bebas iklan'}
+                      </p>
+                    </div>
+                    <Link
+                      to="/store?tab=vip"
+                      className="min-h-[34px] px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px] font-extrabold inline-flex items-center whitespace-nowrap shrink-0"
+                    >
+                      {isPremium ? 'Perpanjang' : 'Upgrade'}
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Coin Balance Card */}
+                <div className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 ${activeTheme.cardClass}`}>
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#9CA3AF]">
+                    <span className="text-xs font-semibold">Saldo Koin Saat Ini</span>
+                    <Coins className="w-4 h-4 text-amber-400" />
+                  </div>
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
+                        {userCoins.toLocaleString('id-ID')} Koin
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5">
+                        Buka episode &amp; beli kosmetik
+                      </p>
+                    </div>
+                    <Link
+                      to="/store?tab=coins"
+                      className="min-h-[34px] px-3 rounded-lg bg-primary hover:opacity-90 text-primary-content text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Top Up</span>
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Total Watched Card */}
+                <button
+                  type="button"
+                  onClick={() => setActiveProfileTab('history')}
+                  className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3 text-left hover:border-[#E84A18]/50 transition-colors cursor-pointer ${activeTheme.cardClass}`}
+                >
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#9CA3AF] w-full">
+                    <span className="text-xs font-semibold">Total Ditonton</span>
+                    <History className="w-4 h-4 text-[#E84A18]" />
+                  </div>
+                  <div className="flex items-end justify-between gap-2 w-full">
+                    <div>
+                      <p className="text-xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
+                        {Math.max(historyCount, Number(user?.totalEpisodesWatched) || 0).toLocaleString('id-ID')} Judul/Ep
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5">
+                        Anime · Donghua · Film · Streak {watchStreak}h
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold text-[#E84A18] shrink-0">
+                      Riwayat →
+                    </span>
+                  </div>
                 </button>
               </div>
 
@@ -1742,21 +1894,31 @@ export function ProfilePage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 <div className="lg:col-span-7">
                   {user && (
-                    <LevelUpCard
-                      level={level}
-                      exp={exp}
-                      isFounder={isFounderUser}
-                      isPremium={isPremium}
-                      coins={user.coins ?? 0}
-                      totalWatchMinutes={user.totalWatchMinutes}
-                      totalCommentsCount={user.totalCommentsCount}
-                      totalEpisodesWatched={user.totalEpisodesWatched || historyCount}
-                      onOpenXpGuide={() => setShowXpModal(true)}
-                      onOpenCoinGift={() => {
-                        setGiftCoinMode('gift');
-                        setShowGiftCoinModal(true);
-                      }}
-                    />
+                    <SectionErrorBoundary label="Kartu Level">
+                      <Suspense
+                        fallback={
+                          <div className={`rounded-2xl border p-6 text-xs text-slate-400 text-center ${activeTheme.cardClass}`}>
+                            Memuat kartu level...
+                          </div>
+                        }
+                      >
+                        <LevelUpCard
+                        level={level}
+                        exp={exp}
+                        isFounder={isFounderUser}
+                        isPremium={isPremium}
+                        coins={user.coins ?? 0}
+                        totalWatchMinutes={user.totalWatchMinutes}
+                        totalCommentsCount={user.totalCommentsCount}
+                        totalEpisodesWatched={user.totalEpisodesWatched || historyCount}
+                        onOpenXpGuide={() => setShowXpModal(true)}
+                        onOpenCoinGift={() => {
+                          setGiftCoinMode('gift');
+                          setShowGiftCoinModal(true);
+                        }}
+                      />
+                    </Suspense>
+                    </SectionErrorBoundary>
                   )}
                 </div>
 
@@ -1873,19 +2035,29 @@ export function ProfilePage() {
             </>
           )}
 
+          {/* TAB INVENTARIS SAYA (Ninna UI) */}
+          {activeProfileTab === 'inventory' && user && <InventorySection />}
+
           {/* TAB 2: DOMPET KOIN & LANGGANAN VIP */}
           {activeProfileTab === 'wallet' && (
             <>
               {user && (
-                <CoinWalletCard
-                  user={user}
-                  cardClass={activeTheme.cardClass}
-                  onOpenGiftModal={(mode) => {
-                    setGiftCoinMode(mode);
-                    setShowGiftCoinModal(true);
-                  }}
-                  onOpenHistoryModal={() => setShowCoinHistoryModal(true)}
-                />
+                <>
+                  <CoinWalletCard
+                    user={user}
+                    cardClass={activeTheme.cardClass}
+                    onOpenGiftModal={(mode) => {
+                      setGiftCoinMode(mode);
+                      setShowGiftCoinModal(true);
+                    }}
+                    onOpenHistoryModal={() => setShowCoinHistoryModal(true)}
+                  />
+                  {!isPremium && !isFounderUser && (
+                    <div className={`rounded-2xl border p-4 shadow-sm dark:shadow-none ${activeTheme.cardClass}`}>
+                      <RewardedAdButton />
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Unified Subscription & VIP Membership Card */}
@@ -2521,7 +2693,17 @@ export function ProfilePage() {
               <div className="lg:col-span-8 space-y-4">
                 {settingsSection === 'features' && (
                   <div className={`rounded-2xl border p-4 sm:p-5 shadow-sm dark:shadow-none ${activeTheme.cardClass}`}>
-                    <CommunityFeaturesHub inline={true} initialTab={featureInitialTab} />
+                    <SectionErrorBoundary label="Fitur Komunitas">
+                      <Suspense
+                        fallback={
+                          <div className="py-8 text-center text-xs text-slate-400">
+                            Memuat pusat fitur komunitas...
+                          </div>
+                        }
+                      >
+                        <CommunityFeaturesHub inline={true} initialTab={featureInitialTab} />
+                      </Suspense>
+                    </SectionErrorBoundary>
                   </div>
                 )}
 
@@ -2796,102 +2978,82 @@ export function ProfilePage() {
             </div>
           )}
 
-          {/* TAB 5: FOUNDER PANEL (FOUNDER / ADMIN UID ONLY) */}
+          {/* TAB: DAFTAR TONTON (WATCHLIST) */}
+          {activeProfileTab === 'watchlist' && user && (
+            <ProfileWatchlistSection
+              user={user}
+              isPremium={isPremium}
+              isFounder={isFounderUser}
+              cardClass={activeTheme.cardClass}
+              onOpenCheckout={() => setShowCheckoutModal(true)}
+              mode="watchlist"
+            />
+          )}
+
+          {/* TAB: RIWAYAT TONTONAN (HISTORY) */}
+          {activeProfileTab === 'history' && user && (
+            <ProfileWatchlistSection
+              user={user}
+              isPremium={isPremium}
+              isFounder={isFounderUser}
+              cardClass={activeTheme.cardClass}
+              onOpenCheckout={() => setShowCheckoutModal(true)}
+              mode="history"
+            />
+          )}
+
+          {/* TAB 5: FOUNDER PANEL (FOUNDER / ADMIN UID ONLY, lazy loaded) */}
           {activeProfileTab === 'founder' && isFounderUser && (
-            <FounderUserMonitorPanel cardClass={activeTheme.cardClass} inlineWorkspace />
+            <SectionErrorBoundary label="Panel Founder">
+              <Suspense
+                fallback={
+                  <div className={`rounded-2xl border p-8 text-center text-xs text-slate-400 ${activeTheme.cardClass}`}>
+                    Memuat Panel Founder...
+                  </div>
+                }
+              >
+                <FounderUserMonitorPanel cardClass={activeTheme.cardClass} inlineWorkspace />
+              </Suspense>
+            </SectionErrorBoundary>
           )}
         </div>
       </div>
 
-      {/* Cara Dapatkan XP Modal */}
-      {showXpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Cara Naik Level &amp; Dapatkan XP
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowXpModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-gray-400 mb-3">
-              Progress bar level meningkat otomatis dari <strong>durasi menonton anime</strong> dan{' '}
-              <strong>jumlah komentar</strong> yang kamu berikan! Member <strong>VIP / Founder</strong> otomatis mendapat{' '}
-              <strong className="text-amber-500">2× EXP Lipat Ganda</strong>.
-            </p>
-            <ul className="space-y-2.5 text-xs text-slate-700 dark:text-gray-300">
-              <li className="flex items-center justify-between p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                <span className="font-semibold">Durasi Menonton Anime (Per Menit)</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono-tabular">
-                  +15 <span className="text-amber-500">(VIP +30)</span>
-                </span>
-              </li>
-              <li className="flex items-center justify-between p-3 rounded-xl bg-sky-500/10 border border-sky-500/20">
-                <span className="font-semibold">Beri Komentar / Balasan</span>
-                <span className="font-bold text-sky-600 dark:text-sky-400 font-mono-tabular">
-                  +25 <span className="text-amber-500">(VIP +50)</span>
-                </span>
-              </li>
-              <li className="flex items-center justify-between p-3 rounded-xl bg-slate-100 dark:bg-[#1B1E26]">
-                <span>Bonus Nonton Harian Pertama</span>
-                <span className="font-bold text-[#E84A18] font-mono-tabular">
-                  +50 <span className="text-amber-500">(VIP +100)</span>
-                </span>
-              </li>
-              <li className="flex items-center justify-between p-3 rounded-xl bg-slate-100 dark:bg-[#1B1E26]">
-                <span>Bonus Streak Nonton Beruntun</span>
-                <span className="font-bold text-amber-500 font-mono-tabular">
-                  +75 <span className="text-amber-400">(VIP +150)</span>
-                </span>
-              </li>
-              <li className="flex items-center justify-between p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                <span className="font-semibold">Hadiah Koin Setiap Naik Level</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400 font-mono-tabular">
-                  +350~2.000 Koin
-                </span>
-              </li>
-              <li className="flex items-center justify-between p-3 rounded-xl bg-slate-100 dark:bg-[#1B1E26]">
-                <span>Nonton Episode Baru</span>
-                <span className="font-bold text-[#3B82F6] font-mono-tabular">
-                  +30 <span className="text-amber-500">(VIP +60)</span>
-                </span>
-              </li>
-            </ul>
-          </div>
-        </div>
+      {/* Cara Dapatkan XP Modal (extracted) */}
+      <XpGuideModal open={showXpModal} onClose={() => setShowXpModal(false)} />
+
+      {/* Coin Gift / Bagi Prem Modal (lazy loaded) */}
+      {showGiftCoinModal && (
+        <Suspense fallback={null}>
+          <GiftPremiumModal
+            open={showGiftCoinModal}
+            onClose={() => setShowGiftCoinModal(false)}
+            initialMode={giftCoinMode}
+            onSuccess={() => {
+              void refreshUser();
+            }}
+          />
+        </Suspense>
       )}
 
-      {/* Coin Gift / Bagi Prem Modal */}
-      <GiftPremiumModal
-        open={showGiftCoinModal}
-        onClose={() => setShowGiftCoinModal(false)}
-        initialMode={giftCoinMode}
-        onSuccess={() => {
-          void refreshUser();
-        }}
-      />
-
-      {/* Coin Transaction History Modal */}
-      {user && (
-        <CoinTransactionHistoryModal
-          open={showCoinHistoryModal}
-          onClose={() => setShowCoinHistoryModal(false)}
-          user={user}
-          onOpenGiftModal={(mode) => {
-            setGiftCoinMode(mode);
-            setShowGiftCoinModal(true);
-          }}
-        />
+      {/* Coin Transaction History Modal (lazy loaded) */}
+      {user && showCoinHistoryModal && (
+        <Suspense fallback={null}>
+          <CoinTransactionHistoryModal
+            open={showCoinHistoryModal}
+            onClose={() => setShowCoinHistoryModal(false)}
+            user={user}
+            onOpenGiftModal={(mode) => {
+              setGiftCoinMode(mode);
+              setShowGiftCoinModal(true);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Upgrade Premium Checkout Modal (1-Web In-App QRIS & Virtual Account) */}
       {showUpgradeModal && (
-        <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6 pt-16 sm:pt-6 overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center bg-black/85 p-3 sm:p-6 pt-16 sm:pt-6 overflow-y-auto">
           <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 sm:p-6 shadow-2xl my-auto">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
@@ -3264,6 +3426,10 @@ export function ProfilePage() {
           </div>
         </div>
       )}
+      <DokuCheckoutModal
+        open={showCheckoutModal}
+        onClose={() => setShowCheckoutModal(false)}
+      />
     </Layout>
   );
 }

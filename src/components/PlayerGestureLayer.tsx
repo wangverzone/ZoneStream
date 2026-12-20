@@ -122,7 +122,7 @@ export function PlayerGestureLayer({
         <div
           className={`absolute top-1/2 -translate-y-1/2 ${
             seekFeedback.side === 'left' ? 'left-6' : 'right-6'
-          } px-3.5 py-2.5 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15 text-white flex flex-col items-center gap-1 shadow-xl pointer-events-none`}
+          } px-3.5 py-2.5 rounded-2xl bg-black/85 border border-white/15 text-white flex flex-col items-center gap-1 shadow-xl pointer-events-none`}
         >
           {seekFeedback.side === 'left' ? (
             <Rewind className="w-5 h-5 text-[#E84A18]" />
@@ -135,7 +135,7 @@ export function PlayerGestureLayer({
 
       {/* Vertical swipe brightness / volume HUD */}
       {hudFeedback && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-4 py-3 rounded-2xl bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center gap-2.5 shadow-xl pointer-events-none min-w-[140px]">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-4 py-3 rounded-2xl bg-black/85 border border-white/15 text-white flex items-center gap-2.5 shadow-xl pointer-events-none min-w-[140px]">
           {hudFeedback.kind === 'brightness' ? (
             <Sun className="w-4 h-4 text-amber-400 shrink-0" />
           ) : hudFeedback.value === 0 ? (

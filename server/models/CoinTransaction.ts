@@ -8,7 +8,11 @@ export type CoinTxType =
   | 'gift_received'
   | 'self_redeem'
   | 'refund'
-  | 'founder_adjust';
+  | 'founder_adjust'
+  | 'ad_reward'
+  | 'topup'
+  | 'store_purchase'
+  | 'episode_unlock';
 
 export interface ICoinTransaction {
   txId: string;
@@ -43,6 +47,10 @@ const CoinTransactionSchema = new Schema<ICoinTransactionDocument>(
         'self_redeem',
         'refund',
         'founder_adjust',
+        'ad_reward',
+        'topup',
+        'store_purchase',
+        'episode_unlock',
       ],
       required: true,
       index: true,

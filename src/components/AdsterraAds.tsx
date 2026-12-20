@@ -227,9 +227,11 @@ export function AdsterraBanner300x250({ className = '' }: { className?: string }
           className={
             fallbackMode
               ? 'hidden'
-              : 'w-[300px] h-[250px] flex items-center justify-center bg-slate-100 dark:bg-[#0D0F14] rounded-lg overflow-hidden text-[11px] text-slate-400'
+              : 'relative w-[300px] h-[250px] flex items-center justify-center bg-slate-100 dark:bg-[#0D0F14] rounded-lg overflow-hidden text-[11px] text-slate-500 dark:text-gray-400'
           }
-        />
+        >
+          <span className="px-4 text-center select-none">Memuat iklan sponsor...</span>
+        </div>
         {fallbackMode && (
           <Link
             to="/profile"
@@ -255,27 +257,30 @@ export function AdsterraBanner300x250({ className = '' }: { className?: string }
 }
 
 /**
- * Mengelola Popunder & Social Bar secara dinamis berdasarkan status user.isPremium.
- * Popunder hanya dimuat di rute streaming (/detail dan /watch) untuk user non-premium.
+ * Mengelola script iklan global secara dinamis berdasarkan status user.isPremium.
+ * Monetag Onclick / Popunder otomatis dinonaktifkan agar klik penonton di /detail dan /watch
+ * tidak membajak navigasi atau memindahkan halaman ke tab/situs lain.
  */
 export function AdsterraGlobalManager() {
   const { user, isPremium, loading } = useAuth();
   const location = useLocation();
-  const popunderLoadedRef = useRef(false);
   const premiumActive = Boolean(user?.isPremium || isPremium);
 
   useEffect(() => {
     if (loading) return;
     localStorage.setItem('zonestream_is_premium', String(premiumActive));
 
+    // Always remove aggressive popunder/onclick scripts that hijack clicks & redirect pages
+    document
+      .querySelectorAll(
+        'script[data-adsterra="popunder"], script[data-monetag="onclick"]'
+      )
+      .forEach((el) => el.remove());
+
     if (premiumActive) {
       document
-        .querySelectorAll('script[data-adsterra="popunder"], script[data-adsterra="social-bar"]')
+        .querySelectorAll('script[data-adsterra="social-bar"]')
         .forEach((el) => el.remove());
-      if (popunderLoadedRef.current) {
-        popunderLoadedRef.current = false;
-        window.location.reload();
-      }
       return;
     }
 
@@ -284,18 +289,9 @@ export function AdsterraGlobalManager() {
 
     if (!isStreamingPage) {
       document
-        .querySelectorAll('script[data-adsterra="popunder"], script[data-adsterra="social-bar"]')
+        .querySelectorAll('script[data-adsterra="social-bar"]')
         .forEach((el) => el.remove());
       return;
-    }
-
-    if (isStreamingPage && !document.querySelector('script[data-adsterra="popunder"]')) {
-      const pop = document.createElement('script');
-      pop.setAttribute('data-cfasync', 'false');
-      pop.setAttribute('data-adsterra', 'popunder');
-      pop.src = 'https://aarems.org/1/46554fc499e74f2fef4bb6495cf5e0da';
-      document.head.appendChild(pop);
-      popunderLoadedRef.current = true;
     }
 
     const socialBarUrl = import.meta.env.VITE_ADSTERRA_SOCIAL_BAR_URL?.trim();

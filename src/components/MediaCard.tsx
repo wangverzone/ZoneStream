@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Film, Play, Star } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { resolveApiUrl } from '../utils/apiBase';
@@ -100,11 +100,16 @@ export function resolveFallbackPosterUrl(
 export function MediaCard({ item }: { item: MediaCardItem }) {
   const [retryStage, setRetryStage] = useState(0);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const location = useLocation();
 
   useEffect(() => {
     setRetryStage(0);
-    setImgLoaded(false);
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setImgLoaded(true);
+    } else {
+      setImgLoaded(false);
+    }
   }, [item.poster, item.id, item.type]);
 
   const currentSrc = resolveFallbackPosterUrl(
@@ -123,17 +128,16 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
     <Link
       to={targetHref}
       state={{ backTo, poster: item.poster, seriesTitle: item.title }}
-      style={{ contain: 'layout paint style' }}
       className={`group relative block rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#161820] aspect-[3/4] border border-slate-200/80 dark:border-white/[0.07] shadow-sm transition-transform duration-150 active:scale-[0.98] lg:hover:-translate-y-0.5 hover:border-[#2E90FA]/50 ${
         showShimmer ? 'skeleton-shimmer' : ''
       }`}
     >
       {currentSrc ? (
         <img
+          ref={imgRef}
           key={`${item.type}:${item.id}:${currentSrc}`}
           src={currentSrc}
           alt={item.title}
-          loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={() => setImgLoaded(true)}
@@ -144,9 +148,7 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
               setImgLoaded(true);
             }
           }}
-          className={`relative z-[1] w-full h-full object-cover transition-opacity duration-200 lg:transition-transform lg:duration-300 lg:group-hover:scale-105 ${
-            imgLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="relative z-[1] w-full h-full object-cover lg:transition-transform lg:duration-300 lg:group-hover:scale-105"
         />
       ) : (
         <div className="w-full h-full bg-gradient-to-br from-[#1C1F2B] via-[#13151E] to-[#0B0C10] flex flex-col items-center justify-center p-3 text-center">

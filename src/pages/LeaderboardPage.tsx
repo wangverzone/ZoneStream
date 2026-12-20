@@ -27,6 +27,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { AvatarDecoration } from '../components/AvatarDecoration';
+import { CreateClanModal } from '../components/leaderboard/CreateClanModal';
 import { StatusEmojiBadge } from '../components/VipEmojis';
 import { AvatarWithBadges, ClanLeaderSvgEmblem, TopRankSvgEmblem } from '../components/AvatarBadges';
 import {
@@ -830,7 +831,7 @@ export function LeaderboardPage() {
             <Users className="w-3.5 h-3.5" />
             <span>Clan Teratas</span>
             {pendingInboxCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-none animate-pulse">
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-none">
                 {pendingInboxCount}
               </span>
             )}
@@ -1552,7 +1553,7 @@ export function LeaderboardPage() {
               <div className="rounded-3xl bg-gradient-to-br from-[#00A884]/15 via-emerald-900/10 to-slate-900/60 dark:from-[#00A884]/20 dark:via-[#141923] dark:to-[#11131A] border border-[#00A884]/45 p-4 sm:p-5 shadow-xl space-y-3">
                 {inviteLookupLoading ? (
                   <div className="text-xs font-bold text-[#00A884] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 animate-pulse" />
+                    <Sparkles className="w-4 h-4" />
                     <span>Memeriksa undangan rekrutmen klan...</span>
                   </div>
                 ) : inviteLookupError ? (
@@ -2098,79 +2099,19 @@ export function LeaderboardPage() {
           </div>
         )}
 
-        {/* Modal Buat Klan */}
-        {showCreateClanModal && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#14161F] border border-slate-200 dark:border-white/10 p-6 shadow-2xl space-y-4">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Buat Klan Baru
-              </h3>
-              {clanNotice?.type === 'err' && (
-                <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-600 dark:text-rose-300 text-xs font-bold">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{clanNotice.text}</span>
-                </div>
-              )}
-              <form onSubmit={handleCreateClan} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-gray-300 mb-1">
-                    Nama Klan
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={clanName}
-                    onChange={(e) => setClanName(e.target.value)}
-                    placeholder="Contoh: ZoneVerzon"
-                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-[#202533] text-xs text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-1 focus:ring-[#00A884]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-gray-300 mb-1">
-                    Tag Klan (3-5 Huruf)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    value={clanTag}
-                    onChange={(e) => setClanTag(e.target.value)}
-                    placeholder="Contoh: PVE"
-                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-[#202533] text-xs text-slate-900 dark:text-white uppercase border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-1 focus:ring-[#00A884]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 dark:text-gray-300 mb-1">
-                    Deskripsi / Moto Klan
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={clanDesc}
-                    onChange={(e) => setClanDesc(e.target.value)}
-                    placeholder="Moto atau syarat masuk klan..."
-                    className="w-full p-3 rounded-xl bg-slate-100 dark:bg-[#202533] text-xs text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-1 focus:ring-[#00A884]"
-                  />
-                </div>
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateClanModal(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-white text-xs font-bold"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={creatingClan}
-                    className="px-5 py-2 rounded-xl bg-[#00A884] text-white text-xs font-bold shadow"
-                  >
-                    {creatingClan ? 'Membuat...' : 'Buat Klan Sekarang'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
+        <CreateClanModal
+          open={showCreateClanModal}
+          clanNotice={clanNotice}
+          clanName={clanName}
+          clanTag={clanTag}
+          clanDesc={clanDesc}
+          creatingClan={creatingClan}
+          onChangeName={setClanName}
+          onChangeTag={setClanTag}
+          onChangeDesc={setClanDesc}
+          onClose={() => setShowCreateClanModal(false)}
+          onSubmit={handleCreateClan}
+        />
       </div>
     </Layout>
   );

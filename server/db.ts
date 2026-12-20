@@ -201,6 +201,40 @@ export function sanitizeUser(user: IUser): PublicUser {
   pub.totalGiftsSent = Math.max(0, Math.floor(Number(pub.totalGiftsSent ?? 0)));
   pub.totalGiftsReceived = Math.max(0, Math.floor(Number(pub.totalGiftsReceived ?? 0)));
 
+  // Normalize Store Inventory & Cosmetics
+  pub.ownedFrames = Array.isArray(pub.ownedFrames)
+    ? Array.from(new Set(pub.ownedFrames.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
+    : [];
+  pub.ownedTitles = Array.isArray(pub.ownedTitles)
+    ? Array.from(new Set(pub.ownedTitles.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
+    : [];
+  pub.ownedNameColors = Array.isArray(pub.ownedNameColors)
+    ? Array.from(new Set(pub.ownedNameColors.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
+    : [];
+  pub.unlockedEpisodes = Array.isArray(pub.unlockedEpisodes)
+    ? Array.from(new Set(pub.unlockedEpisodes.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
+    : [];
+  pub.activeTitle = typeof pub.activeTitle === 'string' ? pub.activeTitle.trim() : '';
+  pub.activeNameColor = typeof pub.activeNameColor === 'string' ? pub.activeNameColor.trim() : '';
+  pub.adFreeTickets = Math.max(0, Math.floor(Number(pub.adFreeTickets ?? 0)));
+  pub.offlineTickets = Math.max(0, Math.floor(Number(pub.offlineTickets ?? 0)));
+  pub.adFreePassUntil =
+    typeof pub.adFreePassUntil === 'string' && pub.adFreePassUntil.trim() ? pub.adFreePassUntil.trim() : '';
+  pub.offlinePassUntil =
+    typeof pub.offlinePassUntil === 'string' && pub.offlinePassUntil.trim() ? pub.offlinePassUntil.trim() : '';
+
+  if (isFounderUser) {
+    pub.ownedFrames = Array.from(
+      new Set([...pub.ownedFrames, 'frame-naga-emas', 'frame-cyberpunk', 'frame-kultivator'])
+    );
+    pub.ownedTitles = Array.from(
+      new Set([...pub.ownedTitles, 'Sultan ZonaStream', 'Top Supporter'])
+    );
+    pub.ownedNameColors = Array.from(
+      new Set([...pub.ownedNameColors, 'gold-glow', 'violet-glow', 'aurora-glow'])
+    );
+  }
+
   // Normalize Daily Check-in Streak (valid if claimed within the last 48h, 24h cooldown + 24h grace window)
   const rawLastCheckIn = typeof pub.lastCheckInAt === 'string' ? pub.lastCheckInAt.trim() : '';
   const lastCheckInMs = rawLastCheckIn ? new Date(rawLastCheckIn).getTime() : 0;
@@ -681,6 +715,10 @@ export async function updateUserByUid(
     doc.markModified('episodeBookmarks');
     doc.markModified('streakDates');
     doc.markModified('unlockedStreakFrames');
+    doc.markModified('ownedFrames');
+    doc.markModified('ownedTitles');
+    doc.markModified('ownedNameColors');
+    doc.markModified('unlockedEpisodes');
     doc.markModified('checkInDates');
     doc.markModified('likedBy');
     await doc.save();
@@ -1068,6 +1106,8 @@ export function toCommunityUserSummary(user: IUser) {
     premiumPlan: pub.role === 'founder' ? 'Founder Lifetime' : pub.premiumPlan || '',
     activeBadge: pub.activeBadge || (pub.role === 'founder' ? 'Verified Founder' : 'Member'),
     activeBorder: pub.activeBorder || 'classic',
+    activeTitle: pub.activeTitle || '',
+    activeNameColor: pub.activeNameColor || '',
     profileTheme: pub.profileTheme || 'default',
     profileBgColor: pub.profileBgColor || '',
     statusEmoji: pub.statusEmoji || '',

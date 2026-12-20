@@ -10,8 +10,11 @@ import './index.css';
 const isNativeCapacitor = isNativeCapacitorRuntime();
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && !isNativeCapacitor) {
-  registerSW({
+  const updateSW = registerSW({
     immediate: true,
+    onNeedRefresh() {
+      window.dispatchEvent(new CustomEvent('zonestream-pwa-update', { detail: updateSW }));
+    },
     onRegisteredSW(_swUrl, registration) {
       if (registration) {
         setInterval(() => {

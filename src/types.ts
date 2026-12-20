@@ -50,6 +50,16 @@ export interface UserProfile {
   premiumExpiryDate?: string | null;
   activeBadge: string;
   activeBorder: string;
+  activeTitle?: string;
+  activeNameColor?: string;
+  ownedFrames?: string[];
+  ownedTitles?: string[];
+  ownedNameColors?: string[];
+  unlockedEpisodes?: string[];
+  adFreeTickets?: number;
+  offlineTickets?: number;
+  adFreePassUntil?: string | null;
+  offlinePassUntil?: string | null;
   profileTheme?: string;
   profileBgColor?: string;
   statusEmoji?: string;
@@ -158,7 +168,11 @@ export interface CoinLedgerEntry {
     | 'gift_received'
     | 'self_redeem'
     | 'refund'
-    | 'founder_adjust';
+    | 'founder_adjust'
+    | 'ad_reward'
+    | 'topup'
+    | 'store_purchase'
+    | 'episode_unlock';
   amount: number;
   balanceAfter: number;
   peerUid?: string;
@@ -243,7 +257,14 @@ export interface PaymentTransaction {
   paymentUrl: string;
   status: 'pending' | 'paid' | 'expired' | 'failed';
   verificationStage?: 'awaiting_payment' | 'verifying_proof' | 'verified' | 'rejected';
-  verificationMethod?: 'pakasir_webhook' | 'pakasir_polling' | 'transfer_proof_auto';
+  verificationMethod?:
+    | 'pakasir_webhook'
+    | 'pakasir_polling'
+    | 'transfer_proof_auto'
+    | 'doku_webhook'
+    | 'doku_polling'
+    | 'doku_founder_test'
+    | 'founder_manual';
   proofImageUrl?: string;
   proofStoragePath?: string;
   proofSenderRef?: string;
@@ -266,6 +287,8 @@ export interface CommentItem {
   authorIsPremium: boolean;
   authorBadge: string;
   authorBorder: string;
+  authorTitle?: string;
+  authorNameColor?: string;
   authorTheme?: string;
   authorStatusEmoji?: string;
   authorCountry?: string;
@@ -390,6 +413,8 @@ export interface PublicCommunityUser {
   premiumExpiryDate?: string | null;
   activeBadge: string;
   activeBorder: string;
+  activeTitle?: string;
+  activeNameColor?: string;
   profileTheme: string;
   profileBgColor?: string;
   statusEmoji: string;

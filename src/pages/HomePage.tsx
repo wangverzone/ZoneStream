@@ -37,7 +37,25 @@ import { MediaGridSkeleton } from '../components/SkeletonLoaders';
 import { MediaShelfSection } from '../components/MediaShelfSection';
 import { HISTORY_UPDATED_EVENT, useAuth } from '../context/AuthContext';
 import { seedCatalogIndex } from '../utils/catalogSearch';
+import { isAdPassActive } from '../utils/adPass';
+import { AdPassBadge } from '../components/AdPassBadge';
+import { RewardedAdButton } from '../components/RewardedAdButton';
+import { MoopaHeroBanner } from '../components/home/MoopaHeroBanner';
+import { DokuCheckoutModal } from '../components/DokuCheckoutModal';
 import type { HeroSlide, MediaCardItem, ScheduleDay, WatchHistoryItem } from '../types';
+
+const TOP_GENRE_LINKS = [
+  { id: 'action', label: 'Action' },
+  { id: 'fantasy', label: 'Fantasy' },
+  { id: 'cultivation', label: 'Cultivation' },
+  { id: 'adventure', label: 'Adventure' },
+  { id: 'martial-arts', label: 'Martial Arts' },
+  { id: 'isekai', label: 'Isekai' },
+  { id: 'romance', label: 'Romance' },
+  { id: 'sci-fi', label: 'Sci-Fi' },
+  { id: 'comedy', label: 'Comedy' },
+  { id: 'mystery', label: 'Mystery' },
+];
 
 const GENRE_FILTERS = [
   { id: 'all', label: 'Semua' },
@@ -132,6 +150,8 @@ export function HomePage() {
   const [donghuaDisplayMode, setDonghuaDisplayMode] = useState<'slider' | 'grid'>('slider');
   const [animeDisplayMode, setAnimeDisplayMode] = useState<'slider' | 'grid'>('slider');
   const [movieDisplayMode, setMovieDisplayMode] = useState<'slider' | 'grid'>('slider');
+  const [trendingDisplayMode, setTrendingDisplayMode] = useState<'slider' | 'grid'>('slider');
+  const [vipModalOpen, setVipModalOpen] = useState(false);
 
   // 5-Slide Real-Time Top & Spotlight Carousel:
   // Slide 0: TOP CHARISMA (ALL / 30D / 7D)
@@ -529,6 +549,36 @@ export function HomePage() {
 
   const displayedEpisodes = filteredEpisodes ?? latestEpisodes;
 
+  const trendingList = useMemo(() => {
+    const pool = [...donghuaList, ...animeList, ...moviesList];
+    const seen = new Set<string>();
+    const unique: MediaCardItem[] = [];
+    for (const item of pool) {
+      const k = `${item.type}:${item.id}`;
+      if (!item?.id || seen.has(k)) continue;
+      seen.add(k);
+      unique.push(item);
+    }
+    return unique
+      .sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0))
+      .slice(0, 12);
+  }, [donghuaList, animeList, moviesList]);
+
+  const effectiveHeroSlides: HeroSlide[] = useMemo(() => {
+    if (heroSlides.length > 0) return heroSlides;
+    return trendingList.slice(0, 5).map((item) => ({
+      ...item,
+      genres: item.genres || [],
+      backdrop: item.poster,
+      description:
+        item.type === 'donghua'
+          ? 'Tonton donghua populer subtitle Indonesia dengan kualitas HD dan pembaruan episode terbaru.'
+          : item.type === 'movie'
+          ? 'Saksikan film pilihan Full HD lengkap dengan fitur Theater Mode dan subtitle.'
+          : 'Streaming anime pilihan subtitle Indonesia lancar tanpa hambatan.',
+    }));
+  }, [heroSlides, trendingList]);
+
   // Reusable Bento Grid renderer for Top 5 Users with synced 3D AvatarDecoration frames
   const renderTop5BentoGrid = (
     items: any[],
@@ -759,14 +809,22 @@ export function HomePage() {
 
   return (
     <Layout>
-      <div className="px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5 max-w-7xl mx-auto">
+      <div className="px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 max-w-7xl mx-auto">
+        {/* MOOPA HERO BANNER (Large Featured Spotlight with Tonton & + Daftar Tonton) */}
+        {!loading && effectiveHeroSlides.length > 0 && (
+          <MoopaHeroBanner
+            slides={effectiveHeroSlides}
+            onOpenVip={() => setVipModalOpen(true)}
+          />
+        )}
+
         {/* TOP HERO GRID: Compact vertical stack on mobile, balanced 2-column layout on PC */}
-        <div className="lg:grid lg:grid-cols-12 lg:gap-5 lg:items-stretch space-y-3 lg:space-y-0">
-          <div className="lg:col-span-5 flex flex-col gap-3 min-w-0">
+        <div className="lg:grid lg:grid-cols-12 lg:gap-4 lg:items-stretch space-y-2.5 lg:space-y-0">
+          <div className="lg:col-span-5 flex flex-col gap-2.5 min-w-0">
             {/* 1. TOP USER PROFILE & EXP CARD (Synced 3D Avatar & Real-Time Status) */}
             <section
               aria-label="Profil & Progres EXP"
-              className="rounded-[22px] bg-[#181A20] border border-white/[0.08] p-3.5 sm:p-4 shadow-md"
+              className="rounded-2xl bg-[#181A20] border border-white/[0.08] p-3 sm:p-3.5 shadow-md"
             >
           <div className="flex items-center justify-between gap-3">
             <Link to="/profile" className="flex items-center gap-3.5 min-w-0 flex-1 group">
@@ -816,9 +874,9 @@ export function HomePage() {
                           e.preventDefault();
                           window.dispatchEvent(new CustomEvent(OPEN_DAILY_REWARD_EVENT));
                         }}
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold transition-all ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold transition-colors ${
                           dr.canClaim
-                            ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm animate-pulse'
+                            ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm'
                             : 'bg-amber-500/15 border border-amber-500/30 text-amber-300'
                         }`}
                       >
@@ -836,6 +894,7 @@ export function HomePage() {
                       </button>
                     );
                   })()}
+                  <AdPassBadge compact />
                 </div>
               </div>
             </Link>
@@ -843,8 +902,14 @@ export function HomePage() {
             <NotificationBell compact />
           </div>
 
+          {user && (
+            <div className="mt-2 flex items-center gap-2 flex-wrap">
+              <RewardedAdButton compact />
+            </div>
+          )}
+
           {/* EXP Progress Row */}
-          <div className="mt-3.5 flex items-center gap-3">
+          <div className="mt-2.5 flex items-center gap-2.5">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#9CA3AF] shrink-0">
               EXP
             </span>
@@ -894,7 +959,7 @@ export function HomePage() {
           {/* 3. FEATURED 5-SLIDE REAL-TIME TOP RANKING & SPOTLIGHT CAROUSEL */}
           <section aria-label="Peringkat & Sorotan Real-Time" className="lg:col-span-7 min-w-0">
           {widgetSlide === 0 && (
-            <div className="rounded-[24px] bg-gradient-to-br from-[#611F3A] via-[#3E1629] to-[#23101B] border border-pink-300/25 p-3.5 sm:p-4 shadow-xl relative overflow-hidden">
+            <div className="rounded-2xl bg-gradient-to-br from-[#611F3A] via-[#3E1629] to-[#23101B] border border-pink-300/25 p-3 sm:p-3.5 shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between gap-2">
                 <Link
                   to="/leaderboard"
@@ -1125,12 +1190,12 @@ export function HomePage() {
           <ChevronRight className="w-4 h-4 text-sky-300 shrink-0" />
         </Link>
 
-        {/* 5. CONTINUE WATCHING (Pulled from local session history) */}
-        <section aria-label="Continue Watching" className="mt-5">
+        {/* 5. LANJUT NONTON (Continue Watching from local session history) */}
+        <section aria-label="Lanjut Nonton" className="mt-5">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-baseline gap-2 min-w-0">
               <h2 className="text-base sm:text-lg font-extrabold text-white truncate">
-                Continue Watching
+                Lanjut Nonton
               </h2>
               {continueWatchingItems.length > 0 && (
                 <span className="text-xs font-semibold text-gray-400 font-mono-tabular shrink-0">
@@ -1197,7 +1262,7 @@ export function HomePage() {
                       to={targetUrl}
                       state={{
                         backTo: '/',
-                        adUnlocked: isPremium,
+                        adUnlocked: isPremium || isAdPassActive(),
                         poster: resolvedPoster,
                         seriesTitle: item.title,
                       }}
@@ -1566,6 +1631,50 @@ export function HomePage() {
               </section>
             )}
 
+            {/* 8A-3. SEDANG TREN (Moopa-style Horizontal Carousel sorted by Rating) */}
+            {!loading && trendingList.length > 0 && activeGenre === 'all' && (
+              <MediaShelfSection
+                title="Sedang Tren"
+                countLabel={`${trendingList.length} Populer`}
+                badgeClassName="bg-rose-500/15 text-rose-300 border-rose-500/20"
+                items={trendingList}
+                maxItems={12}
+                viewAllTo="/catalog?sort=rating"
+                displayMode={trendingDisplayMode}
+                onChangeDisplayMode={setTrendingDisplayMode}
+                keyPrefix="tr"
+              />
+            )}
+
+            {/* 8A-4. GENRE POPULER (Quick Browse Links inspired by Moopa Top Genres) */}
+            {activeGenre === 'all' && (
+              <section aria-label="Genre Populer" className="mt-6">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <h2 className="text-sm sm:text-base font-extrabold text-white">
+                    Genre Populer
+                  </h2>
+                  <Link
+                    to="/catalog"
+                    className="text-xs font-semibold text-sky-400 hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>Semua Genre</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                  {TOP_GENRE_LINKS.map((g) => (
+                    <Link
+                      key={g.id}
+                      to={`/catalog?genre=${encodeURIComponent(g.id)}`}
+                      className="min-h-[36px] px-3.5 rounded-xl bg-[#181A20] hover:bg-[#E84A18]/15 border border-white/[0.08] hover:border-[#E84A18]/50 text-xs font-bold text-gray-200 hover:text-white inline-flex items-center whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {g.label}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* 8B. DONGHUA POPULER (Shelf Rel Horizontal & Grid Toggle) */}
             {!loading && donghuaList.length > 0 && activeGenre === 'all' && (
               <MediaShelfSection
@@ -1746,6 +1855,10 @@ export function HomePage() {
           </section>
         )}
       </div>
+      <DokuCheckoutModal
+        open={vipModalOpen}
+        onClose={() => setVipModalOpen(false)}
+      />
     </Layout>
   );
 }

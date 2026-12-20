@@ -25,6 +25,7 @@ import {
   renderCommentRichText,
 } from './VipEmojis';
 import type { CommentItem } from '../types';
+import { getNameColorClass, getTitleBadgeClasses } from '../data/storeCatalog';
 import defaultAvatarImg from '../assets/images/default_avatar_ink_1794755346613.jpg';
 import defaultBannerImg from '../assets/images/default_profile_banner_1794755346957.jpg';
 import donghuaHeroBanner from '../assets/images/donghua_hero_fallback_1794755348232.jpg';
@@ -356,7 +357,7 @@ export function CommentSection({
         onSubmit={(e) => handleSubmitInlineReply(e, parentComment._id)}
         className={`mt-3 rounded-2xl p-3 border transition-all ${
           isDarkVipCard
-            ? 'bg-black/65 backdrop-blur-md border-white/20 text-white'
+            ? 'bg-black/80 border-white/20 text-white'
             : 'bg-white dark:bg-[#191C26] border-slate-200 dark:border-white/10'
         }`}
       >
@@ -751,16 +752,34 @@ export function CommentSection({
                           <div className="flex items-center flex-wrap gap-1.5 min-w-0">
                             <Link
                               to={`/u/${c.uid}`}
-                              className={`text-sm sm:text-[15px] font-extrabold tracking-wide transition-colors truncate ${nameColorCls}`}
+                              className={`text-sm sm:text-[15px] font-extrabold tracking-wide transition-colors truncate ${
+                                getNameColorClass(c.authorNameColor) || nameColorCls
+                              }`}
                             >
                               {c.authorName}
                             </Link>
+                            {(c.authorIsPremium || isCommentFounder) && (
+                              <Crown
+                                className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                                aria-label="VIP"
+                              />
+                            )}
                             <VerifiedBadge
                               size="sm"
                               isFounder={isCommentFounder}
                               badgeLabel={c.authorBadge}
                               variant={badgeVariant}
                             />
+                            {c.authorTitle && (
+                              <span
+                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold whitespace-nowrap ${getTitleBadgeClasses(
+                                  c.authorTitle
+                                )}`}
+                              >
+                                <Sparkles className="w-2.5 h-2.5" />
+                                {c.authorTitle}
+                              </span>
+                            )}
                             <CountryFlagBadge countryCode={c.authorCountry} size="xs" />
                             <span className="text-xs text-gray-200/90 font-medium whitespace-nowrap">
                               • {timeAgo(c.createdAt)}
@@ -818,7 +837,7 @@ export function CommentSection({
 
                         {/* Row 2: Royal Status Pills Row (YANG MULIA + Donatur All # + Lv. + #UID) */}
                         <div className="mt-1.5 flex items-center flex-wrap gap-2">
-                          <span className="px-3 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+                          <span className="px-3 py-1 rounded-full bg-black/80 border border-white/15 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm">
                             {royalTitle}
                           </span>
                           <span className="px-3 py-1 rounded-full bg-gradient-to-r from-[#DC2626] to-[#991B1B] text-[10px] sm:text-[11px] font-extrabold text-white shadow-md">
@@ -915,7 +934,7 @@ export function CommentSection({
                           return (
                             <div
                               key={r._id}
-                              className="flex items-start justify-between gap-3 rounded-xl bg-black/55 backdrop-blur-md p-3 border border-white/15"
+                              className="flex items-start justify-between gap-3 rounded-xl bg-black/75 p-3 border border-white/15"
                             >
                               <div className="flex items-start gap-2.5 min-w-0 flex-1">
                                 <Link to={`/u/${r.uid}`} className="shrink-0 mt-0.5">
@@ -931,11 +950,18 @@ export function CommentSection({
                                     <Link
                                       to={`/u/${r.uid}`}
                                       className={`text-xs font-extrabold ${
-                                        rVip ? getVipNameColorClass(r) : 'text-white'
+                                        getNameColorClass(r.authorNameColor) ||
+                                        (rVip ? getVipNameColorClass(r) : 'text-white')
                                       }`}
                                     >
                                       {r.authorName}
                                     </Link>
+                                    {(rVip || rFounder) && (
+                                      <Crown
+                                        className="w-3 h-3 text-amber-400 shrink-0"
+                                        aria-label="VIP"
+                                      />
+                                    )}
                                     {rVip && (
                                       <VerifiedBadge
                                         size="sm"
@@ -943,6 +969,16 @@ export function CommentSection({
                                         badgeLabel={r.authorBadge}
                                         variant={getVipBadgeVariant(r)}
                                       />
+                                    )}
+                                    {r.authorTitle && (
+                                      <span
+                                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-extrabold whitespace-nowrap ${getTitleBadgeClasses(
+                                          r.authorTitle
+                                        )}`}
+                                      >
+                                        <Sparkles className="w-2.5 h-2.5" />
+                                        {r.authorTitle}
+                                      </span>
                                     )}
                                     <CountryFlagBadge countryCode={r.authorCountry} size="xs" />
                                     <span className="text-[11px] text-gray-300">
@@ -1023,10 +1059,23 @@ export function CommentSection({
                       <div className="flex items-center flex-wrap gap-1.5 min-w-0">
                         <Link
                           to={`/u/${c.uid}`}
-                          className="text-sm font-bold text-slate-900 dark:text-gray-200 hover:text-[#E84A18] transition-colors truncate"
+                          className={`text-sm font-bold transition-colors truncate ${
+                            getNameColorClass(c.authorNameColor) ||
+                            'text-slate-900 dark:text-gray-200 hover:text-[#E84A18]'
+                          }`}
                         >
                           {c.authorName}
                         </Link>
+                        {c.authorTitle && (
+                          <span
+                            className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold whitespace-nowrap ${getTitleBadgeClasses(
+                              c.authorTitle
+                            )}`}
+                          >
+                            <Sparkles className="w-2.5 h-2.5" />
+                            {c.authorTitle}
+                          </span>
+                        )}
                         <CountryFlagBadge countryCode={c.authorCountry} size="xs" />
                         <span className="text-xs text-slate-400 dark:text-gray-500 whitespace-nowrap">
                           • {timeAgo(c.createdAt)}

@@ -40,6 +40,16 @@ export interface IUser {
   premiumExpiryDate?: string | null;
   activeBadge: string;
   activeBorder: string;
+  activeTitle?: string;
+  activeNameColor?: string;
+  ownedFrames?: string[];
+  ownedTitles?: string[];
+  ownedNameColors?: string[];
+  unlockedEpisodes?: string[];
+  adFreeTickets?: number;
+  offlineTickets?: number;
+  adFreePassUntil?: string | null;
+  offlinePassUntil?: string | null;
   profileTheme: string;
   profileBgColor?: string;
   statusEmoji: string;
@@ -156,6 +166,16 @@ const UserSchema = new Schema<IUserDocument>(
     premiumExpiryDate: { type: String, default: '' },
     activeBadge: { type: String, default: 'Member' },
     activeBorder: { type: String, default: 'classic' },
+    activeTitle: { type: String, default: '' },
+    activeNameColor: { type: String, default: '' },
+    ownedFrames: { type: [String], default: [] },
+    ownedTitles: { type: [String], default: [] },
+    ownedNameColors: { type: [String], default: [] },
+    unlockedEpisodes: { type: [String], default: [] },
+    adFreeTickets: { type: Number, default: 0, min: 0 },
+    offlineTickets: { type: Number, default: 0, min: 0 },
+    adFreePassUntil: { type: String, default: '' },
+    offlinePassUntil: { type: String, default: '' },
     profileTheme: { type: String, default: 'default' },
     profileBgColor: { type: String, default: '' },
     statusEmoji: { type: String, default: '' },

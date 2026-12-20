@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import type { ErrorData as HlsErrorData } from 'hls.js';
 import {
@@ -10,10 +10,16 @@ import {
   Crown,
   Download,
   ExternalLink,
+  FastForward,
+  Flag,
   Flame,
   Gauge,
   Globe,
+  Keyboard,
   Layers,
+  Lightbulb,
+  Maximize2,
+  Minimize2,
   PictureInPicture2,
   RefreshCw,
   Server,
@@ -25,15 +31,14 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
-import { WatchPartySidebar } from '../components/WatchPartySidebar';
 import {
   DanmakuControlBar,
   DanmakuVideoOverlay,
   useEpisodeDanmaku,
 } from '../components/DanmakuOverlay';
 import { AdsterraBanner300x250 } from '../components/AdsterraAds';
-import { WatchAdsModal } from '../components/WatchAdsModal';
-import { CommentSection } from '../components/CommentSection';
+import { InStreamPreRollAd } from '../components/watch/InStreamPreRollAd';
+import { DokuCheckoutModal } from '../components/DokuCheckoutModal';
 import { CountryFlagBadge } from '../components/CountryFlag';
 import {
   StreamDiagnosticsOverlay,
@@ -56,15 +61,45 @@ import {
   subscribeStreamPrecacheProgress,
 } from '../utils/streamOfflineCache';
 import {
-  QualitySelectorDrawer,
   formatBitrate,
   type HlsQualityLevel,
   type ResolutionOption,
 } from '../components/QualitySelectorDrawer';
-import { SubtitleSettingsPanel } from '../components/SubtitleSettingsPanel';
 import { PlayerGestureLayer } from '../components/PlayerGestureLayer';
 import { NextEpisodeCountdownCard, SkipIntroButton } from '../components/NextEpisodeOverlay';
+import {
+  KeyboardShortcutsModal,
+  SleepTimerButton,
+  type SleepTimerMode,
+} from '../components/WatchUtilityControls';
+import {
+  AD_PASS_UPDATED_EVENT,
+  getAdPassRemainingLabel,
+  getAdPassRemainingMs,
+  isAdPassActive,
+} from '../utils/adPass';
+import {
+  WATCHED_EPISODES_EVENT,
+  getWatchedEpisodeSet,
+  markEpisodeWatched,
+} from '../utils/watchedEpisodes';
+import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
+import { WatchEpisodeSidebar } from '../components/watch/WatchEpisodeSidebar';
+import { ReportStreamModal } from '../components/watch/ReportStreamModal';
 import { upsertOfflineEpisode } from '../utils/offlineLibrary';
+
+const WatchPartySidebar = lazy(() =>
+  import('../components/WatchPartySidebar').then((m) => ({ default: m.WatchPartySidebar }))
+);
+const CommentSection = lazy(() =>
+  import('../components/CommentSection').then((m) => ({ default: m.CommentSection }))
+);
+const QualitySelectorDrawer = lazy(() =>
+  import('../components/QualitySelectorDrawer').then((m) => ({ default: m.QualitySelectorDrawer }))
+);
+const SubtitleSettingsPanel = lazy(() =>
+  import('../components/SubtitleSettingsPanel').then((m) => ({ default: m.SubtitleSettingsPanel }))
+);
 import {
   PLAYBACK_SPEEDS,
   SUBTITLE_FONT_SIZE_MAP,
@@ -99,6 +134,7 @@ export function WatchPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const {
+    user,
     isPremium,
     loading: authLoading,
     recordWatchHistory,
@@ -151,7 +187,9 @@ export function WatchPage() {
   const [switchingMirror, setSwitchingMirror] = useState(false);
   const [fetchingMirrorSource, setFetchingMirrorSource] = useState(false);
   const [qualityDrawerOpen, setQualityDrawerOpen] = useState(false);
-  const [selectedResolution, setSelectedResolution] = useState<ResolutionOption>('1080p');
+  const [selectedResolution, setSelectedResolution] = useState<ResolutionOption>(
+    () => loadPlayerPreferences().defaultQuality
+  );
   const [hlsLevels, setHlsLevels] = useState<HlsQualityLevel[]>([]);
   const [activeHlsLevelIndex, setActiveHlsLevelIndex] = useState<number>(-1);
   const [autoSwitchNotice, setAutoSwitchNotice] = useState<string | null>(null);
@@ -180,8 +218,25 @@ export function WatchPage() {
   const [offlineManifestCached, setOfflineManifestCached] = useState(false);
   const [offlineCachedSegments, setOfflineCachedSegments] = useState(0);
   const [offlineTargetSegments, setOfflineTargetSegments] = useState(0);
-  const [adUnlocked, setAdUnlocked] = useState(isPremium || alreadyUnlockedByNav);
-  const [nextAdSeconds, setNextAdSeconds] = useState(MIDROLL_INTERVAL_SECONDS);
+  const [adUnlocked, setAdUnlocked] = useState(
+    isPremium || alreadyUnlockedByNav || isAdPassActive()
+  );
+  const [adPassLabel, setAdPassLabel] = useState(() => getAdPassRemainingLabel());
+  const [adPassExpiringSoon, setAdPassExpiringSoon] = useState(() => {
+    const ms = getAdPassRemainingMs();
+    return ms > 0 && ms <= 5 * 60 * 1000;
+  });
+  const [, setNextAdSeconds] = useState(MIDROLL_INTERVAL_SECONDS);
+  const [sleepMode, setSleepMode] = useState<SleepTimerMode>('off');
+  const [sleepRemainingSec, setSleepRemainingSec] = useState<number | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [theaterMode, setTheaterMode] = useState(false);
+  const [lightsOff, setLightsOff] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [vipModalOpen, setVipModalOpen] = useState(false);
+  const [resumeToastSec, setResumeToastSec] = useState<number | null>(null);
+  const [watchedSet, setWatchedSet] = useState<Set<string>>(() => getWatchedEpisodeSet());
+  const [episodeProgressPct, setEpisodeProgressPct] = useState(0);
   const [reward, setReward] = useState<WatchHistoryReward | null>(null);
   const [playerPrefs, setPlayerPrefs] = useState<PlayerPreferences>(() => loadPlayerPreferences());
   const [subtitlePanelOpen, setSubtitlePanelOpen] = useState(false);
@@ -197,6 +252,7 @@ export function WatchPage() {
   const [watchPartyIsPlaying, setWatchPartyIsPlaying] = useState(true);
   const introAutoSkippedRef = useRef(false);
   const nextEpCancelledRef = useRef(false);
+  const sleepModeRef = useRef<SleepTimerMode>('off');
   const pipSupported =
     typeof document !== 'undefined' && Boolean(document.pictureInPictureEnabled);
 
@@ -209,7 +265,9 @@ export function WatchPage() {
   const activeStreamTypeRef = useRef<'mp4' | 'hls' | 'embed'>('embed');
   const failedServerKeysRef = useRef<Set<string>>(new Set());
   const mirrorCdnFetchedKeysRef = useRef<Set<string>>(new Set());
-  const selectedResolutionRef = useRef<ResolutionOption>('1080p');
+  const selectedResolutionRef = useRef<ResolutionOption>(
+    loadPlayerPreferences().defaultQuality
+  );
   const autoSwitchInProgressRef = useRef<boolean>(false);
   const playbackReadyRef = useRef<boolean>(false);
   const lastNetworkActivityAtRef = useRef<number>(Date.now());
@@ -355,34 +413,113 @@ export function WatchPage() {
   } = useEpisodeDanmaku(episodeId);
 
   useEffect(() => {
-    if (isPremium) {
-      setAdUnlocked(true);
-    } else if (!alreadyUnlockedByNav) {
-      setAdUnlocked(false);
+    sleepModeRef.current = sleepMode;
+    if (sleepMode === 'off' || sleepMode === 'end') {
+      setSleepRemainingSec(null);
+      return;
     }
-    setNextAdSeconds(MIDROLL_INTERVAL_SECONDS);
-  }, [isPremium, episodeId, alreadyUnlockedByNav]);
-
-  // Periodic 2-minute mid-roll Watch Ads timer strictly for non-VIP users
-  useEffect(() => {
-    if (authLoading || isPremium || !adUnlocked || loading) return;
-    const timer = setInterval(() => {
-      setNextAdSeconds((prev) => {
+    const mins = Number(sleepMode);
+    if (!Number.isFinite(mins) || mins <= 0) {
+      setSleepRemainingSec(null);
+      return;
+    }
+    setSleepRemainingSec(mins * 60);
+    const interval = window.setInterval(() => {
+      setSleepRemainingSec((prev) => {
+        if (prev === null) return null;
         if (prev <= 1) {
-          setAdUnlocked(false);
-          return MIDROLL_INTERVAL_SECONDS;
+          window.clearInterval(interval);
+          try {
+            videoRef.current?.pause();
+          } catch {
+            // ignore pause error
+          }
+          setNextEpCountdown(null);
+          setAutoSwitchNotice('Sleep Timer selesai — video dijeda otomatis.');
+          setSleepMode('off');
+          return null;
         }
         return prev - 1;
       });
     }, 1000);
-    return () => clearInterval(timer);
-  }, [authLoading, isPremium, adUnlocked, loading]);
+    return () => window.clearInterval(interval);
+  }, [sleepMode]);
+
+  const hasAdFreeTicket = Boolean(
+    user?.adFreePassUntil && new Date(user.adFreePassUntil).getTime() > Date.now()
+  );
+  const hasOfflineTicket = Boolean(
+    user?.offlinePassUntil && new Date(user.offlinePassUntil).getTime() > Date.now()
+  );
+  const isEpisodeCoinUnlocked = Boolean(user?.unlockedEpisodes?.includes(episodeId));
+  const hasNoAdsPrivilege = Boolean(isPremium || hasAdFreeTicket || isEpisodeCoinUnlocked);
+
+  useEffect(() => {
+    if (hasNoAdsPrivilege) {
+      setAdUnlocked(true);
+      setAdPassLabel('');
+    } else if (alreadyUnlockedByNav || isAdPassActive()) {
+      setAdUnlocked(true);
+      setAdPassLabel(getAdPassRemainingLabel());
+    } else {
+      setAdUnlocked(false);
+      setAdPassLabel('');
+    }
+    setEpisodeProgressPct(0);
+    setNextAdSeconds(MIDROLL_INTERVAL_SECONDS);
+  }, [hasNoAdsPrivilege, episodeId, alreadyUnlockedByNav]);
+
+  // Keep Free 30-minute ad pass countdown fresh and re-gate only when pass expires
+  useEffect(() => {
+    if (authLoading || hasNoAdsPrivilege) {
+      setAdPassLabel('');
+      return;
+    }
+    const syncPass = () => {
+      const label = getAdPassRemainingLabel();
+      const remMs = getAdPassRemainingMs();
+      setAdPassLabel(label);
+      setAdPassExpiringSoon(remMs > 0 && remMs <= 5 * 60 * 1000);
+      if (!label && !isAdPassActive()) {
+        // Keep current session playable if unlocked via nav unless explicitly expired mid-session
+        if (adUnlocked) setAdUnlocked(false);
+      }
+    };
+    window.addEventListener(AD_PASS_UPDATED_EVENT, syncPass);
+    const timer = window.setInterval(() => {
+      if (isAdPassActive()) {
+        const remMs = getAdPassRemainingMs();
+        setAdPassLabel(getAdPassRemainingLabel());
+        setAdPassExpiringSoon(remMs > 0 && remMs <= 5 * 60 * 1000);
+      } else {
+        setAdPassLabel('');
+        setAdPassExpiringSoon(false);
+      }
+    }, 1000);
+    return () => {
+      window.removeEventListener(AD_PASS_UPDATED_EVENT, syncPass);
+      window.clearInterval(timer);
+    };
+  }, [authLoading, hasNoAdsPrivilege, adUnlocked]);
+
+  useEffect(() => {
+    const syncWatched = () => setWatchedSet(getWatchedEpisodeSet());
+    window.addEventListener(WATCHED_EPISODES_EVENT, syncWatched);
+    return () => window.removeEventListener(WATCHED_EPISODES_EVENT, syncWatched);
+  }, []);
+
+  useEffect(() => {
+    if (resumeToastSec === null) return;
+    const tmr = window.setTimeout(() => setResumeToastSec(null), 7000);
+    return () => window.clearTimeout(tmr);
+  }, [resumeToastSec]);
 
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setStream(null);
     setActiveUrl('');
     setAutoSwitchNotice(null);
     setAllSourcesExhausted(false);
@@ -401,7 +538,7 @@ export function WatchPage() {
     setRebufferSwitchCount(0);
     setNearestCdnSummary('');
     setCdnProbes([]);
-    setSelectedResolution('1080p');
+    setSelectedResolution(loadPlayerPreferences().defaultQuality);
     setQualityDrawerOpen(false);
     if (import.meta.env.DEV) setDiagnosticEvents([]);
     failedServerKeysRef.current.clear();
@@ -690,6 +827,7 @@ export function WatchPage() {
     const savedHistoryEntry = getLocalHistory().find(
       (h) => h.episodeId === stream.episodeId || (h.id === (stream.seriesId || episodeId) && h.episodeId === episodeId)
     );
+    markEpisodeWatched(stream.episodeId);
     if (
       lastResumeTimeRef.current <= 0 &&
       savedHistoryEntry?.currentTimeSec &&
@@ -769,7 +907,7 @@ export function WatchPage() {
     navigate(`/watch/${type}/${encodeURIComponent(targetEpisodeId)}`, {
       replace: true,
       state: {
-        adUnlocked: isPremium,
+        adUnlocked: isPremium || isAdPassActive(),
         backTo: safeBackTo,
         poster: stream?.poster || navState?.poster || '',
         seriesTitle: stream?.seriesTitle || navState?.seriesTitle || '',
@@ -1455,6 +1593,7 @@ export function WatchPage() {
         ? 100
         : Math.min(99, Math.max(1, Math.round((currentTime / duration) * 100)));
 
+      setEpisodeProgressPct(pct);
       setWatchPartyVideoTime(Math.floor(currentTime));
       setWatchPartyIsPlaying(!videoEl.paused && !videoEl.ended);
 
@@ -1480,8 +1619,8 @@ export function WatchPage() {
         setShowSkipIntro(false);
       }
 
-      // Smart Outro / Next-Episode Autoplay countdown
-      if (stream.nextEpisode && !nextEpCancelledRef.current) {
+      // Smart Outro / Next-Episode Autoplay countdown (paused when Sleep Timer = 'end')
+      if (stream.nextEpisode && !nextEpCancelledRef.current && sleepModeRef.current !== 'end') {
         const remaining = duration - currentTime;
         const shouldTriggerOutro =
           playerPrefs.autoSkipOutro &&
@@ -1491,6 +1630,11 @@ export function WatchPage() {
         if ((completed && playerPrefs.autoPlayNext) || shouldTriggerOutro) {
           setNextEpCountdown((prev) => (prev === null ? playerPrefs.nextEpisodeCountdownSec : prev));
         }
+      }
+      if (completed && sleepModeRef.current === 'end') {
+        setNextEpCountdown(null);
+        setAutoSwitchNotice('Sleep Timer aktif: berhenti di akhir episode.');
+        setSleepMode('off');
       }
 
       updateWatchProgress({
@@ -1553,6 +1697,9 @@ export function WatchPage() {
       lastResumeTimeRef.current = 0;
       try {
         videoRef.current.currentTime = targetPos;
+        if (targetPos > 10) {
+          setResumeToastSec(Math.floor(targetPos));
+        }
       } catch {
         // ignore seek error on unseekable streams
       }
@@ -1609,12 +1756,12 @@ export function WatchPage() {
     lastNetworkActivityAtRef.current = Date.now();
     if (Hls.isSupported()) {
       const hls = new Hls({
-        enableWorker: true,
+        enableWorker: false,
         lowLatencyMode: false,
         maxBufferLength: 30,
         maxMaxBufferLength: 60,
-        fragLoadingMaxRetry: 2,
-        manifestLoadingMaxRetry: 1,
+        fragLoadingMaxRetry: 3,
+        manifestLoadingMaxRetry: 2,
         manifestLoadingTimeOut: 18_000,
         levelLoadingTimeOut: 18_000,
         fragLoadingTimeOut: 26_000,
@@ -2100,6 +2247,11 @@ export function WatchPage() {
   }, [activeUrl, useHlsEngine, episodeId, navState?.poster, navState?.seriesTitle]);
 
   const handleSaveStreamOffline = async () => {
+    if (!isPremium && !hasOfflineTicket) {
+      setAutoSwitchNotice('Download offline khusus member VIP atau pengguna Tiket Download Offline 24 Jam.');
+      setVipModalOpen(true);
+      return;
+    }
     if (!activeUrl || !useHlsEngine || offlineCaching) return;
     setOfflineCaching(true);
     const resolved = resolveApiUrl(activeUrl);
@@ -2185,6 +2337,65 @@ export function WatchPage() {
     return () => window.clearTimeout(timer);
   }, [nextEpCountdown, stream?.nextEpisode]);
 
+  // Desktop keyboard shortcuts for player control & shortcuts cheat sheet
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+
+      if (e.key === '?' || (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey)) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+
+      const videoEl = videoRef.current;
+      const key = e.key.toLowerCase();
+
+      if (key === 'n' && streamRef.current?.nextEpisode && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        handleSwitchEpisode(streamRef.current.nextEpisode.episodeId);
+        return;
+      }
+
+      if (!videoEl || !adUnlocked) return;
+
+      if (e.code === 'Space' || key === 'k') {
+        e.preventDefault();
+        if (videoEl.paused) void videoEl.play().catch(() => {});
+        else videoEl.pause();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        videoEl.currentTime = Math.min(videoEl.duration || videoEl.currentTime + 10, videoEl.currentTime + 10);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        videoEl.currentTime = Math.max(0, videoEl.currentTime - 10);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        videoEl.volume = Math.min(1, Number((videoEl.volume + 0.1).toFixed(2)));
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        videoEl.volume = Math.max(0, Number((videoEl.volume - 0.1).toFixed(2)));
+      } else if (key === 'm') {
+        e.preventDefault();
+        videoEl.muted = !videoEl.muted;
+      } else if (key === 'f') {
+        e.preventDefault();
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => {});
+        } else {
+          void videoEl.requestFullscreen?.().catch(() => {});
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [adUnlocked]);
+
   const handleSkipIntro = () => {
     const videoEl = videoRef.current;
     if (!videoEl) return;
@@ -2198,6 +2409,23 @@ export function WatchPage() {
       // ignore seek failure
     }
     setShowSkipIntro(false);
+  };
+
+  const handleSkipEnding = () => {
+    const videoEl = videoRef.current;
+    if (videoEl && Number.isFinite(videoEl.duration) && videoEl.duration > 30) {
+      if (videoEl.currentTime < videoEl.duration - 95) {
+        try {
+          videoEl.currentTime = Math.min(videoEl.duration - 2, videoEl.currentTime + 90);
+          return;
+        } catch {
+          // fallback below
+        }
+      }
+    }
+    if (stream?.nextEpisode) {
+      handleSwitchEpisode(stream.nextEpisode.episodeId);
+    }
   };
 
   const handleTogglePiP = async () => {
@@ -2348,40 +2576,207 @@ export function WatchPage() {
               type="button"
               onClick={() => setShowWatchParty((s) => !s)}
               title="Watch Party (Nobar Bersama)"
-              className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border ${
+              className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border ${
                 showWatchParty
                   ? 'bg-emerald-500 text-white border-emerald-500'
                   : 'bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] text-slate-700 dark:text-gray-200 border-slate-200 dark:border-white/5'
               }`}
             >
-              <Radio className={`w-4 h-4 ${showWatchParty ? 'animate-pulse text-white' : 'text-emerald-500'}`} />
+              <Radio className={`w-4 h-4 ${showWatchParty ? 'text-white' : 'text-emerald-500'}`} />
               <span className="hidden sm:inline">Watch Party</span>
+            </button>
+            <SleepTimerButton
+              mode={sleepMode}
+              remainingSeconds={sleepRemainingSec}
+              onChangeMode={setSleepMode}
+            />
+            <button
+              type="button"
+              onClick={() => handleUpdatePlayerPrefs({ autoPlayNext: !playerPrefs.autoPlayNext })}
+              title={playerPrefs.autoPlayNext ? 'Auto-Next Aktif (klik untuk matikan)' : 'Auto-Next Nonaktif (klik untuk aktifkan)'}
+              aria-pressed={playerPrefs.autoPlayNext}
+              className={`min-h-[40px] px-2.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors border whitespace-nowrap shrink-0 ${
+                playerPrefs.autoPlayNext
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
+                  : 'bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-white/5'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Auto-Next</span>
+              <span className="sr-only sm:hidden">{playerPrefs.autoPlayNext ? 'On' : 'Off'}</span>
+            </button>
+            <div className="relative inline-flex items-center shrink-0">
+              <Gauge className="w-3.5 h-3.5 text-[#E84A18] absolute left-2.5 pointer-events-none" />
+              <select
+                value={playerPrefs.playbackRate}
+                onChange={(e) => handleUpdatePlayerPrefs({ playbackRate: Number(e.target.value) })}
+                aria-label="Kecepatan Putar"
+                title="Kecepatan Putar Video"
+                className="min-h-[40px] pl-7 pr-2 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] border border-slate-200 dark:border-white/5 text-[11px] font-bold font-mono-tabular text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18] cursor-pointer"
+              >
+                {PLAYBACK_SPEEDS.map((spd) => (
+                  <option key={spd} value={spd}>
+                    {spd}x
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              title="Shortcut Keyboard (?)"
+              aria-label="Buka panduan shortcut keyboard"
+              className="hidden md:inline-flex min-h-[40px] min-w-[40px] px-2.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] text-slate-700 dark:text-gray-200 border border-slate-200 dark:border-white/5 items-center justify-center transition-colors"
+            >
+              <Keyboard className="w-4 h-4" />
+            </button>
+            {useNativeVideoTag && adUnlocked && !loading && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSkipIntro}
+                  title={`Skip OP / Intro (${playerPrefs.introSkipSeconds}d)`}
+                  className="min-h-[40px] px-2.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] text-slate-700 dark:text-gray-200 border border-slate-200 dark:border-white/5 text-[11px] font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <FastForward className="w-3.5 h-3.5 text-[#E84A18]" />
+                  <span>Skip OP</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSkipEnding}
+                  title={stream?.nextEpisode ? 'Skip ED / Lanjut Episode Berikutnya' : 'Skip ED (+90d)'}
+                  className="min-h-[40px] px-2.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] text-slate-700 dark:text-gray-200 border border-slate-200 dark:border-white/5 text-[11px] font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <FastForward className="w-3.5 h-3.5 text-sky-500" />
+                  <span>Skip ED</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setTheaterMode((v) => !v)}
+              title={theaterMode ? 'Keluar Mode Theater' : 'Mode Theater'}
+              aria-label={theaterMode ? 'Keluar Mode Theater' : 'Mode Theater'}
+              className={`hidden lg:inline-flex min-h-[40px] px-3 rounded-xl text-[11px] font-bold items-center justify-center gap-1.5 transition-colors border whitespace-nowrap shrink-0 ${
+                theaterMode
+                  ? 'bg-[#E84A18] text-white border-[#E84A18]'
+                  : 'bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] text-slate-700 dark:text-gray-200 border-slate-200 dark:border-white/5'
+              }`}
+            >
+              {theaterMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{theaterMode ? 'Normal' : 'Theater'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLightsOff((v) => !v)}
+              title={lightsOff ? 'Nyalakan Lampu' : 'Lampu Redup'}
+              aria-label={lightsOff ? 'Nyalakan Lampu' : 'Lampu Redup'}
+              className={`inline-flex min-h-[40px] min-w-[40px] px-2.5 rounded-xl text-xs font-semibold items-center justify-center gap-1.5 transition-colors border ${
+                lightsOff
+                  ? 'bg-amber-500 text-slate-950 border-amber-500 relative z-40'
+                  : 'bg-white hover:bg-slate-100 dark:bg-[#15171F] dark:hover:bg-[#1E212B] text-slate-700 dark:text-gray-200 border-slate-200 dark:border-white/5'
+              }`}
+            >
+              <Lightbulb className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setReportModalOpen(true)}
+              title="Lapor Stream Rusak"
+              aria-label="Lapor stream rusak"
+              className="inline-flex min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-white hover:bg-rose-50 dark:bg-[#15171F] dark:hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-white/5 text-xs font-semibold items-center gap-1.5 transition-colors"
+            >
+              <Flag className="w-4 h-4" />
+              <span className="hidden sm:inline">Lapor</span>
             </button>
           </div>
 
           {isPremium ? (
-            <span className="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5">
+            <span className="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 shrink-0">
               <Crown className="w-3.5 h-3.5" />
               <span>{t.adFreeVip}</span>
             </span>
           ) : (
-            <div className="flex items-center gap-2">
-              {adUnlocked && (
-                <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#15171F] border border-slate-200 dark:border-white/5 text-[11px] font-mono-tabular text-slate-600 dark:text-gray-300">
-                  <Timer className="w-3.5 h-3.5 text-[#E84A18]" />
-                  <span>Iklan: {formatCountdown(nextAdSeconds)}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              {adUnlocked && adPassLabel && (
+                <span
+                  className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-mono-tabular font-semibold ${
+                    adPassExpiringSoon
+                      ? 'bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-300'
+                      : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  <Timer className="w-3.5 h-3.5" />
+                  <span>Pass: {adPassLabel}</span>
                 </span>
               )}
-              <Link
-                to="/profile"
-                className="px-3 py-1.5 rounded-xl bg-[#E84A18]/15 hover:bg-[#E84A18]/25 text-[#E84A18] text-xs font-bold flex items-center gap-1.5 transition-colors"
+              <button
+                type="button"
+                onClick={() => setVipModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-[#E84A18]/15 hover:bg-[#E84A18]/25 text-[#E84A18] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
                 <Crown className="w-3.5 h-3.5" />
                 <span>{t.removeAds}</span>
-              </Link>
+              </button>
             </div>
           )}
         </div>
+
+        {/* Gentle Ad Pass Expiring Soon Banner (< 5 menit tersisa) */}
+        {!isPremium && adUnlocked && adPassExpiringSoon && adPassLabel && (
+          <div className="mb-3 px-4 py-2 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5">
+              <Timer className="w-4 h-4 shrink-0" />
+              <span>
+                Pass Free tersisa <strong className="font-mono-tabular">{adPassLabel}</strong> — perpanjang nanti atau upgrade VIP agar bebas iklan.
+              </span>
+            </span>
+            <Link to="/profile" className="text-[11px] font-extrabold underline shrink-0">
+              Lihat VIP
+            </Link>
+          </div>
+        )}
+
+        {/* Resume Playback Toast */}
+        {resumeToastSec !== null && (
+          <div className="mb-3 px-4 py-2 rounded-xl bg-slate-900 text-white border border-white/10 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 shadow-lg">
+            <span>
+              Dilanjutkan dari menit terakhir{' '}
+              <strong className="font-mono-tabular text-amber-400">
+                {String(Math.floor(resumeToastSec / 60)).padStart(2, '0')}:
+                {String(resumeToastSec % 60).padStart(2, '0')}
+              </strong>
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (videoRef.current) videoRef.current.currentTime = 0;
+                  setResumeToastSec(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold"
+              >
+                Mulai Awal
+              </button>
+              <button
+                type="button"
+                onClick={() => setResumeToastSec(null)}
+                className="px-2 py-1 rounded-lg text-gray-400 hover:text-white text-[11px]"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Lights Off Overlay */}
+        {lightsOff && (
+          <div
+            className="fixed inset-0 z-30 bg-black/88 transition-opacity"
+            onClick={() => setLightsOff(false)}
+            aria-label="Klik untuk menyalakan lampu"
+          />
+        )}
 
         {/* Daily EXP & Streak Reward Notification */}
         {reward && reward.expGained > 0 && (
@@ -2425,9 +2820,29 @@ export function WatchPage() {
         )}
 
         {/* Dual-Engine Video Player Container */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className={`${showWatchParty ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-4`}>
-            <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-white/10 shadow-2xl">
+        <div
+          className={`grid grid-cols-1 gap-6 ${
+            theaterMode ? 'lg:grid-cols-1' : 'lg:grid-cols-3'
+          }`}
+        >
+          <div
+            className={`${
+              theaterMode
+                ? 'lg:col-span-1'
+                : showWatchParty
+                  ? 'lg:col-span-2'
+                  : 'lg:col-span-2'
+            } space-y-4`}
+          >
+            <SectionErrorBoundary
+              label="pemutar video"
+              resetKey={`${episodeId}-${activeUrl || activeServerName}-${reloadNonce}`}
+            >
+            <div
+              className={`relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-slate-200 dark:border-white/10 shadow-2xl ${
+                lightsOff ? 'z-40 ring-1 ring-amber-400/20' : ''
+              }`}
+            >
               {loading || switchingMirror ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-xs text-gray-300">
                   <RefreshCw className="w-6 h-6 text-[#E84A18] animate-spin" />
@@ -2438,18 +2853,26 @@ export function WatchPage() {
                   </span>
                 </div>
               ) : !authLoading && !adUnlocked && !isPremium ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#12141A]">
-                  <p className="text-sm font-bold text-white mb-2">
-                    Selesaikan Watch Ads 10 Detik untuk Melanjutkan Video
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setAdUnlocked(false)}
-                    className="px-4 py-2 rounded-xl bg-[#E84A18] text-white text-xs font-bold"
-                  >
-                    Tonton Iklan (10s)
-                  </button>
-                </div>
+                <InStreamPreRollAd
+                  poster={
+                    stream?.poster
+                      ? resolveFallbackPosterUrl(
+                          stream.poster,
+                          0,
+                          stream.seriesTitle || stream.title,
+                          stream.episodeId || episodeId,
+                          stream.type
+                        )
+                      : navState?.poster
+                  }
+                  episodeTitle={stream?.title || navState?.seriesTitle || 'Episode HD'}
+                  onComplete={() => {
+                    setNextAdSeconds(MIDROLL_INTERVAL_SECONDS);
+                    setAdPassLabel(getAdPassRemainingLabel());
+                    setAdUnlocked(true);
+                  }}
+                  onUpgradeVip={() => navigate('/profile', { replace: true })}
+                />
               ) : isCurrentBlockedInIframe ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-[#111319]">
                   <p className="text-xs sm:text-sm text-gray-200 font-semibold max-w-md">
@@ -2543,7 +2966,7 @@ export function WatchPage() {
                     controls
                     playsInline
                     autoPlay
-                    crossOrigin="anonymous"
+                    crossOrigin={useHlsEngine ? 'anonymous' : undefined}
                     onLoadedMetadata={handleNativeVideoReady}
                     onCanPlay={handleNativeVideoReady}
                     onPlaying={() => {
@@ -2654,6 +3077,7 @@ export function WatchPage() {
                         )?.episodeNumber
                       }
                       countdown={nextEpCountdown ?? 0}
+                      totalSeconds={playerPrefs.nextEpisodeCountdownSec}
                       onPlayNow={() => {
                         const targetId = stream.nextEpisode!.episodeId;
                         setNextEpCountdown(null);
@@ -2672,7 +3096,7 @@ export function WatchPage() {
                   src={activeUrl}
                   title={stream?.title || 'ZoneStream Player'}
                   allowFullScreen
-                  referrerPolicy="origin"
+                  referrerPolicy="no-referrer"
                   allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                   onLoad={handleNativeVideoReady}
                   onError={() =>
@@ -2732,7 +3156,7 @@ export function WatchPage() {
 
               {/* Active Subtitle Badge Indicator in Top-Left of Video */}
               {adUnlocked && !loading && activeSubObj && (
-                <div className="absolute top-3 left-3 z-10 pointer-events-none px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white flex items-center gap-1.5 shadow-lg">
+                <div className="absolute top-3 left-3 z-10 pointer-events-none px-2.5 py-1 rounded-lg bg-black/80 border border-white/15 text-[11px] font-bold text-white flex items-center gap-1.5 shadow-lg">
                   <CountryFlagBadge countryCode={activeSubObj.countryCode} size="xs" />
                   <span>{activeSubObj.subLabel} Aktif</span>
                 </div>
@@ -2777,6 +3201,36 @@ export function WatchPage() {
                 />
               )}
             </div>
+            </SectionErrorBoundary>
+
+            {adUnlocked && !loading && activeUrl && !useNativeVideoTag && !allSourcesExhausted && (
+              <div className="px-3 py-2 rounded-xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-500 dark:text-gray-400">
+                  Video embed error atau tidak muncul?
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {stream && stream.servers.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleCycleMirror}
+                      className="min-h-[32px] px-2.5 rounded-lg bg-[#E84A18] hover:bg-[#F35B2B] text-white font-bold inline-flex items-center gap-1 transition-colors"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Ganti Mirror</span>
+                    </button>
+                  )}
+                  <a
+                    href={activeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[32px] px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-gray-200 font-bold inline-flex items-center gap-1 transition-colors"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Buka Sumber</span>
+                  </a>
+                </div>
+              </div>
+            )}
 
             {/* Live Danmaku (Bullet Comments) Control & Input Bar */}
             {adUnlocked && !loading && (
@@ -3078,35 +3532,71 @@ export function WatchPage() {
                 </div>
               </div>
 
-              {/* Horizontal Numbered Episode List Bar (Orange Border + White Active Box) */}
+              {/* Episode Progress Indicator & Compact Auto-Next Status */}
+              {adUnlocked && !loading && (useNativeVideoTag || episodeProgressPct > 0) && (
+                <div className="rounded-xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/[0.06] px-3 py-2 flex items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between text-[11px] mb-1">
+                      <span className="font-semibold text-slate-600 dark:text-gray-300">
+                        Progres Episode {stream?.episodeNumber || '1'}
+                      </span>
+                      <span className="font-mono-tabular font-bold text-[#E84A18]">
+                        {episodeProgressPct}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full bg-[#E84A18] rounded-full transition-all duration-300"
+                        style={{ width: `${episodeProgressPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  {stream?.nextEpisode && (
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchEpisode(stream.nextEpisode!.episodeId)}
+                      className="min-h-[34px] px-2.5 rounded-lg bg-[#E84A18]/15 hover:bg-[#E84A18] text-[#E84A18] hover:text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors shrink-0"
+                    >
+                      <span>Lanjut</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Compact Horizontal Numbered Episode List Bar */}
               {stream && stream.episodesList.length > 0 && (
                 <div className="pt-1">
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                      Episode List
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                      Episode ({stream.episodesList.length})
                     </h2>
                     <button
                       type="button"
                       onClick={handleBack}
-                      className="text-xs sm:text-sm font-extrabold text-[#E84A18] hover:underline"
+                      className="text-xs font-extrabold text-[#E84A18] hover:underline"
                     >
                       Lihat Semua
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2.5 overflow-x-auto pb-2 no-scrollbar">
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1.5 no-scrollbar">
                     {stream.episodesList.map((ep, idx) => {
                       const current = ep.episodeId === episodeId;
+                      const watched = watchedSet.has(ep.episodeId);
                       const epNum = ep.episodeNumber || String(idx + 1);
                       return (
                         <button
                           key={`${ep.episodeId}-${idx}`}
                           type="button"
                           onClick={() => handleSwitchEpisode(ep.episodeId)}
-                          className={`min-w-[54px] h-[46px] px-3 rounded-2xl text-sm font-extrabold shrink-0 transition-all flex items-center justify-center ${
+                          title={watched ? `Episode ${epNum} (Sudah ditonton)` : `Episode ${epNum}`}
+                          className={`relative min-w-[44px] sm:min-w-[50px] h-[38px] sm:h-[42px] px-2.5 rounded-xl text-xs sm:text-sm font-extrabold shrink-0 transition-colors flex items-center justify-center ${
                             current
-                              ? 'bg-white text-slate-950 border-2 border-white shadow-lg scale-[1.03]'
-                              : 'bg-slate-900/90 dark:bg-[#15171E] text-white border-2 border-[#E84A18] hover:bg-[#E84A18]/20'
+                              ? 'bg-white text-slate-950 border-2 border-white shadow-md'
+                              : watched
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25'
+                                : 'bg-slate-900/90 dark:bg-[#15171E] text-white border border-[#E84A18]/70 hover:bg-[#E84A18]/20'
                           }`}
                         >
                           {epNum}
@@ -3163,136 +3653,150 @@ export function WatchPage() {
               </div>
             )}
 
-            {/* Community Comments under Video Player */}
-            <CommentSection
-              mediaKey={`${type}:${stream?.seriesId || episodeId}`}
-              mediaTitle={stream?.seriesTitle || stream?.title || episodeId}
-              episodeTitle={stream?.title}
-            />
-          </div>
-
-          {/* Right Sidebar: Adsterra 300x250 + Episode Picker */}
-          <div className="space-y-4">
-            {!isPremium && <AdsterraBanner300x250 />}
-
-            {stream && stream.episodesList.length > 0 && (
-              <div className="rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 p-4 shadow-sm dark:shadow-none">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
-                  Daftar Episode ({stream.episodesList.length})
-                </h2>
-                <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1">
-                  {stream.episodesList.map((ep, idx) => {
-                    const current = ep.episodeId === episodeId;
-                    return (
-                      <button
-                        key={`${ep.episodeId}-${idx}`}
-                        type="button"
-                        onClick={() => handleSwitchEpisode(ep.episodeId)}
-                        className={`w-full px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between transition-colors ${
-                          current
-                            ? 'bg-[#E84A18] text-white'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-[#1B1E26] dark:hover:bg-[#242834] dark:text-gray-300'
-                        }`}
-                      >
-                        <span className="truncate">{ep.title}</span>
-                        <span className="ml-2 shrink-0 font-mono-tabular">
-                          Ep {ep.episodeNumber}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Watch Party Sidebar */}
-          {showWatchParty && (
-            <WatchPartySidebar
-              episodeId={episodeId}
-              seriesTitle={stream?.seriesTitle || stream?.title || 'Watch Party'}
-              mediaType={type === 'anime' ? 'anime' : type === 'movie' ? 'movie' : 'donghua'}
-              poster={stream?.poster || navState?.poster || ''}
-              roomId={customRoomId}
-              isOpen={showWatchParty}
-              onClose={() => setShowWatchParty(false)}
-              currentTimeSeconds={watchPartyVideoTime}
-              isPlayingVideo={watchPartyIsPlaying}
-              onRemoteSync={({ isPlaying, currentTime }) => {
-                const videoEl = videoRef.current;
-                if (!videoEl || !useNativeVideoTag) return;
-                try {
-                  if (Math.abs(videoEl.currentTime - currentTime) > 3) {
-                    videoEl.currentTime = currentTime;
-                  }
-                  if (isPlaying) void videoEl.play().catch(() => {});
-                  else videoEl.pause();
-                } catch {
-                  // ignore sync failure
+            {/* Community Comments under Video Player (lazy loaded) */}
+            <SectionErrorBoundary label="Komentar">
+              <Suspense
+                fallback={
+                  <div className="rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 p-5 text-xs text-slate-400 text-center">
+                    Memuat komentar...
+                  </div>
                 }
-              }}
-            />
+              >
+                <CommentSection
+                  mediaKey={`${type}:${stream?.seriesId || episodeId}`}
+                  mediaTitle={stream?.seriesTitle || stream?.title || episodeId}
+                  episodeTitle={stream?.title}
+                />
+              </Suspense>
+            </SectionErrorBoundary>
+          </div>
+
+          {/* Right Sidebar: Adsterra 300x250 + Searchable Episode Picker */}
+          {!theaterMode && !showWatchParty && (
+            <div className="space-y-4">
+              {!isPremium && <AdsterraBanner300x250 />}
+
+              {stream && stream.episodesList.length > 0 && (
+                <WatchEpisodeSidebar
+                  episodes={stream.episodesList}
+                  currentEpisodeId={episodeId}
+                  watchedSet={watchedSet}
+                  onSelectEpisode={handleSwitchEpisode}
+                  showVipBadge={type !== 'movie'}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Watch Party Sidebar (lazy loaded) */}
+          {showWatchParty && (
+            <SectionErrorBoundary label="Watch Party">
+              <Suspense fallback={null}>
+                <WatchPartySidebar
+                  episodeId={episodeId}
+                  seriesTitle={stream?.seriesTitle || stream?.title || 'Watch Party'}
+                  mediaType={type === 'anime' ? 'anime' : type === 'movie' ? 'movie' : 'donghua'}
+                  poster={stream?.poster || navState?.poster || ''}
+                  roomId={customRoomId}
+                  isOpen={showWatchParty}
+                  onClose={() => setShowWatchParty(false)}
+                  currentTimeSeconds={watchPartyVideoTime}
+                  isPlayingVideo={watchPartyIsPlaying}
+                  onRemoteSync={({ isPlaying, currentTime }) => {
+                    const videoEl = videoRef.current;
+                    if (!videoEl || !useNativeVideoTag) return;
+                    try {
+                      if (Math.abs(videoEl.currentTime - currentTime) > 3) {
+                        videoEl.currentTime = currentTime;
+                      }
+                      if (isPlaying) void videoEl.play().catch(() => {});
+                      else videoEl.pause();
+                    } catch {
+                      // ignore sync failure
+                    }
+                  }}
+                />
+              </Suspense>
+            </SectionErrorBoundary>
           )}
         </div>
       </div>
 
-      {/* Dedicated Quality & Mirror Selector Drawer (Mobile Bottom Sheet / Desktop Right Drawer) */}
-      <QualitySelectorDrawer
-        open={qualityDrawerOpen}
-        onClose={() => setQualityDrawerOpen(false)}
-        selectedResolution={selectedResolution}
-        onSelectResolution={(resOpt) => void handleSelectResolution(resOpt)}
-        onSelectHlsLevel={handleSelectHlsLevel}
-        activeHlsLevelIndex={activeHlsLevelIndex}
-        hlsLevels={hlsLevels}
-        hlsLevelLabel={hlsLevelLabel}
-        activeBitrateKbps={hlsBandwidthKbps}
-        measuredThroughputKbps={measuredThroughputKbps}
-        activeStreamType={activeStreamType}
-        activeServerName={activeServerName}
-        activeServerQuality={activeServerQuality}
-        servers={stream?.servers || []}
-        failedServerKeys={failedServerKeys}
-        switchingMirror={switchingMirror}
-        fetchingMirrorSource={fetchingMirrorSource}
-        onSelectServer={(srv, idx) => void handleSelectServer(srv, idx)}
-        onFetchMirrorSource={() =>
-          void fetchMirrorSourceFromAlternativeCdn({
-            targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
-            reason: 'Manual Mirror Source from Quality Drawer',
-            autoActivate: true,
-            forceManual: true,
-          })
-        }
-        onCycleMirror={() => void handleCycleMirror()}
-        cdnProbes={cdnProbes}
-        streamRttMs={streamRttMs}
-        probingLatency={probingLatency}
-        onProbeLatency={() => void handleProbeServerLatency()}
+      {/* Dedicated Quality & Mirror Selector Drawer (lazy loaded) */}
+      {qualityDrawerOpen && (
+        <SectionErrorBoundary label="Pilihan Kualitas">
+          <Suspense fallback={null}>
+            <QualitySelectorDrawer
+              open={qualityDrawerOpen}
+              onClose={() => setQualityDrawerOpen(false)}
+              selectedResolution={selectedResolution}
+              onSelectResolution={(resOpt) => void handleSelectResolution(resOpt)}
+              onSelectHlsLevel={handleSelectHlsLevel}
+              activeHlsLevelIndex={activeHlsLevelIndex}
+              hlsLevels={hlsLevels}
+              hlsLevelLabel={hlsLevelLabel}
+              activeBitrateKbps={hlsBandwidthKbps}
+              measuredThroughputKbps={measuredThroughputKbps}
+              activeStreamType={activeStreamType}
+              activeServerName={activeServerName}
+              activeServerQuality={activeServerQuality}
+              servers={stream?.servers || []}
+              failedServerKeys={failedServerKeys}
+              switchingMirror={switchingMirror}
+              fetchingMirrorSource={fetchingMirrorSource}
+              onSelectServer={(srv, idx) => void handleSelectServer(srv, idx)}
+              onFetchMirrorSource={() =>
+                void fetchMirrorSourceFromAlternativeCdn({
+                  targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
+                  reason: 'Manual Mirror Source from Quality Drawer',
+                  autoActivate: true,
+                  forceManual: true,
+                })
+              }
+              onCycleMirror={() => void handleCycleMirror()}
+              cdnProbes={cdnProbes}
+              streamRttMs={streamRttMs}
+              probingLatency={probingLatency}
+              onProbeLatency={() => void handleProbeServerLatency()}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
+      )}
+
+      {/* Subtitle Styling, Dual Subtitles & Auto-Skip Settings Panel (lazy loaded) */}
+      {subtitlePanelOpen && (
+        <SectionErrorBoundary label="Pengaturan Subtitle">
+          <Suspense fallback={null}>
+            <SubtitleSettingsPanel
+              open={subtitlePanelOpen}
+              onClose={() => setSubtitlePanelOpen(false)}
+              primaryLang={subLang}
+              onChangePrimaryLang={(code) => changeSubtitle(code as typeof subLang)}
+              prefs={playerPrefs}
+              onUpdatePrefs={handleUpdatePlayerPrefs}
+              onUpdateSubtitleStyle={handleUpdateSubtitleStyle}
+              onResetDefaults={handleResetPlayerPrefs}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
+      )}
+
+      {/* Keyboard Shortcuts Cheat Sheet Modal */}
+      <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      {/* Report Broken Stream Modal */}
+      <ReportStreamModal
+        open={reportModalOpen}
+        episodeId={episodeId}
+        mediaType={type}
+        title={stream?.seriesTitle || stream?.title || episodeId}
+        serverName={activeServerName}
+        onClose={() => setReportModalOpen(false)}
       />
 
-      {/* Subtitle Styling, Dual Subtitles & Auto-Skip Settings Panel */}
-      <SubtitleSettingsPanel
-        open={subtitlePanelOpen}
-        onClose={() => setSubtitlePanelOpen(false)}
-        primaryLang={subLang}
-        onChangePrimaryLang={(code) => changeSubtitle(code as typeof subLang)}
-        prefs={playerPrefs}
-        onUpdatePrefs={handleUpdatePlayerPrefs}
-        onUpdateSubtitleStyle={handleUpdateSubtitleStyle}
-        onResetDefaults={handleResetPlayerPrefs}
-      />
-
-      {/* Watch Ads Modal (10s timer + Clean 300x250) on initial start and every 2 minutes for free users */}
-      <WatchAdsModal
-        open={!authLoading && !adUnlocked && !isPremium}
-        episodeTitle={stream?.title || 'Memuat Episode...'}
-        onUnlock={() => {
-          setNextAdSeconds(MIDROLL_INTERVAL_SECONDS);
-          setAdUnlocked(true);
-        }}
-        onClose={handleBack}
-        onUpgrade={() => navigate('/profile', { replace: true })}
+      <DokuCheckoutModal
+        open={vipModalOpen}
+        onClose={() => setVipModalOpen(false)}
       />
     </Layout>
   );

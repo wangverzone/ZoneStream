@@ -724,7 +724,13 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
       ? STREAK_FRAME_TIERS.find((t) => t.id === cleanBorder)
       : undefined;
     const bestStreak = Math.max(existing.longestStreak || 0, existing.watchStreak || 0);
-    const hasExplicitUnlockedFrame = Boolean(cleanBorder && existingUnlockedSet.has(cleanBorder));
+    const existingOwnedFrames = new Set(
+      (existing.ownedFrames || []).map((id) => String(id).trim().toLowerCase())
+    );
+    const hasOwnedStoreFrame = Boolean(cleanBorder && existingOwnedFrames.has(cleanBorder));
+    const hasExplicitUnlockedFrame = Boolean(
+      cleanBorder && (existingUnlockedSet.has(cleanBorder) || hasOwnedStoreFrame)
+    );
     const hasUnlockedStreakBorder = Boolean(
       hasExplicitUnlockedFrame ||
         (streakTier &&
@@ -762,6 +768,7 @@ router.put('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
       !FREE_BORDERS.has(cleanBorder) &&
       !hasUnlockedStreakBorder &&
       !hasUnlockedLevelRankBorder &&
+      !hasOwnedStoreFrame &&
       cleanBorder !== String(existing.activeBorder || '').trim().toLowerCase();
     const tryingPremiumTheme =
       typeof cleanTheme === 'string' &&
@@ -1834,16 +1841,18 @@ router.get('/founder/transactions', requireAuth, async (req: AuthenticatedReques
       paymentsRaw = txDocs as any[];
       coinLedgerRaw = coinDocs as any[];
     } else {
-      paymentsRaw = readFallbackJson<Array<ITransaction & { createdAt?: string }>>(
-        'transactions-v1.json',
-        []
-      )
-        .slice(0, 150);
-      coinLedgerRaw = readFallbackJson<Array<ICoinTransaction & { createdAt?: string }>>(
+      const rawTxFallback = readFallbackJson<
+        Record<string, ITransaction & { createdAt?: string }> | Array<ITransaction & { createdAt?: string }>
+      >('transactions-v1.json', {});
+      const txList = Array.isArray(rawTxFallback)
+        ? rawTxFallback
+        : Object.values(rawTxFallback || {});
+      paymentsRaw = txList.slice(0, 150);
+      const rawCoinFallback = readFallbackJson<Array<ICoinTransaction & { createdAt?: string }>>(
         'coin-ledger-v1.json',
         []
-      )
-        .slice(0, 150);
+      );
+      coinLedgerRaw = (Array.isArray(rawCoinFallback) ? rawCoinFallback : []).slice(0, 150);
     }
 
     const payments = paymentsRaw
@@ -1915,6 +1924,64 @@ router.get('/founder/transactions', requireAuth, async (req: AuthenticatedReques
   } catch (err) {
     console.error('[Founder Transactions Error]', err);
     return res.status(500).json({ error: 'Gagal memuat riwayat transaksi global' });
+  }
+});
+
+// POST /api/user/founder/broadcast — Send global announcement notification to all non-banned users (Founder only)
+router.post('/founder/broadcast', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const actor = await findUserByUid(req.authUser!.uid);
+    if (!actor || !isFounderAccount(actor)) {
+      return res.status(403).json({ ok: false, error: 'Akses khusus Founder.' });
+    }
+    const title = String(req.body?.title || '').trim().slice(0, 120);
+    const message = String(req.body?.message || '').trim().slice(0, 320);
+    const link = String(req.body?.link || '/').trim().slice(0, 180) || '/';
+    if (!title || !message) {
+      return res.status(400).json({ ok: false, error: 'Judul dan isi pengumuman wajib diisi.' });
+    }
+
+    const allUsers = await listAllUsersForFounder();
+    const recipients = allUsers.filter((u) => !u.isBanned && u.uid);
+    const dedupeKey = `broadcast:${Date.now()}`;
+    const BATCH = 20;
+    let sent = 0;
+
+    for (let i = 0; i < recipients.length; i += BATCH) {
+      const slice = recipients.slice(i, i + BATCH);
+      const results = await Promise.allSettled(
+        slice.map((u) =>
+          createNotification({
+            uid: u.uid,
+            type: 'system',
+            title,
+            message,
+            link: link.startsWith('/') ? link : '/',
+            actorUid: actor.uid,
+            actorName: actor.name || 'VerzonFounder',
+            actorPhoto: actor.photoUrl || '',
+            dedupeKey,
+          })
+        )
+      );
+      sent += results.filter((r) => r.status === 'fulfilled').length;
+    }
+
+    broadcastSystemEvent({
+      type: 'founder:broadcast',
+      title,
+      message,
+      link: link.startsWith('/') ? link : '/',
+    });
+
+    return res.json({
+      ok: true,
+      sentCount: sent,
+      totalRecipients: recipients.length,
+    });
+  } catch (err) {
+    console.error('[Founder Broadcast Error]', err);
+    return res.status(500).json({ ok: false, error: 'Gagal mengirim pengumuman global.' });
   }
 });
 

@@ -239,10 +239,10 @@ export function SchedulePage() {
                         : `Ingatkan rilis ${item.title}`
                     }
                     title={hasReminder ? 'Pengingat aktif' : 'Ingatkan saat rilis'}
-                    className={`absolute top-1.5 right-1.5 z-20 w-9 h-9 rounded-xl backdrop-blur-md border flex items-center justify-center transition-colors ${
+                    className={`absolute top-1.5 right-1.5 z-20 w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
                       hasReminder
                         ? 'bg-[#E84A18] border-[#E84A18] text-white shadow-md'
-                        : 'bg-black/60 hover:bg-black/80 border-white/15 text-gray-100'
+                        : 'bg-black/80 hover:bg-black/95 border-white/15 text-gray-100'
                     }`}
                   >
                     {hasReminder ? (

@@ -15,13 +15,9 @@ import { applyExpAndLevelRewards, recordCoinLedgerEntry } from '../coins.ts';
 
 const router = Router();
 
-const PAKASIR_SLUG = (process.env.PAKASIR_SLUG || 'zhuuzemx').trim();
-const PAKASIR_API_KEY = (
-  process.env.PAKASIR_API_KEY || 'Ymr5gFRKYo7LwNwWt9V47rSCnwGMAyNI'
-).trim();
-const PAKASIR_WEBHOOK_SECRET = (
-  process.env.PAKASIR_WEBHOOK_SECRET || 'b24465c06e491e4035aae8a9ca57b7f1'
-).trim();
+const PAKASIR_SLUG = (process.env.PAKASIR_SLUG || '').trim();
+const PAKASIR_API_KEY = (process.env.PAKASIR_API_KEY || '').trim();
+const PAKASIR_WEBHOOK_SECRET = (process.env.PAKASIR_WEBHOOK_SECRET || '').trim();
 
 const TX_FALLBACK_FILE = 'transactions-v1.json';
 const activeActivationLocks = new Set<string>();
@@ -446,33 +442,8 @@ async function verifyAndSyncPakasirTransaction(tx: ITransaction) {
     };
   }
 
-  // Automatic verification pipeline when user has uploaded a valid Bukti Transfer
+  // Uploaded transfer proofs await real manual Founder verification (never auto-approve blindly)
   if (tx.proofImageUrl && tx.verificationStage === 'verifying_proof') {
-    const submittedMs = tx.proofSubmittedAt ? new Date(tx.proofSubmittedAt).getTime() : 0;
-    const elapsedMs = submittedMs > 0 ? Date.now() - submittedMs : 3000;
-    if (elapsedMs >= 2000) {
-      const updatedUser = await activatePremiumFromTransaction(
-        tx,
-        tx.txnId || `PROOF-${tx.orderId}`,
-        'transfer_proof_auto'
-      );
-      const paidIso = new Date().toISOString();
-      return {
-        paid: true,
-        status: 'paid' as const,
-        verificationStage: 'verified' as const,
-        transaction: {
-          ...tx,
-          status: 'paid' as const,
-          verificationStage: 'verified' as const,
-          verificationMethod: 'transfer_proof_auto' as const,
-          paidAt: paidIso,
-        },
-        user: updatedUser,
-        error: null,
-      };
-    }
-
     return {
       paid: false,
       status: 'pending' as const,
@@ -819,31 +790,13 @@ router.post('/submit-proof/:orderId', requireAuth, async (req: AuthenticatedRequ
       }
     }
 
-    // Trigger automatic background webhook/verification callback (completes in ~2.2s even if user closes tab)
-    setTimeout(() => {
-      void (async () => {
-        try {
-          const latestTx = await getTransactionByOrderId(orderId);
-          if (latestTx && latestTx.status !== 'paid' && latestTx.proofImageUrl) {
-            await activatePremiumFromTransaction(
-              latestTx,
-              `PROOF-${orderId}`,
-              'transfer_proof_auto'
-            );
-          }
-        } catch (bgErr) {
-          console.error('[Auto Proof Webhook Callback Error]', bgErr);
-        }
-      })();
-    }, 2200);
-
     return res.json({
       ok: true,
       status: 'pending',
       verificationStage: 'verifying_proof',
       transaction: updatedTx,
       message:
-        'Bukti transfer berhasil diterima! Sistem sedang melakukan verifikasi otomatis & memperbarui status Verified ke database...',
+        'Bukti transfer diterima dan menunggu verifikasi Founder sebelum status VIP diaktifkan.',
     });
   } catch (err) {
     console.error('[Payment Submit Proof Error]', err);
@@ -893,27 +846,7 @@ router.post('/confirm/:orderId', requireAuth, async (req: AuthenticatedRequest, 
       return res.status(404).json({ error: 'Transaksi tidak ditemukan' });
     }
 
-    // If user has uploaded a valid Bukti Transfer, finalize automatic verification immediately
-    if (tx.proofImageUrl) {
-      const updatedUser = await activatePremiumFromTransaction(
-        tx,
-        tx.txnId || `PROOF-${tx.orderId}`,
-        'transfer_proof_auto'
-      );
-      return res.json({
-        ok: true,
-        status: 'paid',
-        verificationStage: 'verified',
-        transaction: {
-          ...tx,
-          status: 'paid',
-          verificationStage: 'verified',
-          paidAt: new Date().toISOString(),
-        },
-        user: updatedUser ? sanitizeUser(updatedUser) : null,
-      });
-    }
-
+    // Require real gateway confirmation or manual Founder approval before activating VIP
     const result = await verifyAndSyncPakasirTransaction(tx);
     if (!result.paid) {
       return res.status(402).json({
@@ -921,8 +854,9 @@ router.post('/confirm/:orderId', requireAuth, async (req: AuthenticatedRequest, 
         status: result.status,
         verificationStage: result.verificationStage,
         transaction: result.transaction,
-        error:
-          'Pembayaran belum terdeteksi di mutasi otomatis. Silakan unggah screenshot/foto Bukti Transfer pada kolom di atas agar sistem memverifikasi & mengaktifkan status Verified secara otomatis.',
+        error: tx.proofImageUrl
+          ? 'Bukti transfer Anda sedang menunggu verifikasi manual Founder.'
+          : 'Pembayaran belum terkonfirmasi secara otomatis oleh gateway pembayaran.',
       });
     }
 

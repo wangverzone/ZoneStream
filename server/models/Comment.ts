@@ -13,6 +13,8 @@ export interface IComment {
   authorIsPremium: boolean;
   authorBadge: string;
   authorBorder: string;
+  authorTitle?: string;
+  authorNameColor?: string;
   authorTheme?: string;
   authorStatusEmoji?: string;
   authorCountry?: string;
@@ -41,6 +43,8 @@ const CommentSchema = new Schema<ICommentDocument>(
     authorIsPremium: { type: Boolean, default: false },
     authorBadge: { type: String, default: 'Member' },
     authorBorder: { type: String, default: 'classic' },
+    authorTitle: { type: String, default: '' },
+    authorNameColor: { type: String, default: '' },
     authorTheme: { type: String, default: 'default' },
     authorStatusEmoji: { type: String, default: '' },
     authorCountry: { type: String, default: 'ID' },

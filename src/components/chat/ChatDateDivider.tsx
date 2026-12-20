@@ -40,7 +40,7 @@ export const ChatDateDivider: React.FC<ChatDateDividerProps> = ({ label, darkSur
   return (
     <div className="sticky top-2 z-10 flex justify-center my-3 pointer-events-none">
       <span
-        className={`px-3 py-1 rounded-full text-[11px] font-bold tracking-wide shadow-sm backdrop-blur-md border ${
+        className={`px-3 py-1 rounded-full text-[11px] font-bold tracking-wide shadow-sm border ${
           darkSurface
             ? 'bg-[#171B24]/90 border-white/10 text-gray-300'
             : 'bg-white/90 dark:bg-[#182229]/90 border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-gray-300'

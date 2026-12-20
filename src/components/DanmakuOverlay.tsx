@@ -159,7 +159,7 @@ export const DanmakuVideoOverlay: React.FC<{
               animation: `zsDanmakuFly ${durationSec}s linear ${delaySec}s infinite`,
               textShadow: '0 1px 4px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.8)',
             }}
-            className="absolute right-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/35 backdrop-blur-[1px] text-xs sm:text-sm font-extrabold tracking-wide"
+            className="absolute right-0 whitespace-nowrap flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/55 text-xs sm:text-sm font-extrabold tracking-wide"
           >
             {isFounder ? (
               <span className="px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[9px] font-black uppercase flex items-center gap-0.5">

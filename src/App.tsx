@@ -1,13 +1,29 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import { BackgroundProvider } from './context/BackgroundContext';
+import { BackgroundProvider, useBackground } from './context/BackgroundContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AdsterraGlobalManager } from './components/AdsterraAds';
-import { BackgroundCustomizerModal } from './components/BackgroundCustomizerModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageTransition } from './components/PageTransition';
+import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
 import { HomePage } from './pages/HomePage';
+
+const BackgroundCustomizerModal = lazy(() =>
+  import('./components/BackgroundCustomizerModal').then((m) => ({
+    default: m.BackgroundCustomizerModal,
+  }))
+);
+
+function LazyBackgroundCustomizer() {
+  const { isCustomizerOpen } = useBackground();
+  if (!isCustomizerOpen) return null;
+  return (
+    <Suspense fallback={null}>
+      <BackgroundCustomizerModal />
+    </Suspense>
+  );
+}
 
 const SchedulePage = lazy(() =>
   import('./pages/SchedulePage').then((m) => ({ default: m.SchedulePage }))
@@ -45,6 +61,15 @@ const LeaderboardPage = lazy(() =>
 const QuizPage = lazy(() =>
   import('./pages/QuizPage').then((m) => ({ default: m.QuizPage }))
 );
+const PaymentStatusPage = lazy(() =>
+  import('./pages/PaymentStatusPage').then((m) => ({ default: m.PaymentStatusPage }))
+);
+const StorePage = lazy(() =>
+  import('./pages/StorePage').then((m) => ({ default: m.StorePage }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -65,7 +90,8 @@ export default function App() {
           <AuthProvider>
             <BrowserRouter>
               <AdsterraGlobalManager />
-              <BackgroundCustomizerModal />
+              <LazyBackgroundCustomizer />
+              <PWAUpdatePrompt />
               <Suspense fallback={<RouteLoadingFallback />}>
                 <Routes>
                   <Route path="/" element={<PageTransition><HomePage /></PageTransition>} />
@@ -87,6 +113,12 @@ export default function App() {
                   <Route path="/detail/:type/:id" element={<PageTransition><DetailPage /></PageTransition>} />
                   <Route path="/watch/:type/:episodeId" element={<PageTransition><WatchPage /></PageTransition>} />
                   <Route path="/quiz" element={<PageTransition><QuizPage /></PageTransition>} />
+                  <Route path="/payment/status" element={<PageTransition><PaymentStatusPage /></PageTransition>} />
+                  <Route path="/pembayaran/status" element={<PageTransition><PaymentStatusPage /></PageTransition>} />
+                  <Route path="/store" element={<PageTransition><StorePage /></PageTransition>} />
+                  <Route path="/toko" element={<PageTransition><StorePage /></PageTransition>} />
+                  <Route path="/settings" element={<PageTransition><SettingsPage /></PageTransition>} />
+                  <Route path="/pengaturan" element={<PageTransition><SettingsPage /></PageTransition>} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Suspense>

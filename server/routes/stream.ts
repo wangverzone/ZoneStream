@@ -28,6 +28,9 @@ import {
 } from '../providers/directScraper.ts';
 import { invalidateHomeCache, resolveCachedHomePayload } from '../cache/homeCache.ts';
 import { UserModel } from '../models/User.ts';
+import { requireAuth, type AuthenticatedRequest } from '../auth.ts';
+import { connectDB, findUserByUid, isFounderAccount } from '../db.ts';
+import { StreamReportModel } from '../models/StreamReport.ts';
 import {
   browseWorldMovies,
   fetchAlternativeMovieCdnServers,
@@ -209,9 +212,12 @@ function isConfidentTitleMatch(
       .replace(/[^a-z0-9]/g, '');
     if (!cNormFull) continue;
 
-    // If both query and candidate specify a season number, they MUST match
+    // If either title specifies a season number >= 2 and the other does not match it, reject to prevent S2+ <-> S1 swaps
     const cSeason = extractSeasonNum(cand);
     if (qSeason !== null && cSeason !== null && qSeason !== cSeason) {
+      continue;
+    }
+    if ((qSeason !== null && qSeason >= 2 && cSeason === null) || (cSeason !== null && cSeason >= 2 && qSeason === null)) {
       continue;
     }
 
@@ -290,7 +296,8 @@ async function fetchHdArtwork(
   expectedType?: 'donghua' | 'anime'
 ): Promise<{ bannerImage: string; coverExtraLarge: string }> {
   const cleanMain = cleanTitle(title || '');
-  const stripped = stripSeasonSuffix(cleanMain);
+  const qSeason = extractSeasonNum(cleanMain);
+  const stripped = qSeason !== null && qSeason >= 2 ? '' : stripSeasonSuffix(cleanMain);
   const candidates = Array.from(
     new Set(
       [cleanMain, stripped, altTitle?.split(',')[0]?.trim() || ''].filter((s) => s.length >= 2)
@@ -637,7 +644,23 @@ router.get('/img', async (req, res) => {
       }
     }
 
-    // Attempt 4: AniList HD Artwork Lookup by verified title (only for anime/donghua, never movies)
+    // Attempt 4A: Movie poster fallback via IMDb Metahub CDN (prevents SVG placeholders when yts.pw throttles)
+    if (!result && explicitType === 'movie') {
+      const imdbMatch =
+        explicitId.match(/tt\d{5,}/i)?.[0] || rawUrl.match(/tt\d{5,}/i)?.[0] || '';
+      if (imdbMatch) {
+        const metaUrl = `https://images.metahub.space/poster/medium/${encodeURIComponent(imdbMatch)}/img`;
+        if (metaUrl !== rawUrl) {
+          result = await fetchImageBuffer(metaUrl, undefined, 5000);
+          if (result) {
+            markPosterHealth(metaUrl, true, 200, result.contentType);
+            rememberPoster(explicitId || imdbMatch, metaUrl, false, 'movie');
+          }
+        }
+      }
+    }
+
+    // Attempt 4B: AniList HD Artwork Lookup by verified title (only for anime/donghua, never movies)
     if (!result && explicitType !== 'movie') {
       const candidateTitle = explicitTitle || extractTitleFromImageUrl(rawUrl);
       if (candidateTitle && candidateTitle.length >= 2) {
@@ -778,6 +801,16 @@ function detectDisguisedMediaOffset(head: Buffer): { offset: number; detectedTyp
   }
 
   return { offset: 0 };
+}
+
+function isTinyFakeMediaStub(buf: Buffer, offset: number): boolean {
+  if (offset !== 0 || buf.length === 0 || buf.length > 256) return false;
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isGif = buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46;
+  const isHtml = /^[\s\r\n]*<(!doctype|html)/i.test(
+    buf.toString('utf8', 0, Math.min(32, buf.length))
+  );
+  return isPng || isGif || isHtml;
 }
 
 const hlsPlaylistCache = new Map<
@@ -1015,6 +1048,9 @@ async function warmAndCacheHlsSegment(rawUrl: string): Promise<{
       const rawBuf = Buffer.from(await upstream.arrayBuffer());
       const { offset, detectedType } = detectDisguisedMediaOffset(rawBuf);
       const outBuf = offset > 0 ? rawBuf.subarray(offset) : rawBuf;
+      if (isTinyFakeMediaStub(outBuf, offset)) {
+        return null;
+      }
       const finalCt = detectedType || ct || 'video/MP2T';
 
       if (outBuf.length > 0 && outBuf.length <= 8 * 1024 * 1024) {
@@ -1159,7 +1195,8 @@ router.get('/hls-proxy', async (req, res) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   let activeReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-  req.on('close', () => {
+  res.on('close', () => {
+    if (res.writableEnded) return;
     clearTimeout(timeout);
     controller.abort();
     if (activeReader) {
@@ -1234,6 +1271,10 @@ router.get('/hls-proxy', async (req, res) => {
 
       const combinedHead = Buffer.concat(headChunks);
       const { offset, detectedType } = detectDisguisedMediaOffset(combinedHead);
+      if (streamDone && isTinyFakeMediaStub(combinedHead, offset)) {
+        clearTimeout(timeout);
+        return res.status(502).send('Upstream returned placeholder instead of video segment');
+      }
       const finalCt = detectedType || ct || 'video/MP2T';
 
       res.setHeader('Content-Type', finalCt);
@@ -1273,6 +1314,10 @@ router.get('/hls-proxy', async (req, res) => {
     const rawBuf = Buffer.from(await upstream.arrayBuffer());
     const { offset, detectedType } = detectDisguisedMediaOffset(rawBuf);
     const outBuf = offset > 0 ? rawBuf.subarray(offset) : rawBuf;
+    if (isTinyFakeMediaStub(outBuf, offset)) {
+      clearTimeout(timeout);
+      return res.status(502).send('Upstream returned placeholder instead of video segment');
+    }
     clearTimeout(timeout);
     res.setHeader('Content-Type', detectedType || ct || 'video/MP2T');
     res.setHeader('Content-Length', String(outBuf.length));
@@ -5248,6 +5293,132 @@ router.get('/verify', async (req, res) => {
     return res.json(verificationReport);
   } catch (err) {
     return res.status(500).json({ ok: false, error: 'Verification failed' });
+  }
+});
+
+interface StreamReportRecord {
+  id: string;
+  episodeId: string;
+  mediaType: string;
+  title: string;
+  serverName: string;
+  reason: string;
+  note: string;
+  reportedAt: string;
+}
+
+const streamReportsQueue: StreamReportRecord[] = [];
+const MAX_STREAM_REPORTS = 200;
+
+// POST /api/stream/report — Kirim laporan episode/server rusak ke antrean Founder (persisten MongoDB)
+router.post('/report', async (req, res) => {
+  const { episodeId, mediaType, title, serverName, reason, note } = req.body || {};
+  const cleanEp = String(episodeId || '').trim().slice(0, 180);
+  if (!cleanEp) {
+    return res.status(400).json({ ok: false, error: 'ID episode tidak valid.' });
+  }
+  const now = new Date();
+  const entry: StreamReportRecord = {
+    id: `rpt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    episodeId: cleanEp,
+    mediaType: String(mediaType || 'donghua').slice(0, 24),
+    title: String(title || cleanEp).trim().slice(0, 160),
+    serverName: String(serverName || 'Server Utama').trim().slice(0, 80),
+    reason: String(reason || 'Video bermasalah').trim().slice(0, 160),
+    note: String(note || '').trim().slice(0, 240),
+    reportedAt: now.toISOString(),
+  };
+
+  streamReportsQueue.unshift(entry);
+  if (streamReportsQueue.length > MAX_STREAM_REPORTS) {
+    streamReportsQueue.length = MAX_STREAM_REPORTS;
+  }
+
+  try {
+    const mongoOk = await connectDB();
+    if (mongoOk) {
+      await StreamReportModel.create({
+        reportId: entry.id,
+        episodeId: entry.episodeId,
+        mediaType: entry.mediaType,
+        title: entry.title,
+        serverName: entry.serverName,
+        reason: entry.reason,
+        note: entry.note,
+        reportedAt: now,
+      });
+    }
+  } catch (err) {
+    console.warn('[StreamReport Persist Warn]', (err as Error).message);
+  }
+
+  return res.json({ ok: true, report: entry });
+});
+
+// GET /api/stream/reports — Daftar laporan stream rusak (khusus Founder, persisten MongoDB)
+router.get('/reports', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = await findUserByUid(req.authUser!.uid);
+    if (!user || !isFounderAccount(user)) {
+      return res.status(403).json({ ok: false, error: 'Akses khusus Founder.' });
+    }
+    const mongoOk = await connectDB();
+    if (mongoOk) {
+      const docs = await StreamReportModel.find({})
+        .sort({ reportedAt: -1 })
+        .limit(MAX_STREAM_REPORTS)
+        .lean();
+      const reports: StreamReportRecord[] = docs.map((d) => ({
+        id: d.reportId,
+        episodeId: d.episodeId,
+        mediaType: d.mediaType,
+        title: d.title,
+        serverName: d.serverName,
+        reason: d.reason,
+        note: d.note,
+        reportedAt: d.reportedAt ? new Date(d.reportedAt).toISOString() : new Date().toISOString(),
+      }));
+      return res.json({ ok: true, reports });
+    }
+    return res.json({ ok: true, reports: streamReportsQueue });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Gagal memuat laporan stream.' });
+  }
+});
+
+// DELETE /api/stream/reports/:id — Tandai laporan selesai (khusus Founder, persisten MongoDB)
+router.delete('/reports/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = await findUserByUid(req.authUser!.uid);
+    if (!user || !isFounderAccount(user)) {
+      return res.status(403).json({ ok: false, error: 'Akses khusus Founder.' });
+    }
+    const id = String(req.params.id || '');
+    const idx = streamReportsQueue.findIndex((r) => r.id === id);
+    if (idx !== -1) streamReportsQueue.splice(idx, 1);
+
+    const mongoOk = await connectDB();
+    if (mongoOk) {
+      await StreamReportModel.deleteOne({ reportId: id });
+      const docs = await StreamReportModel.find({})
+        .sort({ reportedAt: -1 })
+        .limit(MAX_STREAM_REPORTS)
+        .lean();
+      const reports: StreamReportRecord[] = docs.map((d) => ({
+        id: d.reportId,
+        episodeId: d.episodeId,
+        mediaType: d.mediaType,
+        title: d.title,
+        serverName: d.serverName,
+        reason: d.reason,
+        note: d.note,
+        reportedAt: d.reportedAt ? new Date(d.reportedAt).toISOString() : new Date().toISOString(),
+      }));
+      return res.json({ ok: true, reports });
+    }
+    return res.json({ ok: true, reports: streamReportsQueue });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Gagal memperbarui laporan.' });
   }
 });
 

@@ -71,6 +71,27 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('hls.js')) return 'vendor-hls';
+            if (id.includes('firebase')) return 'vendor-firebase';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('qrcode')) return 'vendor-qrcode';
+            if (
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('/react-router') ||
+              id.includes('/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+          },
+        },
+      },
+    },
     server: {
       // Disable Vite WebSocket & HMR in AI Studio to prevent WebSocket closed without opened errors.
       ws: false as const,

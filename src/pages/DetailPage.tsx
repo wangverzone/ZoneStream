@@ -7,7 +7,11 @@ import {
   Bookmark,
   Check,
   Clock,
+  Crown,
   Film,
+  LayoutGrid,
+  LayoutList,
+  List,
   Play,
   Search,
   Share2,
@@ -19,8 +23,12 @@ import { AdsterraBanner300x250 } from '../components/AdsterraAds';
 import { MediaCard, resolveFallbackPosterUrl } from '../components/MediaCard';
 import { WatchAdsModal } from '../components/WatchAdsModal';
 import { CommentSection } from '../components/CommentSection';
+import { DokuCheckoutModal } from '../components/DokuCheckoutModal';
 import { HISTORY_UPDATED_EVENT, useAuth } from '../context/AuthContext';
 import { ensureCatalogLoaded, type CatalogSearchItem } from '../utils/catalogSearch';
+import { isAdPassActive } from '../utils/adPass';
+import { AdPassBadge } from '../components/AdPassBadge';
+import { getWatchedEpisodeSet } from '../utils/watchedEpisodes';
 import {
   hasReleaseReminder,
   RELEASE_REMINDERS_CHANGED_EVENT,
@@ -34,7 +42,7 @@ export function DetailPage() {
   const epHint = searchParams.get('ep') || '';
   const navigate = useNavigate();
   const location = useLocation();
-  const { isPremium, getLocalBookmarks, getLocalHistory, toggleBookmark } = useAuth();
+  const { user, isPremium, getLocalBookmarks, getLocalHistory, toggleBookmark } = useAuth();
 
   const navState = (location.state as {
     backTo?: string;
@@ -51,6 +59,18 @@ export function DetailPage() {
   const [loading, setLoading] = useState(true);
   const [sortAsc, setSortAsc] = useState(false);
   const [episodeQuery, setEpisodeQuery] = useState('');
+  const [synopsisExpanded, setSynopsisExpanded] = useState(false);
+  const [episodeViewMode, setEpisodeViewMode] = useState<'list' | 'detail' | 'grid'>(() => {
+    try {
+      const saved = localStorage.getItem('zs_ep_view_mode');
+      if (saved === 'list' || saved === 'detail' || saved === 'grid') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'list';
+  });
+  const [episodeRangeIndex, setEpisodeRangeIndex] = useState(0);
+  const [vipModalOpen, setVipModalOpen] = useState(false);
   const [pendingEpisode, setPendingEpisode] = useState<EpisodeItem | null>(null);
   const [posterStage, setPosterStage] = useState(0);
   const [backdropStage, setBackdropStage] = useState(0);
@@ -179,7 +199,11 @@ export function DetailPage() {
     ) || resolvedPosterSrc;
 
   const handleEpisodeClick = (ep: EpisodeItem) => {
-    if (isPremium) {
+    const hasAdFreeTicket = Boolean(
+      user?.adFreePassUntil && new Date(user.adFreePassUntil).getTime() > Date.now()
+    );
+    const isEpUnlockedByCoin = Boolean(user?.unlockedEpisodes?.includes(ep.episodeId));
+    if (isPremium || hasAdFreeTicket || isEpUnlockedByCoin || isAdPassActive()) {
       navigate(`/watch/${type}/${encodeURIComponent(ep.episodeId)}`, {
         state: {
           adUnlocked: true,
@@ -236,19 +260,49 @@ export function DetailPage() {
     window.setTimeout(() => setShareFeedback(''), 2200);
   };
 
+  const handleSetEpisodeViewMode = (mode: 'list' | 'detail' | 'grid') => {
+    setEpisodeViewMode(mode);
+    try {
+      localStorage.setItem('zs_ep_view_mode', mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const orderedEpisodes = useMemo(() => {
     if (!detail?.episodes) return [];
     return sortAsc ? [...detail.episodes].reverse() : detail.episodes;
   }, [detail, sortAsc]);
 
+  const EPISODE_CHUNK_SIZE = 50;
+  const episodeRanges = useMemo(() => {
+    if (orderedEpisodes.length <= EPISODE_CHUNK_SIZE) return [];
+    const chunks: Array<{ index: number; label: string }> = [];
+    for (let i = 0; i < orderedEpisodes.length; i += EPISODE_CHUNK_SIZE) {
+      const start = i + 1;
+      const end = Math.min(i + EPISODE_CHUNK_SIZE, orderedEpisodes.length);
+      chunks.push({ index: chunks.length, label: `${start}–${end}` });
+    }
+    return chunks;
+  }, [orderedEpisodes.length]);
+
   const filteredEpisodes = useMemo(() => {
     const q = episodeQuery.trim().toLowerCase();
-    if (!q) return orderedEpisodes;
-    return orderedEpisodes.filter((ep) => {
-      const epNum = String(ep.episodeNumber ?? '');
-      return epNum.includes(q) || ep.title.toLowerCase().includes(q);
-    });
-  }, [orderedEpisodes, episodeQuery]);
+    if (q) {
+      return orderedEpisodes.filter((ep) => {
+        const epNum = String(ep.episodeNumber ?? '');
+        return epNum.includes(q) || ep.title.toLowerCase().includes(q);
+      });
+    }
+    if (episodeRanges.length > 0) {
+      const safeIdx = Math.min(episodeRangeIndex, episodeRanges.length - 1);
+      const start = safeIdx * EPISODE_CHUNK_SIZE;
+      return orderedEpisodes.slice(start, start + EPISODE_CHUNK_SIZE);
+    }
+    return orderedEpisodes;
+  }, [orderedEpisodes, episodeQuery, episodeRanges.length, episodeRangeIndex]);
+
+  const latestEpisodeId = detail?.episodes?.[0]?.episodeId;
 
   const handleJumpEpisode = () => {
     const q = episodeQuery.trim();
@@ -310,10 +364,11 @@ export function DetailPage() {
               type="button"
               onClick={handleBack}
               aria-label="Kembali"
-              className="absolute top-4 left-4 min-h-[42px] min-w-[42px] rounded-xl bg-black/50 hover:bg-black/75 backdrop-blur-md text-white flex items-center justify-center"
+              className="absolute top-4 left-4 min-h-[42px] min-w-[42px] rounded-xl bg-black/75 hover:bg-black/90 text-white flex items-center justify-center"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
+            <AdPassBadge className="absolute top-4 right-4 shadow-md" />
           </div>
 
           {/* Info Section */}
@@ -340,21 +395,31 @@ export function DetailPage() {
               )}
 
               <div className="flex-1 min-w-0 pt-2">
-                <div className="flex items-center flex-wrap gap-2 text-xs mb-2">
-                  <span className="px-2 py-0.5 rounded-md bg-[#E84A18] text-white font-bold uppercase text-[10px]">
+                <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs mb-2 font-semibold">
+                  <span className="text-[#E84A18] font-extrabold uppercase text-[11px]">
                     {detail.type === 'donghua'
                       ? 'Donghua'
                       : detail.type === 'movie'
                       ? 'Film'
                       : 'Anime'}
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-[10px]">
+                  <span aria-hidden="true" className="text-slate-400">·</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                     {detail.status}
                   </span>
-                  <span className="flex items-center gap-1 text-amber-500 dark:text-amber-400 font-bold font-mono-tabular">
+                  <span aria-hidden="true" className="text-slate-400">·</span>
+                  <span className="flex items-center gap-1 text-amber-500 dark:text-amber-400 font-bold font-mono tabular-nums">
                     <Star className="w-3.5 h-3.5 fill-current" />
                     {detail.rating}
                   </span>
+                  {detail.type !== 'movie' && detail.episodes.length > 0 && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-400">·</span>
+                      <span className="text-slate-600 dark:text-gray-300 font-mono tabular-nums">
+                        {detail.episodes.length} Ep
+                      </span>
+                    </>
+                  )}
                 </div>
 
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
@@ -436,7 +501,7 @@ export function DetailPage() {
                     }`}
                   >
                     <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
-                    <span>{isBookmarked ? 'Tersimpan' : 'Simpan'}</span>
+                    <span>{isBookmarked ? 'Tersimpan' : '+ Daftar Tonton'}</span>
                   </button>
 
                   {detail.type !== 'movie' && (
@@ -482,18 +547,37 @@ export function DetailPage() {
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-2">
                     Sinopsis
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-300 leading-relaxed whitespace-pre-line">
+                  <p
+                    className={`text-xs sm:text-sm text-slate-600 dark:text-gray-300 leading-relaxed whitespace-pre-line ${
+                      !synopsisExpanded ? 'line-clamp-4' : ''
+                    }`}
+                  >
                     {detail.synopsis}
                   </p>
+                  {detail.synopsis && detail.synopsis.length > 220 && (
+                    <button
+                      type="button"
+                      onClick={() => setSynopsisExpanded((prev) => !prev)}
+                      className="mt-1.5 text-xs font-bold text-[#E84A18] hover:underline"
+                    >
+                      {synopsisExpanded ? 'Tutup Sinopsis' : 'Baca Selengkapnya'}
+                    </button>
+                  )}
                 </div>
 
-                <div className="flex items-center flex-wrap gap-2">
+                <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-gray-300">
                   {detail.genres.map((g, idx) => (
-                    <span
-                      key={`${g}-${idx}`}
-                      className="px-3 py-1 rounded-lg bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/5 text-xs text-slate-700 dark:text-gray-300"
-                    >
-                      {g}
+                    <span key={`${g}-${idx}`} className="inline-flex items-center gap-2">
+                      {idx > 0 && <span aria-hidden="true" className="text-slate-400">·</span>}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(`/catalog?genre=${encodeURIComponent(g.toLowerCase().replace(/\s+/g, '-'))}`)
+                        }
+                        className="hover:text-[#E84A18] font-medium transition-colors"
+                      >
+                        {g}
+                      </button>
                     </span>
                   ))}
                 </div>
@@ -609,9 +693,79 @@ export function DetailPage() {
                       <ArrowUpDown className="w-3.5 h-3.5 text-[#E84A18]" />
                       <span>{sortAsc ? 'Ep 1 → Baru' : 'Baru → Ep 1'}</span>
                     </button>
+
+                    {/* Moopa 3-Mode Episode View Switcher */}
+                    <div
+                      className="inline-flex items-center p-0.5 rounded-lg bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10"
+                      role="group"
+                      aria-label="Mode tampilan episode"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSetEpisodeViewMode('list')}
+                        title="Tampilan Ringkas"
+                        aria-label="Tampilan daftar ringkas"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          episodeViewMode === 'list'
+                            ? 'bg-[#E84A18] text-white'
+                            : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <List className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSetEpisodeViewMode('detail')}
+                        title="Thumbnail + Detail"
+                        aria-label="Tampilan thumbnail dan detail"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          episodeViewMode === 'detail'
+                            ? 'bg-[#E84A18] text-white'
+                            : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <LayoutList className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSetEpisodeViewMode('grid')}
+                        title="Grid Thumbnail"
+                        aria-label="Tampilan grid thumbnail"
+                        className={`p-1.5 rounded-md transition-colors ${
+                          episodeViewMode === 'grid'
+                            ? 'bg-[#E84A18] text-white'
+                            : 'text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
+
+              {/* Episode Range Filter (for long series > 50 episodes) */}
+              {!episodeQuery.trim() && episodeRanges.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5">
+                  {episodeRanges.map((range) => {
+                    const active = range.index === episodeRangeIndex;
+                    return (
+                      <button
+                        key={range.index}
+                        type="button"
+                        onClick={() => setEpisodeRangeIndex(range.index)}
+                        className={`h-8 px-3 rounded-lg text-[11px] font-bold font-mono tabular-nums whitespace-nowrap shrink-0 border transition-colors ${
+                          active
+                            ? 'bg-[#E84A18] border-[#E84A18] text-white'
+                            : 'bg-white dark:bg-[#15171F] border-slate-200 dark:border-white/10 text-slate-600 dark:text-gray-300 hover:border-[#E84A18]/50'
+                        }`}
+                      >
+                        Ep {range.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {filteredEpisodes.length === 0 ? (
                 <div className="p-6 rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 text-center space-y-2">
@@ -625,24 +779,156 @@ export function DetailPage() {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div
+                  className={
+                    episodeViewMode === 'grid'
+                      ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3'
+                      : episodeViewMode === 'detail'
+                      ? 'grid grid-cols-1 md:grid-cols-2 gap-3'
+                      : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5'
+                  }
+                >
                   {filteredEpisodes.map((ep, idx) => {
                     const isLastWatched = Boolean(
                       seriesHistory?.episodeId && ep.episodeId === seriesHistory.episodeId
                     );
+                    const isVipEp = detail.type !== 'movie' && ep.episodeId === latestEpisodeId;
                     const epNumVal = Number(ep.episodeNumber) || 0;
                     const lastWatchedNumVal = Number(lastWatchedNumber) || 0;
+                    const watchedByTracker = getWatchedEpisodeSet().has(ep.episodeId);
                     const isPreviouslyWatched = Boolean(
                       !isLastWatched &&
-                        lastWatchedNumVal > 0 &&
-                        epNumVal > 0 &&
-                        epNumVal < lastWatchedNumVal
+                        (watchedByTracker ||
+                          (lastWatchedNumVal > 0 && epNumVal > 0 && epNumVal < lastWatchedNumVal))
                     );
                     const progressPct = isLastWatched
                       ? Math.min(100, Math.max(5, Math.round(Number(seriesHistory?.progress) || 0)))
                       : isPreviouslyWatched
                       ? 100
                       : 0;
+
+                    if (episodeViewMode === 'grid') {
+                      return (
+                        <button
+                          key={`${ep.episodeId}-${idx}`}
+                          type="button"
+                          onClick={() => handleEpisodeClick(ep)}
+                          className={`group text-left rounded-xl overflow-hidden border transition-colors ${
+                            isLastWatched
+                              ? 'bg-[#E84A18]/10 border-[#E84A18]/60'
+                              : 'bg-white dark:bg-[#14161D] border-slate-200 dark:border-white/5 hover:border-[#E84A18]/50'
+                          }`}
+                        >
+                          <div className="relative aspect-video bg-slate-900 overflow-hidden">
+                            {resolvedBackdropSrc ? (
+                              <img
+                                src={resolvedBackdropSrc}
+                                alt={ep.title}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : null}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <span className="w-9 h-9 rounded-full bg-black/65 group-hover:bg-[#E84A18] text-white flex items-center justify-center transition-colors">
+                                <Play className="w-4 h-4 fill-current ml-0.5" />
+                              </span>
+                            </div>
+                            {isVipEp && (
+                              <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-extrabold inline-flex items-center gap-0.5">
+                                <Crown className="w-2.5 h-2.5" />
+                                VIP
+                              </span>
+                            )}
+                            <span className="absolute bottom-2 left-2 text-[11px] font-extrabold text-white drop-shadow">
+                              {detail.type === 'movie'
+                                ? 'Full Movie HD'
+                                : `Ep ${ep.episodeNumber || '—'}`}
+                            </span>
+                            {progressPct > 0 && (
+                              <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+                                <span
+                                  className={`block h-full ${
+                                    isLastWatched ? 'bg-[#E84A18]' : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${progressPct}%` }}
+                                />
+                              </span>
+                            )}
+                          </div>
+                          <div className="p-2.5">
+                            <p className="text-xs font-bold text-slate-800 dark:text-gray-100 truncate">
+                              {ep.title}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    }
+
+                    if (episodeViewMode === 'detail') {
+                      return (
+                        <button
+                          key={`${ep.episodeId}-${idx}`}
+                          type="button"
+                          onClick={() => handleEpisodeClick(ep)}
+                          className={`group relative overflow-hidden p-2.5 rounded-xl border flex items-center gap-3 text-left transition-colors ${
+                            isLastWatched
+                              ? 'bg-[#E84A18]/10 border-[#E84A18]/60 hover:bg-[#E84A18]/15'
+                              : 'bg-white hover:bg-slate-50 dark:bg-[#14161D] dark:hover:bg-[#1D202A] border-slate-200 dark:border-white/5'
+                          }`}
+                        >
+                          <div className="relative w-28 aspect-video rounded-lg overflow-hidden bg-slate-900 shrink-0">
+                            {resolvedBackdropSrc ? (
+                              <img
+                                src={resolvedBackdropSrc}
+                                alt={ep.title}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover opacity-85"
+                              />
+                            ) : null}
+                            <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
+                              <Play className="w-4 h-4 text-white fill-current" />
+                            </div>
+                            {progressPct > 0 && (
+                              <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+                                <span
+                                  className={`block h-full ${
+                                    isLastWatched ? 'bg-[#E84A18]' : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${progressPct}%` }}
+                                />
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="text-xs font-extrabold text-[#E84A18]">
+                                {detail.type === 'movie'
+                                  ? 'Full Movie HD'
+                                  : `Episode ${ep.episodeNumber || '—'}`}
+                              </p>
+                              {isVipEp && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-amber-500">
+                                  <Crown className="w-3 h-3" />
+                                  VIP
+                                </span>
+                              )}
+                              {isPreviouslyWatched && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-500">
+                                  <Check className="w-3 h-3" />
+                                  Ditonton
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-semibold text-slate-800 dark:text-gray-200 line-clamp-2 mt-0.5">
+                              {ep.title}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    }
 
                     return (
                       <button
@@ -662,14 +948,21 @@ export function DetailPage() {
                                 ? 'Full Movie HD'
                                 : `Episode ${ep.episodeNumber || '—'}`}
                             </p>
+                            {isVipEp && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-amber-500">
+                                <Crown className="w-3 h-3" />
+                                VIP
+                              </span>
+                            )}
                             {isLastWatched && (
-                              <span className="text-[10px] font-bold text-amber-400 font-mono-tabular">
+                              <span className="text-[10px] font-bold text-amber-400 font-mono tabular-nums">
                                 Terakhir · {progressPct}%
                               </span>
                             )}
                             {isPreviouslyWatched && (
-                              <span className="text-[10px] font-semibold text-emerald-400">
-                                Selesai
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-500">
+                                <Check className="w-3 h-3" />
+                                Ditonton
                               </span>
                             )}
                           </div>
@@ -745,11 +1038,12 @@ export function DetailPage() {
       {/* Watch Ads Modal for Free Users (!user.isPremium) */}
       <WatchAdsModal
         open={Boolean(pendingEpisode)}
+        episodeId={pendingEpisode?.episodeId}
         episodeTitle={pendingEpisode?.title || detail?.title || 'Episode'}
         onClose={() => setPendingEpisode(null)}
         onUpgrade={() => {
           setPendingEpisode(null);
-          navigate('/profile');
+          setVipModalOpen(true);
         }}
         onUnlock={() => {
           if (pendingEpisode) {
@@ -765,6 +1059,11 @@ export function DetailPage() {
             });
           }
         }}
+      />
+
+      <DokuCheckoutModal
+        open={vipModalOpen}
+        onClose={() => setVipModalOpen(false)}
       />
     </Layout>
   );

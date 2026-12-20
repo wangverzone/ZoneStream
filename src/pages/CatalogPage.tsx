@@ -3,7 +3,9 @@ import {
   ArrowUpDown,
   ChevronDown,
   ChevronUp,
+  Clock,
   Filter,
+  Flame,
   Globe,
   RotateCcw,
   Search,
@@ -20,8 +22,24 @@ import {
   MediaGridSkeleton,
   SkeletonBlock,
 } from '../components/SkeletonLoaders';
-import { saveRecentSearch, seedCatalogIndex } from '../utils/catalogSearch';
+import {
+  clearRecentSearches,
+  getRecentSearches,
+  removeRecentSearch,
+  saveRecentSearch,
+  seedCatalogIndex,
+} from '../utils/catalogSearch';
 import type { MediaCardItem } from '../types';
+
+const POPULAR_SEARCH_TAGS = [
+  'Renegade Immortal',
+  'Tales of Herding Gods',
+  'Jade Dynasty',
+  'Battle Through the Heavens',
+  'Soul Land',
+  'One Piece',
+  'Solo Leveling',
+];
 
 import {
   GENRE_MAP,
@@ -33,6 +51,29 @@ import {
   type SortMode,
 } from '../data/catalogOptions';
 export type { GenreOption };
+
+const SEASON_OPTIONS = [
+  { id: 'all', label: 'Semua Musim' },
+  { id: 'WINTER', label: 'Winter (Dingin)' },
+  { id: 'SPRING', label: 'Spring (Semi)' },
+  { id: 'SUMMER', label: 'Summer (Panas)' },
+  { id: 'FALL', label: 'Fall (Gugur)' },
+] as const;
+
+function matchesSeason(releaseDate: string | undefined, season: string): boolean {
+  if (season === 'all') return true;
+  const text = String(releaseDate || '').toLowerCase();
+  if (!text) return false;
+  if (text.includes(season.toLowerCase())) return true;
+  const seasonKeywords: Record<string, RegExp> = {
+    WINTER: /\b(jan|january|januari|feb|february|februari|mar|march|maret|winter|dingin)\b/i,
+    SPRING: /\b(apr|april|may|mei|jun|june|juni|spring|semi)\b/i,
+    SUMMER: /\b(jul|july|juli|aug|august|agustus|sep|september|summer|panas)\b/i,
+    FALL: /\b(oct|october|oktober|nov|november|dec|december|desember|fall|autumn|gugur)\b/i,
+  };
+  const rx = seasonKeywords[season];
+  return rx ? rx.test(text) : false;
+}
 
 export function CatalogPage() {
   const navigate = useNavigate();
@@ -50,8 +91,22 @@ export function CatalogPage() {
   const [sortBy, setSortBy] = useState<SortMode>(
     initialSort === 'rating' || initialSort === 'title' ? initialSort : 'popular'
   );
+  const initialStatus = searchParams.get('status');
+  const initialYear = searchParams.get('year') || 'all';
+  const initialSeason = (searchParams.get('season') || 'all').toUpperCase();
+  const initialStudio = searchParams.get('studio') || '';
+
   const [showGenreGrid, setShowGenreGrid] = useState(false);
   const [genreSearch, setGenreSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'completed'>(
+    initialStatus === 'ongoing' || initialStatus === 'completed' ? initialStatus : 'all'
+  );
+  const [yearFilter, setYearFilter] = useState<string>(initialYear);
+  const [seasonFilter, setSeasonFilter] = useState<string>(
+    ['WINTER', 'SPRING', 'SUMMER', 'FALL'].includes(initialSeason) ? initialSeason : 'all'
+  );
+  const [studioFilter, setStudioFilter] = useState<string>(initialStudio);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => getRecentSearches());
 
   const [items, setItems] = useState<MediaCardItem[]>([]);
   const [page, setPage] = useState(1);
@@ -67,10 +122,22 @@ export function CatalogPage() {
     const regionParam = searchParams.get('region') || '';
     const genreList = parseGenreParam(searchParams.get('genre'));
     const sortParam = searchParams.get('sort') as SortMode;
+    const statusParam = searchParams.get('status');
+    const yearParam = searchParams.get('year') || 'all';
+    const seasonParam = (searchParams.get('season') || 'all').toUpperCase();
+    const studioParam = searchParams.get('studio') || '';
     setQuery(qParam);
     setType(typeParam);
     setRegion(regionParam);
     setSelectedGenres(genreList);
+    setStatusFilter(
+      statusParam === 'ongoing' || statusParam === 'completed' ? statusParam : 'all'
+    );
+    setYearFilter(yearParam);
+    setSeasonFilter(
+      ['WINTER', 'SPRING', 'SUMMER', 'FALL'].includes(seasonParam) ? seasonParam : 'all'
+    );
+    setStudioFilter(studioParam);
     if (sortParam === 'rating' || sortParam === 'title' || sortParam === 'popular') {
       setSortBy(sortParam);
     }
@@ -82,6 +149,10 @@ export function CatalogPage() {
     region?: string;
     genres?: string[];
     sort?: SortMode;
+    status?: 'all' | 'ongoing' | 'completed';
+    year?: string;
+    season?: string;
+    studio?: string;
   }) => {
     const next = new URLSearchParams(searchParams);
     const nextQ = nextState.q !== undefined ? nextState.q : query;
@@ -89,6 +160,10 @@ export function CatalogPage() {
     const nextRegion = nextState.region !== undefined ? nextState.region : region;
     const nextGenres = nextState.genres !== undefined ? nextState.genres : selectedGenres;
     const nextSort = nextState.sort !== undefined ? nextState.sort : sortBy;
+    const nextStatus = nextState.status !== undefined ? nextState.status : statusFilter;
+    const nextYear = nextState.year !== undefined ? nextState.year : yearFilter;
+    const nextSeason = nextState.season !== undefined ? nextState.season : seasonFilter;
+    const nextStudio = nextState.studio !== undefined ? nextState.studio : studioFilter;
 
     if (nextQ.trim()) next.set('q', nextQ.trim());
     else next.delete('q');
@@ -104,6 +179,18 @@ export function CatalogPage() {
 
     if (nextSort && nextSort !== 'popular') next.set('sort', nextSort);
     else next.delete('sort');
+
+    if (nextStatus && nextStatus !== 'all') next.set('status', nextStatus);
+    else next.delete('status');
+
+    if (nextYear && nextYear !== 'all') next.set('year', nextYear);
+    else next.delete('year');
+
+    if (nextSeason && nextSeason !== 'all') next.set('season', nextSeason);
+    else next.delete('season');
+
+    if (nextStudio.trim()) next.set('studio', nextStudio.trim());
+    else next.delete('studio');
 
     setSearchParams(next, { replace: true });
   };
@@ -194,8 +281,16 @@ export function CatalogPage() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (query.trim()) saveRecentSearch(query.trim());
+    if (query.trim()) {
+      setRecentSearches(saveRecentSearch(query.trim()));
+    }
     syncUrlParams({ q: query });
+  };
+
+  const handleQuickTagSearch = (term: string) => {
+    setQuery(term);
+    setRecentSearches(saveRecentSearch(term));
+    syncUrlParams({ q: term });
   };
 
   const handleToggleGenre = (genreId: string) => {
@@ -220,8 +315,21 @@ export function CatalogPage() {
     setRegion('');
     setSelectedGenres([]);
     setSortBy('popular');
+    setStatusFilter('all');
+    setYearFilter('all');
+    setSeasonFilter('all');
+    setStudioFilter('');
     setSearchParams({}, { replace: true });
   };
+
+  const availableYears = useMemo(() => {
+    const years = new Set<string>();
+    for (const item of items) {
+      const m = String(item.releaseDate || '').match(/\b(19|20)\d{2}\b/);
+      if (m) years.add(m[0]);
+    }
+    return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }, [items]);
 
   const filteredGenreOptions = useMemo(() => {
     const clean = genreSearch.trim().toLowerCase();
@@ -235,17 +343,47 @@ export function CatalogPage() {
   }, [genreSearch]);
 
   const displayedItems = useMemo(() => {
-    const copy = [...items];
+    const studioQuery = studioFilter.trim().toLowerCase();
+    const copy = items.filter((item) => {
+      if (statusFilter !== 'all') {
+        const st = String(item.status || '').toLowerCase();
+        if (statusFilter === 'ongoing' && !/(ongoing|airing|berjalan|eps|ep\b)/i.test(st)) {
+          return false;
+        }
+        if (statusFilter === 'completed' && !/(complete|tamat|selesai|full|movie|film)/i.test(st)) {
+          return false;
+        }
+      }
+      if (yearFilter !== 'all') {
+        if (!String(item.releaseDate || '').includes(yearFilter)) return false;
+      }
+      if (seasonFilter !== 'all') {
+        if (!matchesSeason(item.releaseDate, seasonFilter)) return false;
+      }
+      if (studioQuery) {
+        const hay = `${item.title} ${item.releaseDate || ''} ${item.status || ''} ${(item.genres || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(studioQuery)) return false;
+      }
+      return true;
+    });
     if (sortBy === 'rating') {
       copy.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
     } else if (sortBy === 'title') {
       copy.sort((a, b) => a.title.localeCompare(b.title));
     }
     return copy;
-  }, [items, sortBy]);
+  }, [items, sortBy, statusFilter, yearFilter, seasonFilter, studioFilter]);
 
   const hasActiveFilters = Boolean(
-    query.trim() || type !== 'all' || region || selectedGenres.length > 0 || sortBy !== 'popular'
+    query.trim() ||
+      type !== 'all' ||
+      region ||
+      selectedGenres.length > 0 ||
+      sortBy !== 'popular' ||
+      statusFilter !== 'all' ||
+      yearFilter !== 'all' ||
+      seasonFilter !== 'all' ||
+      studioFilter.trim()
   );
 
   return (
@@ -311,6 +449,71 @@ export function CatalogPage() {
             <span className="hidden sm:inline">Pilih Acak</span>
           </button>
         </form>
+
+        {/* Recent Searches & Popular Tags */}
+        <div className="space-y-2 mb-4">
+          {recentSearches.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-gray-400 shrink-0 mr-1">
+                <Clock className="w-3 h-3" />
+                <span>Terakhir:</span>
+              </span>
+              {recentSearches.slice(0, 6).map((term) => (
+                <span
+                  key={term}
+                  className="inline-flex items-center rounded-lg bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 shrink-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleQuickTagSearch(term)}
+                    className="pl-2.5 pr-1.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-gray-200 hover:text-[#E84A18] whitespace-nowrap"
+                  >
+                    {term}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Hapus riwayat ${term}`}
+                    onClick={() => setRecentSearches(removeRecentSearch(term))}
+                    className="pr-2 pl-0.5 py-1 text-slate-400 hover:text-rose-500"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={() => setRecentSearches(clearRecentSearches())}
+                className="px-2 py-1 text-[10px] font-bold text-rose-500 hover:text-rose-400 whitespace-nowrap shrink-0"
+              >
+                Hapus semua
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-gray-400 shrink-0 mr-1">
+              <Flame className="w-3 h-3 text-[#E84A18]" />
+              <span>Populer:</span>
+            </span>
+            {POPULAR_SEARCH_TAGS.map((tag) => {
+              const active = query.trim().toLowerCase() === tag.toLowerCase();
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => handleQuickTagSearch(tag)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                    active
+                      ? 'bg-[#E84A18]/15 text-[#E84A18] border-[#E84A18]/50'
+                      : 'bg-white dark:bg-[#13151B] text-slate-600 dark:text-gray-300 border-slate-200 dark:border-white/5 hover:border-[#E84A18]/40 hover:text-[#E84A18]'
+                  }`}
+                >
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Type Filter Row + Sort & Genre Grid Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
@@ -449,6 +652,93 @@ export function CatalogPage() {
               </button>
             );
           })}
+        </div>
+
+        {/* Secondary Status, Year & Studio Quick Filter Row */}
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <div className="inline-flex items-center gap-1 bg-white dark:bg-[#14161D] p-1 rounded-xl border border-slate-200 dark:border-white/10">
+            {(
+              [
+                { id: 'all', label: 'Semua Status' },
+                { id: 'ongoing', label: 'Ongoing' },
+                { id: 'completed', label: 'Tamat' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(opt.id);
+                  syncUrlParams({ status: opt.id });
+                }}
+                className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold transition-colors ${
+                  statusFilter === opt.id
+                    ? 'bg-[#E84A18] text-white'
+                    : 'text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            value={yearFilter}
+            onChange={(e) => {
+              const nextYear = e.target.value;
+              setYearFilter(nextYear);
+              syncUrlParams({ year: nextYear });
+            }}
+            aria-label="Filter Tahun Rilis"
+            className="h-[38px] px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
+          >
+            <option value="all">Semua Tahun</option>
+            {availableYears.map((y) => (
+              <option key={y} value={y}>
+                Tahun {y}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={seasonFilter}
+            onChange={(e) => {
+              const nextSeason = e.target.value;
+              setSeasonFilter(nextSeason);
+              syncUrlParams({ season: nextSeason });
+            }}
+            aria-label="Filter Musim Rilis"
+            className="h-[38px] px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
+          >
+            {SEASON_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            value={studioFilter}
+            onChange={(e) => {
+              const nextStudio = e.target.value;
+              setStudioFilter(nextStudio);
+              syncUrlParams({ studio: nextStudio });
+            }}
+            placeholder="Filter studio / kata kunci..."
+            className="h-[38px] w-44 sm:w-52 px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#E84A18]"
+          />
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="h-[38px] px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-bold inline-flex items-center gap-1 transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Filter</span>
+            </button>
+          )}
         </div>
 
         {/* Expandable Full Genre Filter Drawer / Grid */}

@@ -301,7 +301,7 @@ export function CommunityPage() {
                       <div
                         className={`absolute inset-0 bg-gradient-to-t ${themeDef.bannerGradientOverlay}`}
                       />
-                      <span className="absolute top-2.5 right-3 text-[10px] font-mono-tabular font-bold px-2 py-0.5 rounded-full bg-black/55 text-white backdrop-blur-sm">
+                      <span className="absolute top-2.5 right-3 text-[10px] font-mono-tabular font-bold px-2 py-0.5 rounded-full bg-black/75 text-white">
                         {isFounder ? 'Lv. ∞' : `Lv. ${u.level}`}
                       </span>
                     </Link>

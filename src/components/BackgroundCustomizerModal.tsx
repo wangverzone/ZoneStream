@@ -94,7 +94,7 @@ export function BackgroundCustomizerModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="bg-customizer-title"
@@ -214,7 +214,7 @@ export function BackgroundCustomizerModal() {
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-sm border border-white/15 text-[10px] font-bold text-amber-300 inline-flex items-center gap-1">
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-bold text-amber-300 inline-flex items-center gap-1">
                           <Sparkles className="w-2.5 h-2.5" />
                           <span>Live</span>
                         </span>

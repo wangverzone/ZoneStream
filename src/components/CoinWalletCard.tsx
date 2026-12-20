@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import {
   Coins,
+  CreditCard,
   Crown,
   Gift,
   History,
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { CoinTransactionHistoryModal } from './CoinTransactionHistoryModal';
+import { DokuCheckoutModal } from './DokuCheckoutModal';
 
 interface CoinWalletCardProps {
   user: UserProfile;
@@ -29,6 +31,7 @@ export function CoinWalletCard({
   onOpenHistoryModal,
 }: CoinWalletCardProps) {
   const [internalHistoryOpen, setInternalHistoryOpen] = useState(false);
+  const [dokuModalOpen, setDokuModalOpen] = useState(false);
 
   const coins = Math.max(0, Math.floor(Number(user.coins ?? 0)));
   const totalEarned = Math.max(coins, Math.floor(Number(user.totalCoinsEarned ?? coins)));
@@ -104,6 +107,15 @@ export function CoinWalletCard({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setDokuModalOpen(true)}
+              className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Beli VIP, Koin &amp; Item</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onOpenGiftModal('gift')}
               className="min-h-[40px] px-4 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap"
             >
@@ -142,6 +154,11 @@ export function CoinWalletCard({
           onOpenGiftModal={onOpenGiftModal}
         />
       )}
+
+      <DokuCheckoutModal
+        open={dokuModalOpen}
+        onClose={() => setDokuModalOpen(false)}
+      />
     </>
   );
 }

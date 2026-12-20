@@ -218,7 +218,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
   const ReactionPopover = menuOpen ? (
     <>
       <div
-        className="fixed inset-0 z-30 bg-black/25 backdrop-blur-[1px]"
+        className="fixed inset-0 z-30 bg-black/35"
         onClick={closeMenu}
       />
       <div
@@ -226,7 +226,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
           msgIndex < 2 ? 'top-full mt-2' : 'bottom-full mb-2'
         } ${
           isMine && mode !== 'global' ? 'right-0' : 'left-0'
-        } w-[260px] sm:w-[280px] rounded-2xl border shadow-2xl p-2 backdrop-blur-xl animate-reaction-tray ${
+        } w-[260px] sm:w-[280px] rounded-2xl border shadow-2xl p-2 animate-reaction-tray ${
           darkSurface
             ? 'bg-[#171B26]/95 border-white/15 text-white'
             : 'bg-white/95 dark:bg-[#1E2A31]/95 border-slate-200 dark:border-white/15 text-slate-800 dark:text-white'

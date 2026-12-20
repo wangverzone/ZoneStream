@@ -1594,7 +1594,7 @@ export const CommunityFeaturesHub: React.FC<CommunityFeaturesHubProps> = ({
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4">
           <div className="w-full max-w-lg max-h-[88vh] rounded-t-3xl sm:rounded-3xl bg-[#13161F] border border-white/10 shadow-2xl flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="px-4 py-3.5 bg-[#191D2A] border-b border-white/10 flex items-center justify-between gap-2">

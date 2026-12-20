@@ -10,7 +10,12 @@ export interface SubtitleStylePrefs {
   secondaryLang: string; // 'id' | 'en' | 'ja' | 'zh'
 }
 
+export type DefaultVideoQuality = 'auto' | '1080p' | '720p';
+export type DefaultSubtitleLang = 'id' | 'en';
+
 export interface PlayerPreferences {
+  defaultQuality: DefaultVideoQuality;
+  defaultSubtitleLang: DefaultSubtitleLang;
   autoSkipIntro: boolean;
   introSkipSeconds: number;
   autoSkipOutro: boolean;
@@ -24,6 +29,8 @@ export interface PlayerPreferences {
 const PREFS_STORAGE_KEY = 'zonestream_player_prefs_v1';
 
 export const DEFAULT_PLAYER_PREFS: PlayerPreferences = {
+  defaultQuality: 'auto',
+  defaultSubtitleLang: 'id',
   autoSkipIntro: false,
   introSkipSeconds: 85,
   autoSkipOutro: false,
@@ -84,7 +91,21 @@ export function loadPlayerPreferences(): PlayerPreferences {
         ? parsed.playbackRate
         : 1;
 
+    const defaultQuality: DefaultVideoQuality =
+      parsed.defaultQuality === 'auto' ||
+      parsed.defaultQuality === '1080p' ||
+      parsed.defaultQuality === '720p'
+        ? parsed.defaultQuality
+        : DEFAULT_PLAYER_PREFS.defaultQuality;
+
+    const defaultSubtitleLang: DefaultSubtitleLang =
+      parsed.defaultSubtitleLang === 'id' || parsed.defaultSubtitleLang === 'en'
+        ? parsed.defaultSubtitleLang
+        : DEFAULT_PLAYER_PREFS.defaultSubtitleLang;
+
     return {
+      defaultQuality,
+      defaultSubtitleLang,
       autoSkipIntro: Boolean(parsed.autoSkipIntro),
       introSkipSeconds: Math.min(180, Math.max(15, Number(parsed.introSkipSeconds) || 85)),
       autoSkipOutro: Boolean(parsed.autoSkipOutro),

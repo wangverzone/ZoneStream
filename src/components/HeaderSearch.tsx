@@ -99,18 +99,21 @@ export function HeaderSearch({
     };
   }, []);
 
-  // Optional '/' keyboard shortcut to focus header search
+  // Optional '/' or Ctrl+K / Cmd+K keyboard shortcut to focus header search
   useEffect(() => {
     if (!enableGlobalShortcut) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const isCmdK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
+      const isSlash = e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey;
+      if (!isCmdK && !isSlash) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (
-        tag === 'input' ||
-        tag === 'textarea' ||
-        tag === 'select' ||
-        target?.isContentEditable
+        !isCmdK &&
+        (tag === 'input' ||
+          tag === 'textarea' ||
+          tag === 'select' ||
+          target?.isContentEditable)
       ) {
         return;
       }

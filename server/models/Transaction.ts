@@ -18,7 +18,14 @@ export interface ITransaction {
   paymentUrl: string;
   status: 'pending' | 'paid' | 'expired' | 'failed';
   verificationStage?: 'awaiting_payment' | 'verifying_proof' | 'verified' | 'rejected';
-  verificationMethod?: 'pakasir_webhook' | 'pakasir_polling' | 'transfer_proof_auto';
+  verificationMethod?:
+    | 'pakasir_webhook'
+    | 'pakasir_polling'
+    | 'transfer_proof_auto'
+    | 'doku_webhook'
+    | 'doku_polling'
+    | 'doku_founder_test'
+    | 'founder_manual';
   proofImageUrl?: string;
   proofStoragePath?: string;
   proofSenderRef?: string;
@@ -46,7 +53,7 @@ const TransactionSchema = new Schema<ITransactionDocument>(
     amount: { type: Number, required: true },
     fee: { type: Number, default: 0 },
     totalPayment: { type: Number, required: true },
-    paymentMethod: { type: String, default: 'qris' },
+    paymentMethod: { type: String, default: 'online_checkout' },
     paymentNumber: { type: String, default: '' },
     paymentUrl: { type: String, default: '' },
     status: {
@@ -61,8 +68,16 @@ const TransactionSchema = new Schema<ITransactionDocument>(
     },
     verificationMethod: {
       type: String,
-      enum: ['pakasir_webhook', 'pakasir_polling', 'transfer_proof_auto'],
-      default: 'pakasir_polling',
+      enum: [
+        'pakasir_webhook',
+        'pakasir_polling',
+        'transfer_proof_auto',
+        'doku_webhook',
+        'doku_polling',
+        'doku_founder_test',
+        'founder_manual',
+      ],
+      default: 'doku_polling',
     },
     proofImageUrl: { type: String, default: '' },
     proofStoragePath: { type: String, default: '' },

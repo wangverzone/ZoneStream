@@ -362,7 +362,7 @@ export function StreamDiagnosticsOverlay({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`px-2.5 py-1 rounded-lg backdrop-blur-md border text-[11px] font-bold inline-flex items-center gap-1.5 shadow-lg transition-colors ${
+        className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 shadow-lg transition-colors ${
           open
             ? 'bg-slate-950/95 border-amber-400/60 text-amber-300'
             : errorCount > 0
@@ -382,7 +382,7 @@ export function StreamDiagnosticsOverlay({
 
       {/* Expandable Stream Health & Failure Log Overlay */}
       {open && (
-        <div className="w-[370px] sm:w-[470px] max-w-full max-h-[380px] flex flex-col rounded-xl bg-slate-950/92 backdrop-blur-md border border-white/15 text-slate-100 shadow-2xl overflow-hidden text-[11px]">
+        <div className="w-[370px] sm:w-[470px] max-w-full max-h-[380px] flex flex-col rounded-xl bg-slate-950/95 border border-white/15 text-slate-100 shadow-2xl overflow-hidden text-[11px]">
           {/* Header */}
           <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between gap-2 bg-white/[0.03]">
             <div className="flex items-center gap-2 min-w-0">

@@ -2128,11 +2128,11 @@ export async function searchDailymotionMirrorStreams(
           return false;
         }
 
-        if (requestedEpNum && Number.isFinite(requestedEpNum)) {
+        if (requestedEpNum && Number.isFinite(requestedEpNum) && !opts?.isPvOrMovie) {
           const mentionedEps = [
             ...titleLower.matchAll(/(?:episode|ep|eps|#)\s*0*(\d+)/gi),
           ].map((m) => Number(m[1]));
-          if (mentionedEps.length > 0 && !mentionedEps.includes(requestedEpNum)) {
+          if (mentionedEps.length === 0 || !mentionedEps.includes(requestedEpNum)) {
             return false;
           }
         }

@@ -226,7 +226,7 @@ export const DailyRewardModal: React.FC = () => {
   const expPct = isFounder ? 100 : Math.min(100, Math.round((currentExp / nextLevelExp) * 100));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
       <div className="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#1A1D2B] to-[#11131C] border border-amber-400/30 shadow-2xl overflow-hidden">
         {/* Top Header */}
         <div className="relative px-5 pt-5 pb-4 bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-rose-500/20 border-b border-white/10">

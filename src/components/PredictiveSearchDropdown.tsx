@@ -158,7 +158,7 @@ export const PredictiveSearchDropdown: React.FC<PredictiveSearchDropdownProps> =
         id={listboxId}
         role="listbox"
         aria-label="Saran pencarian cepat"
-        className={`absolute top-[calc(100%+8px)] z-50 rounded-2xl bg-white dark:bg-[#14161F] border border-slate-200 dark:border-white/10 p-3 shadow-2xl backdrop-blur-xl ${dropdownClassName}`}
+        className={`absolute top-[calc(100%+8px)] z-50 rounded-2xl bg-white dark:bg-[#14161F] border border-slate-200 dark:border-white/10 p-3 shadow-2xl ${dropdownClassName}`}
       >
         {recentSearches.length > 0 && (
           <div className={popularFallback.length > 0 ? 'mb-3 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]' : ''}>
@@ -291,7 +291,7 @@ export const PredictiveSearchDropdown: React.FC<PredictiveSearchDropdownProps> =
       id={listboxId}
       role="listbox"
       aria-label="Saran judul anime dan donghua"
-      className={`absolute top-[calc(100%+8px)] z-50 rounded-2xl bg-white dark:bg-[#14161F] border border-slate-200 dark:border-white/10 p-3 shadow-2xl backdrop-blur-xl ${dropdownClassName}`}
+      className={`absolute top-[calc(100%+8px)] z-50 rounded-2xl bg-white dark:bg-[#14161F] border border-slate-200 dark:border-white/10 p-3 shadow-2xl ${dropdownClassName}`}
     >
       <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100 dark:border-white/[0.06] px-1">
         <span className="text-[11px] font-bold text-slate-500 dark:text-gray-400 flex items-center gap-1.5">

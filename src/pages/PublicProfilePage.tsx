@@ -301,7 +301,7 @@ export function PublicProfilePage() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-20 min-h-[38px] px-3.5 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-xs font-bold inline-flex items-center gap-1.5 border border-white/20 shadow-md transition-colors whitespace-nowrap shrink-0"
+              className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-20 min-h-[38px] px-3.5 rounded-xl bg-black/75 hover:bg-black/90 text-white text-xs font-bold inline-flex items-center gap-1.5 border border-white/20 shadow-md transition-colors whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Kembali</span>
@@ -309,10 +309,10 @@ export function PublicProfilePage() {
 
             <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20">
               <span
-                className={`min-h-[32px] px-3 rounded-full text-[11px] font-bold backdrop-blur-md border shadow-md inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`min-h-[32px] px-3 rounded-full text-[11px] font-bold border shadow-md inline-flex items-center gap-1.5 whitespace-nowrap ${
                   profile.isOnline
-                    ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-100'
-                    : 'bg-black/60 border-white/20 text-gray-200'
+                    ? 'bg-emerald-950/90 border-emerald-400/50 text-emerald-100'
+                    : 'bg-black/80 border-white/20 text-gray-200'
                 }`}
               >
                 <span

@@ -6,7 +6,9 @@ import {
   ChevronDown,
   ChevronUp,
   Coins,
+  CreditCard,
   Crown,
+  ExternalLink,
   Gift,
   History,
   RefreshCw,
@@ -26,7 +28,19 @@ interface CoinTransactionHistoryModalProps {
   onOpenGiftModal?: (mode: 'gift' | 'self') => void;
 }
 
-type HistoryFilter = 'all' | 'gains' | 'expenditures';
+type HistoryFilter = 'all' | 'gains' | 'expenditures' | 'orders';
+
+interface PaymentOrderHistoryItem {
+  orderId: string;
+  planId: string;
+  itemName: string;
+  amount: number;
+  status: 'pending' | 'paid' | 'expired' | 'failed';
+  paymentMethod: string;
+  paymentUrl?: string;
+  paidAt?: string | null;
+  createdAt: string;
+}
 
 interface LedgerSummary {
   coins: number;
@@ -136,6 +150,24 @@ function getTxCategoryMeta(type: CoinLedgerEntry['type']) {
         isGain: true,
         isExpense: false,
       };
+    case 'topup':
+      return {
+        label: 'Top Up & Bundle',
+        badgeText: 'Pembayaran Online',
+        Icon: CreditCard,
+        iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        isGain: true,
+        isExpense: false,
+      };
+    case 'ad_reward':
+      return {
+        label: 'Bonus Sponsor',
+        badgeText: 'Bonus Harian',
+        Icon: Sparkles,
+        iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        isGain: true,
+        isExpense: false,
+      };
     default:
       return {
         label: 'Aktivitas Koin',
@@ -155,6 +187,7 @@ export function CoinTransactionHistoryModal({
   onOpenGiftModal,
 }: CoinTransactionHistoryModalProps) {
   const [entries, setEntries] = useState<CoinLedgerEntry[]>([]);
+  const [orders, setOrders] = useState<PaymentOrderHistoryItem[]>([]);
   const [summary, setSummary] = useState<LedgerSummary>({
     coins: Math.max(0, Math.floor(Number(user.coins ?? 0))),
     totalCoinsEarned: Math.max(0, Math.floor(Number(user.totalCoinsEarned ?? user.coins ?? 0))),
@@ -177,15 +210,26 @@ export function CoinTransactionHistoryModal({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/coins/history', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const [res, ordersRes] = await Promise.all([
+        fetch('/api/coins/history', {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch('/api/doku/my-orders', {
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => null),
+      ]);
       const json = await res.json();
       if (!res.ok || !json.ok) {
         setErrorMsg(json.error || 'Gagal memuat riwayat transaksi koin.');
         return;
       }
       setEntries(Array.isArray(json.history) ? json.history : []);
+      if (ordersRes && ordersRes.ok) {
+        const ordersJson = await ordersRes.json().catch(() => null);
+        if (ordersJson?.ok && Array.isArray(ordersJson.orders)) {
+          setOrders(ordersJson.orders);
+        }
+      }
       setSummary({
         coins: Number(json.coins ?? user.coins ?? 0),
         totalCoinsEarned: Number(json.totalCoinsEarned ?? user.totalCoinsEarned ?? 0),
@@ -235,7 +279,7 @@ export function CoinTransactionHistoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="coin-history-modal-title"
@@ -346,6 +390,17 @@ export function CoinTransactionHistoryModal({
               >
                 Pengeluaran ({expenseCount})
               </button>
+              <button
+                type="button"
+                onClick={() => setFilter('orders')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                  filter === 'orders'
+                    ? 'bg-white dark:bg-[#1C1F2B] text-[#E84A18] shadow-sm'
+                    : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Pembayaran ({orders.length})
+              </button>
             </div>
 
             <div className="relative sm:w-56">
@@ -383,6 +438,77 @@ export function CoinTransactionHistoryModal({
                 Coba Lagi
               </button>
             </div>
+          ) : filter === 'orders' ? (
+            orders.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <CreditCard className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Belum Ada Riwayat Pembayaran
+                </p>
+                <p className="text-xs text-slate-500 dark:text-gray-400">
+                  Pembelian VIP, Top Up Koin, dan Bundle akan tercatat otomatis di sini.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                {orders
+                  .filter((o) => {
+                    const q = searchTerm.trim().toLowerCase();
+                    if (!q) return true;
+                    return `${o.orderId} ${o.itemName} ${o.status}`.toLowerCase().includes(q);
+                  })
+                  .map((o) => (
+                    <div
+                      key={o.orderId}
+                      className="py-3 flex flex-wrap items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                            {o.itemName}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                              o.status === 'paid'
+                                ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300'
+                                : o.status === 'pending'
+                                ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300'
+                                : 'bg-rose-500/20 text-rose-600 dark:text-rose-300'
+                            }`}
+                          >
+                            {o.status === 'paid'
+                              ? 'Lunas'
+                              : o.status === 'pending'
+                              ? 'Menunggu'
+                              : o.status === 'expired'
+                              ? 'Kedaluwarsa'
+                              : 'Gagal'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-gray-400 mt-0.5">
+                          {o.orderId} · {formatFullTimestamp(o.createdAt)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-extrabold font-mono text-[#E84A18]">
+                          Rp {Math.round(o.amount).toLocaleString('id-ID')}
+                        </span>
+                        {o.status === 'pending' && o.paymentUrl && (
+                          <a
+                            href={o.paymentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1 rounded-lg bg-[#E84A18] hover:bg-[#F35B2B] text-white text-[10px] font-extrabold inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Bayar</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )
           ) : filteredEntries.length === 0 ? (
             <div className="py-10 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 flex items-center justify-center mx-auto">

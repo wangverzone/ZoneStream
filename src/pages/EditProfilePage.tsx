@@ -540,13 +540,13 @@ export function EditProfilePage() {
                 navigate('/profile');
               }}
               aria-label="Kembali ke Profil"
-              className="absolute top-4 left-4 z-20 min-h-[42px] min-w-[42px] rounded-xl bg-black/55 hover:bg-black/80 backdrop-blur-md text-white flex items-center justify-center border border-white/15 transition-colors"
+              className="absolute top-4 left-4 z-20 min-h-[42px] min-w-[42px] rounded-xl bg-black/75 hover:bg-black/90 text-white flex items-center justify-center border border-white/15 transition-colors"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
 
             {autoSavedLabel && (
-              <div className="absolute top-4 left-16 z-20 px-3 py-1.5 rounded-xl bg-emerald-500/90 backdrop-blur-md text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg">
+              <div className="absolute top-4 left-16 z-20 px-3 py-1.5 rounded-xl bg-emerald-600/95 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg">
                 <Check className="w-3.5 h-3.5" />
                 <span>{autoSavedLabel}</span>
               </div>
@@ -555,7 +555,7 @@ export function EditProfilePage() {
             {autoErrorLabel && !autoSavedLabel && (
               <div
                 role="alert"
-                className="absolute top-4 left-16 right-4 z-20 px-3 py-1.5 rounded-xl bg-rose-600/95 backdrop-blur-md text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg max-w-md"
+                className="absolute top-4 left-16 right-4 z-20 px-3 py-1.5 rounded-xl bg-rose-600/95 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg max-w-md"
               >
                 <X className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{autoErrorLabel}</span>
@@ -1383,7 +1383,7 @@ export function EditProfilePage() {
 
       {/* Premium Lock Modal */}
       {editingField === 'premium-lock' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#14161D] border border-amber-400/50 dark:border-amber-500/30 p-6 text-center shadow-2xl">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#E84A18] to-amber-500 text-white flex items-center justify-center mb-3 shadow-lg shadow-[#E84A18]/30">
               <Crown className="w-7 h-7" />
@@ -1416,7 +1416,7 @@ export function EditProfilePage() {
 
       {/* Sound Effects Picker Modal */}
       {editingField === 'sound' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4">
           <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-3 pb-3 border-b border-slate-200 dark:border-white/[0.08]">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -1438,7 +1438,7 @@ export function EditProfilePage() {
 
       {/* 4-Language App & Subtitle Picker Modal */}
       {editingField === 'language' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -1508,7 +1508,7 @@ export function EditProfilePage() {
 
       {/* Edit Name Modal */}
       {editingField === 'name' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">Ubah Nama Akun</h3>
@@ -1543,7 +1543,7 @@ export function EditProfilePage() {
 
       {/* Edit Bio Modal */}
       {editingField === 'bio' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">Ubah Bio Profil</h3>
@@ -1579,7 +1579,7 @@ export function EditProfilePage() {
 
       {/* Edit Banner Modal (Premium & Founder) */}
       {editingField === 'banner' && canCustomizePremium && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <div className="w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -1661,7 +1661,7 @@ export function EditProfilePage() {
 
       {/* Discord-Style Profile Theme Modal (Premium & Founder) */}
       {editingField === 'theme' && canCustomizePremium && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -1724,7 +1724,7 @@ export function EditProfilePage() {
       {badgeNotice && (
         <div
           role="alert"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-md px-4 py-3 rounded-2xl bg-[#1A1318]/95 border border-amber-400/50 text-amber-100 shadow-2xl backdrop-blur-md flex items-center gap-3"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-md px-4 py-3 rounded-2xl bg-[#1A1318] border border-amber-400/50 text-amber-100 shadow-2xl flex items-center gap-3"
         >
           <span className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
             <Lock className="w-4 h-4" />
@@ -1743,7 +1743,7 @@ export function EditProfilePage() {
 
       {/* Telegram-Style Verified Badge Modal */}
       {editingField === 'badge' && canCustomizePremium && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -1824,7 +1824,7 @@ export function EditProfilePage() {
 
       {/* 3D Equippable Status Emoji Modal (Telegram / Discord 3D Emblem Style) */}
       {editingField === 'status-emoji' && canCustomizePremium && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#11131B] border border-slate-200 dark:border-white/15 p-5 shadow-2xl max-h-[88vh] flex flex-col">
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -1908,7 +1908,7 @@ export function EditProfilePage() {
 
       {/* Discord-Style 3D SVG Avatar Decorations Modal */}
       {editingField === 'border' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-[#11131B] border border-slate-200 dark:border-white/15 p-5 shadow-2xl max-h-[88vh] flex flex-col">
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -2160,7 +2160,7 @@ export function EditProfilePage() {
 
       {/* Change Email via Email Code Modal */}
       {editingField === 'email' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -2262,7 +2262,7 @@ export function EditProfilePage() {
 
       {/* Change Password via Email Code Modal */}
       {editingField === 'password' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/10 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">

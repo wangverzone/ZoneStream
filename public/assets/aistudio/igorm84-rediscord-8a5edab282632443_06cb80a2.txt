@@ -1,0 +1,5982 @@
+Directory structure:
+└── igorm84-rediscord/
+    ├── README.md
+    ├── eslint.config.mjs
+    ├── LICENSE
+    ├── next.config.js
+    ├── package.json
+    ├── postcss.config.js
+    ├── prettier.config.js
+    ├── tailwind.config.ts
+    ├── tsconfig.json
+    ├── public/
+    │   ├── googlec9ac46c6bc6ba0ad.html
+    │   └── activity/
+    │       └── README.md
+    ├── src/
+    │   ├── app/
+    │   │   ├── globals.css
+    │   │   ├── layout.tsx
+    │   │   ├── not-found.tsx
+    │   │   └── (dm)/
+    │   │       ├── layout.tsx
+    │   │       ├── channels/
+    │   │       │   ├── [id]/
+    │   │       │   │   ├── loading.tsx
+    │   │       │   │   └── page.tsx
+    │   │       │   └── me/
+    │   │       │       ├── loading.tsx
+    │   │       │       └── page.tsx
+    │   │       ├── message-requests/
+    │   │       │   └── page.tsx
+    │   │       └── nitro/
+    │   │           └── page.tsx
+    │   ├── components/
+    │   │   ├── islets/
+    │   │   │   ├── demo-loading-gate.tsx
+    │   │   │   ├── active-now-panel/
+    │   │   │   │   ├── active-now-list.tsx
+    │   │   │   │   ├── active-now-panel-skeleton.tsx
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── dm-channel/
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── dm-channel-list/
+    │   │   │   │   ├── dm-channel-list-header.tsx
+    │   │   │   │   ├── dm-channel-list-item.tsx
+    │   │   │   │   ├── dm-channel-list-skeleton.tsx
+    │   │   │   │   ├── dm-channel-popover.tsx
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── dm-chat/
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── dm-header-menu/
+    │   │   │   │   ├── dm-header-menu-skeleton.tsx
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── dm-layout/
+    │   │   │   │   ├── dm-layout-skeleton.tsx
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── empty-box-image/
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── find-chat-button/
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── friend-list/
+    │   │   │   │   ├── add-friend.tsx
+    │   │   │   │   ├── friend-list-item.tsx
+    │   │   │   │   ├── friend-list-skeleton.tsx
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── friends-tab-group/
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── search-modal/
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── user-info-in-chat/
+    │   │   │   │   └── index.tsx
+    │   │   │   └── voice-status-footer/
+    │   │   │       ├── index.tsx
+    │   │   │       ├── voice-status-button.tsx
+    │   │   │       ├── voice-status-controls.tsx
+    │   │   │       ├── voice-status-dialog-content-main.tsx
+    │   │   │       ├── voice-status-footer-skeleton.tsx
+    │   │   │       ├── voice-status-popover-content-main.tsx
+    │   │   │       ├── voice-status-popover-content-sub.tsx
+    │   │   │       └── voice-status-user-status.tsx
+    │   │   ├── layout/
+    │   │   │   ├── common-layout.tsx
+    │   │   │   ├── demo-banner.tsx
+    │   │   │   ├── header/
+    │   │   │   │   └── index.tsx
+    │   │   │   ├── page/
+    │   │   │   │   ├── index.tsx
+    │   │   │   │   ├── page-content.tsx
+    │   │   │   │   ├── page-header-skeleton.tsx
+    │   │   │   │   └── page-header.tsx
+    │   │   │   ├── sidebar/
+    │   │   │   │   └── index.tsx
+    │   │   │   └── sidemenu/
+    │   │   │       ├── index.tsx
+    │   │   │       ├── side-menu-item.tsx
+    │   │   │       ├── side-menu-skeleton.tsx
+    │   │   │       ├── side-menu-track.tsx
+    │   │   │       └── side-menu-wrapper.tsx
+    │   │   └── ui/
+    │   │       ├── audio-video-calls/
+    │   │       │   └── index.tsx
+    │   │       ├── avatar/
+    │   │       │   ├── avatar-skeleton.tsx
+    │   │       │   └── index.tsx
+    │   │       ├── badge/
+    │   │       │   ├── bordered-badge.tsx
+    │   │       │   ├── index.tsx
+    │   │       │   └── status-badge.tsx
+    │   │       ├── button/
+    │   │       │   ├── button.tsx
+    │   │       │   └── rounded-button.tsx
+    │   │       ├── dialog/
+    │   │       │   └── index.tsx
+    │   │       ├── divider/
+    │   │       │   └── index.tsx
+    │   │       ├── hybrid/
+    │   │       │   └── hybrid-button.tsx
+    │   │       ├── input/
+    │   │       │   ├── index.tsx
+    │   │       │   ├── input-field.tsx
+    │   │       │   └── input-skeleton.tsx
+    │   │       ├── list/
+    │   │       │   └── index.tsx
+    │   │       ├── popover/
+    │   │       │   └── index.tsx
+    │   │       ├── select/
+    │   │       │   └── index.tsx
+    │   │       ├── tab-group/
+    │   │       │   ├── index.tsx
+    │   │       │   └── tab-group-button.tsx
+    │   │       ├── text/
+    │   │       │   └── text-skeleton.tsx
+    │   │       └── tooltip/
+    │   │           └── index.tsx
+    │   ├── customHooks/
+    │   │   └── useAddChannel.tsx
+    │   ├── lib/
+    │   │   ├── clsx.ts
+    │   │   ├── entities/
+    │   │   │   ├── activity.ts
+    │   │   │   ├── channel.ts
+    │   │   │   ├── server.ts
+    │   │   │   ├── time.ts
+    │   │   │   └── user.ts
+    │   │   ├── events/
+    │   │   │   └── searchModalEvent.ts
+    │   │   ├── i18n/
+    │   │   │   └── index.ts
+    │   │   ├── navigation/
+    │   │   │   └── active-server.ts
+    │   │   ├── types/
+    │   │   │   └── friend-tab-prop.ts
+    │   │   └── utils/
+    │   │       ├── custom-status.ts
+    │   │       ├── friend-search.ts
+    │   │       ├── index.ts
+    │   │       ├── mock.ts
+    │   │       └── string.ts
+    │   └── state/
+    │       ├── channel-list.ts
+    │       ├── friend-list.ts
+    │       ├── friendRequest-list.ts
+    │       ├── friends-tab.ts
+    │       └── user.ts
+    ├── tests/
+    │   ├── active-server.test.mjs
+    │   ├── custom-status.test.mjs
+    │   ├── friend-search.test.mjs
+    │   └── friends.test.mjs
+    └── .github/
+        ├── dependabot.yml
+        └── workflows/
+            └── ci.yml
+
+================================================
+FILE: README.md
+================================================
+# Rediscord - Next.js and Tailwind CSS
+![Rediscord_banner](https://github.com/igorm84/rediscord/assets/16727448/ec5f205f-ec31-4e6b-9126-15df08eab960)
+
+Rediscord is a study of Discord UI built in NextJS and TailwindCSS using some [shadcn](https://ui.shadcn.com/) concepts and components showing how powerful are these libs and how they can replicate a specific design and complex UI.
+
+[Preview](https://rediscord-gamma.vercel.app/)
+
+> This project is being developed and isn't completed yet.
+> Currently only frontend and some mock data.
+> Feel free to request or contribute.
+## Features
+All data is client-side mock data, so changes reset on reload.
+
+- Friends page with Online, All, Pending and Blocked tabs, plus name search
+- Accept or decline incoming friend requests, and send new ones from the Add
+  Friend tab
+- Direct message list: open a conversation from a friend, the "Choose friends"
+  popover or the Active Now panel, and remove conversations from the list
+- Conversation view with the recipient's profile, add or remove friend, and
+  local message sending
+- Active Now panel with friends' current activities
+- Server sidebar with tooltips
+- Quick switcher modal (Ctrl+K / Cmd+K)
+- User panel: change online status, set a custom status, mute and deafen
+- Skeleton loading states while the demo "loads"
+
+## Running locally
+
+Requires Node.js 20.9 or later.
+
+1. Clone the repository
+
+```bash
+git clone https://github.com/igorm84/rediscord
+```
+
+2. Install dependencies
+
+```bash
+npm ci
+```
+
+3. Start development server
+
+```bash
+npm run dev
+```
+
+4. Experiment with it :)
+
+## Validation
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
+npm test
+```
+
+`npm test` runs the unit tests (state, navigation and custom status helpers) with [Bun](https://bun.sh/), so Bun
+must be installed. They need no additional test dependencies.
+
+Tailwind stays on version 3 to preserve the existing design. The
+`postcss-selector-parser` override uses the patched parser with Tailwind's
+existing PostCSS pipeline.
+## Youtube
+Josh made an amazing video pointing it out: https://www.youtube.com/watch?v=RmucrDgc_Yw&t=27s
+
+[![maxresdefault](https://github.com/igorm84/rediscord/assets/16727448/c350e48b-45e2-4082-b61a-791706df8cc1)](https://www.youtube.com/watch?v=RmucrDgc_Yw&t=27s)
+
+## License
+The code in this repository is available under the [MIT License](LICENSE).
+
+This is a study project based on the [Discord](https://discord.com) UI, so Discord owns the design and it needs to be respected ([see more](https://discord.com/terms)). The MIT License covers this implementation only, not Discord's design, name or brand assets.
+
+
+
+================================================
+FILE: eslint.config.mjs
+================================================
+import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
+import nextTypescript from "eslint-config-next/typescript";
+
+const eslintConfig = [
+  ...nextCoreWebVitals,
+  ...nextTypescript,
+];
+
+export default eslintConfig;
+
+
+
+================================================
+FILE: LICENSE
+================================================
+MIT License
+
+Copyright (c) 2023-2026 Igor M. Penaque and Rediscord contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+
+================================================
+FILE: next.config.js
+================================================
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  redirects: async () => [
+    {
+      source: "/",
+      destination: "/channels/me",
+      permanent: true,
+    },
+  ],
+};
+
+module.exports = nextConfig;
+
+
+
+================================================
+FILE: package.json
+================================================
+{
+  "name": "rediscord",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.16",
+    "@radix-ui/react-popover": "^1.1.16",
+    "@radix-ui/react-select": "^2.3.0",
+    "@radix-ui/react-tooltip": "^1.2.9",
+    "next": "16.4.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-icons": "^4.10.1",
+    "zustand": "^4.4.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/forms": "^0.5.4",
+    "@types/node": "20.19.43",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "autoprefixer": "10.6.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.4.2",
+    "postcss": "8.5.30",
+    "prettier": "^3.0.1",
+    "prettier-plugin-tailwindcss": "^0.5.1",
+    "tailwindcss": "3.4.19",
+    "tailwindcss-animate": "^1.0.6",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "overrides": {
+    "postcss-selector-parser": "^7.1.6"
+  }
+}
+
+
+
+================================================
+FILE: postcss.config.js
+================================================
+module.exports = {
+  plugins: {
+    tailwindcss: {},
+    "tailwindcss/nesting": {},
+    autoprefixer: {},
+  },
+};
+
+
+
+================================================
+FILE: prettier.config.js
+================================================
+/** @type {import("prettier").Options} */
+const config = {
+  plugins: ["prettier-plugin-tailwindcss"],
+};
+
+module.exports = config;
+
+
+
+================================================
+FILE: tailwind.config.ts
+================================================
+import forms from "@tailwindcss/forms";
+import animate from "tailwindcss-animate";
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  content: [
+    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        black: "rgb(var(--color-black))",
+        gray: {
+          "50": "#f7f8f8",
+          "100": "#edeef1",
+          "200": "#d8dbdf",
+          "300": "#b6bac3",
+          "400": "#8e95a2",
+          "500": "#6b7280",
+          "600": "#5b616e",
+          "700": "#4a4e5a",
+          "800": "#40444c",
+          "900": "#383a42",
+          "950": "#25272c",
+        },
+        background: "rgb(var(--color-background) / <alpha-value>)",
+        semibackground: "rgb(var(--color-semibackground) / <alpha-value>)",
+        midground: "rgb(var(--color-midground) / <alpha-value>)",
+        foreground: "rgb(var(--color-foreground) / <alpha-value>)",
+        primary: "rgb(var(--color-primary) / <alpha-value>)",
+      },
+      spacing: {
+        "demo-banner": "1.75rem",
+      },
+      backgroundImage: {
+        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+        "gradient-conic":
+          "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
+      },
+    },
+  },
+  darkMode: "class",
+  plugins: [forms, animate],
+};
+export default config;
+
+
+
+================================================
+FILE: tsconfig.json
+================================================
+{
+  "compilerOptions": {
+    "target": "es5",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
+
+
+
+================================================
+FILE: public/googlec9ac46c6bc6ba0ad.html
+================================================
+google-site-verification: googlec9ac46c6bc6ba0ad.html
+
+
+================================================
+FILE: public/activity/README.md
+================================================
+# Activity artwork
+
+`dead-by-daylight.png` is an unchanged 96×96 PNG downloaded from the official Dead by Daylight website:
+
+https://deadbydaylight.com/icons/icon-96x96.png
+
+It is displayed at 24×24 pixels, matching the original activity image dimensions. The local copy avoids a runtime dependency on the Google thumbnail URL previously used here, which now returns HTTP 404. The old thumbnail's bytes could not be recovered, so an exact visual match to that thumbnail cannot be confirmed. This is the official game's tally-mark artwork, replacing the generic controller icon introduced in PR #28.
+
+Artwork and trademarks belong to Behaviour Interactive. Rediscord is an unofficial UI study.
+
+
+
+================================================
+FILE: src/app/globals.css
+================================================
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-primary: 88 101 242;
+    --color-black: 14 15 16;
+    /* TODO: add light theme colors */
+  }
+
+  .dark {
+    --color-background: 30 31 34;
+    --color-semibackground: 30 31 34;
+    --color-midground: 43 45 49;
+    --color-foreground: 49 51 56;
+    @apply text-gray-100;
+  }
+  body {
+    background-color: rgb(var(--color-foreground));
+  }
+
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: rgb(var(--color-background)) rgb(var(--color-midground));
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: rgb(var(--color-midground));
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--color-background));
+    border-radius: 6px;
+    border: none;
+  }
+}
+
+/*
+  Hide scrollbar but keep scroll
+*/
+.hidden-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+  Scrollbar that is only visible on hover
+*/
+.hover-scrollbar {
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &:not(:hover) {
+    scrollbar-width: 0;
+    &::-webkit-scrollbar-thumb {
+      background-color: transparent;
+    }
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  }
+}
+* {
+  outline: none !important;
+  &:focus-visible {
+    @apply ring-2 ring-primary;
+  }
+}
+
+
+
+================================================
+FILE: src/app/layout.tsx
+================================================
+import type { Metadata } from "next";
+import { Open_Sans } from "next/font/google";
+import CommonLayout from "@/components/layout/common-layout";
+import DemoBanner from "@/components/layout/demo-banner";
+import "./globals.css";
+
+const mainFont = Open_Sans({
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "Rediscord - Reimaginated Discord app",
+  description:
+    "A Rediscord is an open-source reimaginated discord in NextJS + TailwindCSS, built by igorpenaque.com",
+};
+
+export default function RootLayout({
+  children,
+}: React.PropsWithChildren) {
+  return (
+    <html lang="en">
+      <body className={mainFont.className + " dark"}>
+        <DemoBanner />
+        <CommonLayout />
+        {children}
+      </body>
+    </html>
+  );
+}
+
+
+
+================================================
+FILE: src/app/not-found.tsx
+================================================
+import Link from "next/link";
+import { GiCow } from "react-icons/gi";
+
+export default function NotFound() {
+  return (
+    <div className="flex h-screen w-full flex-col items-center justify-center">
+      <div className="text-gray-300">
+        <GiCow fontSize={62} />
+      </div>
+      <h1 className="text-2xl text-gray-400">Not found</h1>
+      <h2 className="text-lg text-gray-500">
+        Whooops! Couldn&apos;t find what you looking for
+      </h2>
+      <Link
+        href="/channels/me"
+        className="py-4 text-sm text-gray-400 underline hover:text-gray-300"
+      >
+        Go back home
+      </Link>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/app/(dm)/layout.tsx
+================================================
+import DMLayoutSkeleton from "@/components/islets/dm-layout/dm-layout-skeleton";
+import DMLayout from "@/components/islets/dm-layout";
+import DemoLoadingGate from "@/components/islets/demo-loading-gate";
+
+export const dynamic = "error";
+
+export default function SuspendedDMLayout({
+  children,
+}: React.PropsWithChildren) {
+  // Only the sidebar is gated here. The page stays at a stable position in the
+  // tree so it is not remounted when the gate opens; otherwise the page's own
+  // DemoLoadingGate would restart its timer and double the first-load delay.
+  return (
+    <>
+      <DemoLoadingGate fallback={<DMLayoutSkeleton />}>
+        <DMLayout />
+      </DemoLoadingGate>
+      {children}
+    </>
+  );
+}
+
+
+
+================================================
+FILE: src/app/(dm)/channels/[id]/loading.tsx
+================================================
+import {
+  Page,
+  PageContent,
+  PageHeaderSkeleton,
+} from "@/components/layout/page";
+import TextSkeleton from "@/components/ui/text/text-skeleton";
+
+export default function MePageSkeleton() {
+  return (
+    <Page>
+      <PageHeaderSkeleton gap="4" boxSkeletonType="avatar" />
+      <PageContent>
+        <TextSkeleton length={15} />
+      </PageContent>
+    </Page>
+  );
+}
+
+
+
+================================================
+FILE: src/app/(dm)/channels/[id]/page.tsx
+================================================
+import ChannelDM from "@/components/islets/dm-channel";
+import { Page } from "@/components/layout/page";
+import { notFound } from "next/navigation";
+import {
+  PREVIEW_SERVERS,
+  PREVIEW_STATIC_PARAMS,
+  getPreviewChannelById,
+} from "@/lib/utils/mock";
+import DemoLoadingGate from "@/components/islets/demo-loading-gate";
+import ChannelPageSkeleton from "./loading";
+
+export const dynamic = "error";
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return PREVIEW_STATIC_PARAMS;
+}
+
+const getChannelByID = (id: string) => {
+  const channel = getPreviewChannelById(id);
+  return { channel };
+};
+
+export default async function ChannelPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const { channel } = getChannelByID(id);
+  if (!channel) {
+    notFound();
+  }
+  // Server icons link here too; there is no server view in the demo, so the
+  // chat is shown without person-only actions (friend, block, call).
+  const isServer = PREVIEW_SERVERS.some((server) => server.id === id);
+
+  return (
+    <DemoLoadingGate fallback={<ChannelPageSkeleton />}>
+      <Page>
+        <ChannelDM user={channel} isServer={isServer} />
+      </Page>
+    </DemoLoadingGate>
+  );
+}
+
+
+
+================================================
+FILE: src/app/(dm)/channels/me/loading.tsx
+================================================
+import ActiveNowPanelSkeleton from "@/components/islets/active-now-panel/active-now-panel-skeleton";
+import FriendListSkeleton from "@/components/islets/friend-list/friend-list-skeleton";
+import {
+  Page,
+  PageContent,
+  PageHeaderSkeleton,
+} from "@/components/layout/page";
+
+export default function MePageSkeleton() {
+  return (
+    <Page>
+      <PageHeaderSkeleton />
+      <PageContent className="flex-col lg:flex-row" padding="none">
+        <div className="flex flex-1 px-6 pt-4">
+          <FriendListSkeleton />
+        </div>
+        <div className="flex md:w-[360px]">
+          <ActiveNowPanelSkeleton />
+        </div>
+      </PageContent>
+    </Page>
+  );
+}
+
+
+
+================================================
+FILE: src/app/(dm)/channels/me/page.tsx
+================================================
+import FriendsTabGroup from "@/components/islets/friends-tab-group";
+import Divider from "@/components/ui/divider";
+import { BsPersonFill } from "react-icons/bs";
+import { Page, PageContent, PageHeader } from "@/components/layout/page";
+import FriendList from "@/components/islets/friend-list";
+import ActiveNowPanel from "@/components/islets/active-now-panel";
+import DemoLoadingGate from "@/components/islets/demo-loading-gate";
+import MePageSkeleton from "./loading";
+
+export const dynamic = "error";
+
+export default function MePage() {
+  return (
+    <DemoLoadingGate fallback={<MePageSkeleton />}>
+      <Page>
+        <PageHeader>
+          <div className="flex gap-4">
+            <div className="flex flex-none items-center gap-2 text-sm font-semibold">
+              <BsPersonFill className="text-gray-500" fontSize={22} />
+              Friends
+            </div>
+            <Divider vertical />
+            <FriendsTabGroup />
+          </div>
+        </PageHeader>
+        <PageContent className="flex-col lg:flex-row" padding="none">
+          <div className="flex flex-1 px-6 pt-4">
+            <FriendList blockedFriends={[]} />
+          </div>
+          <div className="flex md:w-[360px]">
+            <ActiveNowPanel />
+          </div>
+        </PageContent>
+      </Page>
+    </DemoLoadingGate>
+  );
+}
+
+
+
+================================================
+FILE: src/app/(dm)/message-requests/page.tsx
+================================================
+import { Page, PageContent, PageHeader } from "@/components/layout/page";
+import { BsInboxFill } from "react-icons/bs";
+
+export const dynamic = "error";
+
+export default function MessageRequestsPage() {
+  return (
+    <Page>
+      <PageHeader>
+        <div className="flex gap-4">
+          <div className="flex flex-none items-center gap-2 text-sm font-semibold">
+            <BsInboxFill className="text-gray-500" fontSize={22} />
+            Message requests
+          </div>
+        </div>
+      </PageHeader>
+      <PageContent>Looks like nothing by here yet</PageContent>
+    </Page>
+  );
+}
+
+
+
+================================================
+FILE: src/app/(dm)/nitro/page.tsx
+================================================
+import { Page, PageContent, PageHeader } from "@/components/layout/page";
+import { BsStars } from "react-icons/bs";
+
+export const dynamic = "error";
+
+export default function NitroPage() {
+  return (
+    <Page>
+      <PageHeader>
+        <div className="flex gap-4">
+          <div className="flex flex-none items-center gap-2 text-sm font-semibold">
+            <BsStars className="text-gray-500" fontSize={22} />
+            Nitro
+          </div>
+        </div>
+      </PageHeader>
+      <PageContent>Looks like nothing by here yet</PageContent>
+    </Page>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/demo-loading-gate.tsx
+================================================
+"use client";
+
+/*
+ * DEMO-ONLY LOADING GATE
+ *
+ * Rediscord's public preview is intentionally backed by static mocked data so
+ * deployment provider can serve the pages from prerendered output instead of invoking
+ * serverless rendering for every request.
+ * 
+ * You probably don't want this for real production apps, but it's a good way to show loading states in a demo environment.
+ */
+import React from "react";
+import { MOCK_DELAY } from "@/lib/utils/mock";
+
+type DemoLoadingGateProps = React.PropsWithChildren<{
+  fallback: React.ReactNode;
+  delayMs?: number;
+}>;
+
+export default function DemoLoadingGate({
+  children,
+  fallback,
+  delayMs = MOCK_DELAY,
+}: DemoLoadingGateProps) {
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const timeout = window.setTimeout(() => setIsLoading(false), delayMs);
+    return () => window.clearTimeout(timeout);
+  }, [delayMs]);
+
+  return isLoading ? fallback : children;
+}
+
+
+
+================================================
+FILE: src/components/islets/active-now-panel/active-now-list.tsx
+================================================
+"use client";
+import Avatar from "@/components/ui/avatar";
+import Divider from "@/components/ui/divider";
+import { List, ListItem } from "@/components/ui/list";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useAddChannel } from "@/customHooks/useAddChannel";
+import { ActivityTypes } from "@/lib/entities/activity";
+import { StaticUserStatuses } from "@/lib/entities/user";
+import { calculateHoursBetweenDates } from "@/lib/utils";
+
+import { useFriendStore } from "@/state/friend-list";
+import Image from "next/image";
+
+export const ActiveNowListItemSkeleton = () => (
+  <div className="h-[70px] animate-pulse rounded-md bg-gray-900"></div>
+);
+export default function ActiveNowList() {
+  const { friends } = useFriendStore();
+  const { handleAddChannel } = useAddChannel();
+
+  const filteredList = friends.filter(
+    (friend) =>
+      friend.activity &&
+      friend.activity.type === ActivityTypes.Playing &&
+      friend.status !== StaticUserStatuses.Offline,
+  );
+
+  return filteredList.length ? (
+    <List>
+      {filteredList.map((friend) => (
+        <TooltipProvider key={friend.id}>
+          <Tooltip>
+            <TooltipTrigger asChild className="w-full">
+              <ListItem
+                noVerticalPadding
+                className="group  gap-3 border-[1px] border-gray-800  bg-midground p-4"
+              >
+                <Avatar
+                  src={friend.avatar}
+                  alt={friend.name}
+                  status={friend.status}
+                  className="w-8 flex-none"
+                />
+                <div className="flex-1 truncate text-sm">
+                  <span className="text-gray-100">{friend.name}</span>
+                  {friend.activity && (
+                    <div className="h-4 truncate text-xs leading-3">
+                      {friend.activity.name} -{" "}
+                      {calculateHoursBetweenDates(
+                        friend.activity.since,
+                        new Date(),
+                      )}{" "}
+                      hours
+                    </div>
+                  )}
+                </div>
+                <Image
+                  className="aspect-square object-contain"
+                  width={24}
+                  height={24}
+                  alt={`${friend.activity?.name ?? "Game"} logo`}
+                  src="/activity/dead-by-daylight.png"
+                  loading="lazy"
+                  unoptimized
+                />
+              </ListItem>
+            </TooltipTrigger>
+            <TooltipContent
+              side="left"
+              sideOffset={15}
+              className="p-2 text-xs leading-3 md:w-[200px]"
+            >
+              <div className="flex w-full flex-col items-end justify-center ">
+                <p
+                  onClick={() => {
+                    handleAddChannel(friend);
+                  }}
+                  className="flex h-8 w-full cursor-pointer items-center rounded px-2 transition-colors duration-300 ease-in-out hover:bg-blue-600"
+                >
+                  Message
+                </p>
+                <Divider className="my-1 w-full" />
+                <div className="flex w-full items-center rounded  px-2 transition-colors duration-300 ease-in-out hover:bg-blue-600">
+                  <Avatar
+                    src={friend.avatar}
+                    alt={friend.name}
+                    status={friend.status}
+                    className="mr-2 !w-6 flex-none"
+                  />
+                  <p> {friend.name}</p>
+                </div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ))}
+    </List>
+  ) : (
+    <div className="w-full p-4 text-center">
+      <div className=" mb-4 font-bold">quiet for now...</div>
+      <span className="text-sm">
+        When friends start some activity - like playing games or spending time
+        on the voice channel - we will show it here
+      </span>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/active-now-panel/active-now-panel-skeleton.tsx
+================================================
+import TextSkeleton from "@/components/ui/text/text-skeleton";
+import { ActiveNowListItemSkeleton } from "./active-now-list";
+
+export default function ActiveNowPanelSkeleton() {
+  return (
+    <div className="flex-1 border-l-[1px] border-gray-800 p-4">
+      <h1 className="mb-4">
+        <TextSkeleton length={10} fontSize="lg" />
+      </h1>
+      <ActiveNowListItemSkeleton />
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/active-now-panel/index.tsx
+================================================
+import ActiveNowList from "./active-now-list";
+
+export default function ActiveNowPanel() {
+  return (
+    <div className="flex-1 border-l-[1px] border-gray-800 p-4">
+      <h1 className="mb-4 text-lg  font-extrabold">Active Now</h1>
+      <ActiveNowList />
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-channel/index.tsx
+================================================
+"use client";
+import { PageContent, PageHeader } from "@/components/layout/page";
+import Avatar from "@/components/ui/avatar";
+import Divider from "@/components/ui/divider";
+import { Input } from "@/components/ui/input";
+import {
+  AiFillGift,
+  AiFillPlusCircle,
+  AiOutlineFileText,
+  AiOutlineGif,
+} from "react-icons/ai";
+import { CgSmileMouthOpen } from "react-icons/cg";
+import React from "react";
+import InputField from "@/components/ui/input/input-field";
+import { useCurrentUserStore } from "@/state/user";
+import { useFriendStore } from "@/state/friend-list";
+import { ChatDM } from "@/components/islets/dm-chat";
+import { UserProfileInfo } from "@/components/islets/user-info-in-chat";
+import { User } from "@/lib/entities/user";
+import AudioVideoCall from "@/components/ui/audio-video-calls";
+interface Message {
+  id: number;
+  userId?: string;
+  text: string;
+  timestamp: string;
+  bot?: string;
+}
+
+interface ChannelDMProps {
+  user: User;
+  /** Server channels reuse this screen but have no person-only actions. */
+  isServer?: boolean;
+}
+
+export default function ChannelDM({ user, isServer = false }: ChannelDMProps) {
+  const { friends, addFriend, removeFriend } = useFriendStore();
+  const { currentUser } = useCurrentUserStore();
+  const [showAudioVideoCall, setShowAudioVideoCall] = React.useState(false);
+
+  const currentDate = new Date();
+  const formattedDate = `${currentDate.getDate()} ${currentDate.toLocaleString(
+    "default",
+    { month: "long" },
+  )} ${currentDate.getFullYear()}`;
+  const [newMessage, setNewMessageText] = React.useState("");
+  const [messages, setMessages] = React.useState<Message[]>([
+    {
+      id: 1,
+      userId: user.id,
+      text: "Hello! How are you?",
+      timestamp: new Date().toISOString(),
+    },
+  ]);
+
+  const handleSubmit = () => {
+    const text = newMessage.trim();
+    if (!text) return;
+
+    const newMessageObj = {
+      id: messages.length + 1,
+      userId: currentUser?.id,
+      text,
+      timestamp: new Date().toISOString(),
+    };
+    setMessages((prevMessages) => [...prevMessages, newMessageObj]);
+    setNewMessageText("");
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setNewMessageText(e.target.value);
+  };
+  const handleAudioVideoCall = () => {
+    if (!isServer) {
+      setShowAudioVideoCall(true);
+    }
+  };
+  const handleVideoCallEnd = () => {
+    setShowAudioVideoCall(false);
+
+    const endedMessage = {
+      id: messages.length + 1,
+      bot: "endCall",
+      text: "He/She initiated a conversation, which lasted for a few seconds.",
+      timestamp: new Date().toISOString(),
+    };
+    setMessages((prevMessages) => [...prevMessages, endedMessage]);
+  };
+
+  const isFriend = friends.some((friend) => friend.id === user.id);
+
+  const handleAddDelete = () => {
+    if (isServer) return;
+    if (isFriend) removeFriend(user.id);
+    else addFriend(user);
+  };
+
+  return (
+    <>
+      <PageHeader
+        user={isServer ? undefined : user}
+        handleAudioVideoCall={handleAudioVideoCall}
+        showAudioVideoCall={showAudioVideoCall}
+      >
+        <div className="flex items-center gap-4">
+          <div className="flex flex-none items-center gap-3 text-sm font-semibold">
+            <Avatar
+              size="sm"
+              src={user.avatar}
+              alt="avatar"
+              status={user.status}
+            />
+            {user.name}
+          </div>
+        </div>
+      </PageHeader>
+      {showAudioVideoCall && (
+        <AudioVideoCall
+          user={user}
+          currentUser={currentUser}
+          handleVideoCallEnd={handleVideoCallEnd}
+        />
+      )}
+      <PageContent className="h-full w-full flex-col pl-6 pr-1 ">
+        <div className="max-h-[86vh] !overflow-y-auto ">
+          <UserProfileInfo
+            user={user}
+            handleAddDelete={handleAddDelete}
+            isFriend={isFriend}
+            showPersonActions={!isServer}
+          />
+          <div className="flex items-center">
+            <Divider className="h-[1px] w-full" />
+            <p className="flex  whitespace-nowrap px-1 text-xs font-semibold text-gray-400">
+              {formattedDate}
+            </p>
+            <Divider className="h-[1px] w-full" />
+          </div>
+
+          <ChatDM messages={messages} user={user} currentUser={currentUser} />
+        </div>
+        <InputField
+          startIcon={
+            <AiFillPlusCircle
+              className="cursor-pointer hover:text-gray-200"
+              size={22}
+            />
+          }
+          endIcon={
+            <div className="absolute right-4 top-0  flex h-full cursor-pointer items-center space-x-2.5 text-gray-400 ">
+              <AiFillGift className="hover:text-gray-300" size={22} />
+              <AiOutlineGif className="hover:text-gray-300" size={22} />
+              <AiOutlineFileText className="hover:text-gray-300" size={22} />
+              <CgSmileMouthOpen className="hover:text-gray-300" size={22} />
+            </div>
+          }
+          className="!absolute bottom-0 left-0 right-0 !z-[10] mx-6 mb-4 w-auto bg-foreground"
+        >
+          <Input
+            className=" py-2 pl-12 pr-36 !placeholder-gray-600"
+            type="text"
+            placeholder={`write something to @${user.name}`}
+            value={newMessage}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.nativeEvent.isComposing &&
+                event.nativeEvent.keyCode !== 229 &&
+                !event.repeat
+              ) {
+                event.preventDefault();
+                handleSubmit();
+              }
+            }}
+            onChange={handleInputChange}
+          />
+        </InputField>
+        <div className=" absolute bottom-0 left-0 right-0 !z-[9]  h-8 bg-foreground" />
+      </PageContent>
+    </>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-channel-list/dm-channel-list-header.tsx
+================================================
+"use client";
+import { clsx } from "@/lib/utils";
+import { BsPlus } from "react-icons/bs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import DMChannelPopover from "./dm-channel-popover";
+import { useState } from "react";
+
+export default function DMChannelListHeader() {
+  const [open, setOpen] = useState(false);
+  return (
+    <TooltipProvider>
+      <Popover open={open} onOpenChange={setOpen}>
+        <div
+          className={clsx(
+            "flex cursor-default items-center justify-between pl-3 pr-2.5 text-xs font-semibold",
+            "align-middle text-gray-400 hover:text-gray-200",
+          )}
+        >
+          DIRECT MESSAGES
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>
+                <button className="text-gray-300">
+                  <BsPlus fontSize={22} />
+                </button>
+              </PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent className="font-normal text-gray-200">
+              Create DM
+            </TooltipContent>
+          </Tooltip>
+        </div>
+        <DMChannelPopover setOpen={setOpen} position="left-20" />
+      </Popover>
+    </TooltipProvider>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-channel-list/dm-channel-list-item.tsx
+================================================
+import Avatar from "@/components/ui/avatar";
+import { ListItem } from "@/components/ui/list";
+import clsx from "@/lib/clsx";
+import { ListedDMChannel } from "@/lib/entities/channel";
+import { BsFillChatLeftTextFill, BsX } from "react-icons/bs";
+
+type DMChannelListItemProps = {
+  active?: boolean;
+  channel: ListedDMChannel;
+  onDelete: () => void;
+};
+
+export default function DMChannelListItem({
+  active,
+  channel,
+  onDelete,
+}: DMChannelListItemProps) {
+  return (
+    <ListItem
+      noVerticalPadding
+      active={active}
+      href={`/channels/${channel.id}`}
+      className="gap-3 py-1.5 group-focus-within/list-item:pr-9 group-hover/list-item:pr-9"
+      trailing={
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Close conversation with ${channel.name}`}
+          className={clsx(
+            "absolute right-2 top-1/2 -translate-y-1/2 text-gray-300 hover:text-white",
+            "opacity-0 focus-visible:opacity-100 group-hover/list-item:opacity-100",
+          )}
+        >
+          <BsX fontSize={24} />
+        </button>
+      }
+    >
+      <Avatar
+        src={channel.avatar}
+        alt={channel.name}
+        status={channel.status}
+        className="w-8 flex-none"
+      />
+      <div className="flex-1 truncate text-sm">
+        {channel.name}
+        {channel.activity && (
+          <div className="h-4 truncate text-xs leading-3">
+            <span className="capitalize">{channel.activity?.type}</span>{" "}
+            {channel.activity?.name}{" "}
+            <BsFillChatLeftTextFill
+              fontSize={10}
+              className="ml-0.5 inline-block"
+            />
+          </div>
+        )}
+      </div>
+    </ListItem>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-channel-list/dm-channel-list-skeleton.tsx
+================================================
+import AvatarSkeleton from "@/components/ui/avatar/avatar-skeleton";
+import TextSkeleton from "@/components/ui/text/text-skeleton";
+import clsx from "@/lib/clsx";
+import { MOCK_CHANNELS } from "@/lib/utils/mock";
+import React from "react";
+
+export default function DMChannelListSkeleton() {
+  return (
+    <div className="animate-pulse pt-4">
+      <div className="flex h-5 items-center justify-between pl-3 pr-2.5">
+        <TextSkeleton fontSize="xs" place="midground" length={15} />
+        <div className="h-4 w-4 rounded-md bg-gray-700/40 p-1"></div>
+      </div>
+      <div className="mt-1">
+        {Array.from({ length: MOCK_CHANNELS }, (_, i) => i).map((i) => (
+          <div
+            key={i}
+            className="my-1 flex w-full items-center gap-2 rounded-md bg-foreground px-2 py-2"
+          >
+            <AvatarSkeleton />
+            <div className="flex h-8 flex-1 flex-col gap-1">
+              <TextSkeleton
+                fontSize="sm"
+                place="midground"
+                className={clsx(i % 2 ? "w-5/6" : "w-3/4")}
+              />
+              <TextSkeleton
+                fontSize="xs"
+                place="midground"
+                className={clsx(i % 2 ? "w-3/4" : "w-2/3")}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-channel-list/dm-channel-popover.tsx
+================================================
+import { ListItem } from "@/components/ui/list";
+import Avatar from "@/components/ui/avatar";
+import { PopoverContent } from "@/components/ui/popover";
+import Divider from "@/components/ui/divider";
+import { useFriendStore } from "@/state/friend-list";
+import { useAddChannel } from "@/customHooks/useAddChannel";
+import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { searchFriends } from "@/lib/utils/friend-search";
+import InputField from "@/components/ui/input/input-field";
+interface DMChannelPopoverProps {
+  position: string;
+  setOpen: (open: boolean) => void;
+}
+
+function DMChannelPopover({ position, setOpen }: DMChannelPopoverProps) {
+  const [search, setSearch] = useState("");
+  const { friends } = useFriendStore();
+  const { handleAddChannel, setSelectedFriend, selectedFriend } =
+    useAddChannel();
+
+  const filteredFriends = searchFriends(friends, search);
+
+  return (
+    <PopoverContent
+      className={`relative ${position} !w-full border-[1px] border-[#242628] bg-[#313338] !px-0 md:min-w-[400px]`}
+    >
+      <>
+        <div className="flex flex-col px-4">
+          <h2 className="font-bold">Choose friends</h2>
+          <p className="text-[12px] text-gray-300">
+            Choose a friend to start a conversation.
+          </p>
+        </div>
+        <InputField className="mt-4 px-4">
+          <Input
+            className=" placeholder:text-[14px]"
+            placeholder="Enter your friend's username"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setSelectedFriend(null);
+            }}
+          />
+        </InputField>
+        <Divider className="mt-4 h-[1px] w-full bg-[#242628]" />
+        <div className="h-[200px] max-w-[400px]  overflow-y-auto px-2">
+          {filteredFriends.length === 0 ? (
+            <p className="w-full text-gray-400">
+              No friends found who are currently not in this private
+              conversation.
+            </p>
+          ) : (
+            filteredFriends.map((friend) => (
+              <ListItem
+                className={` ${
+                  selectedFriend?.id === friend.id ? "bg-gray-800/50" : ""
+                }`}
+                onClick={() => setSelectedFriend(friend)}
+                key={friend.id}
+              >
+                <Avatar
+                  alt={friend.name}
+                  src={friend.avatar}
+                  status={friend.status}
+                />
+                <p className=" ml-2 mr-1 whitespace-nowrap text-[14px]  text-white">
+                  {friend.name}
+                </p>
+                <p className="text-xs  text-gray-500">{friend.username}</p>
+              </ListItem>
+            ))
+          )}
+        </div>
+
+        <div className="px-4">
+          <Divider className="mb-4 h-[1px]" />
+          <button
+            disabled={!selectedFriend}
+            onClick={() => {
+              handleAddChannel();
+              setOpen(false);
+            }}
+            className="w-full rounded bg-primary p-2 text-sm font-semibold transition-colors duration-300 ease-in-out hover:bg-[#4750b8] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Create private message
+          </button>
+        </div>
+      </>
+    </PopoverContent>
+  );
+}
+
+export default DMChannelPopover;
+
+
+
+================================================
+FILE: src/components/islets/dm-channel-list/index.tsx
+================================================
+"use client";
+import { List } from "@/components/ui/list";
+import DMChannelListHeader from "./dm-channel-list-header";
+import DMChannelListItem from "./dm-channel-list-item";
+import { useParams } from "next/navigation";
+import { useChannelStore } from "@/state/channel-list";
+
+export default function DMChannelList() {
+  const { channels, setChannels } = useChannelStore();
+
+  const handleChannelDelete = (channelId: string) => {
+    setChannels(channels.filter((channel) => channel.id !== channelId));
+  };
+  const params = useParams();
+
+  return (
+    <div className="pt-4">
+      <DMChannelListHeader />
+      <List className="mt-1">
+        {channels.map((channel) => (
+          <DMChannelListItem
+            active={params.id === channel.id}
+            key={channel.id}
+            channel={channel}
+            onDelete={() => {
+              handleChannelDelete(channel.id);
+            }}
+          />
+        ))}
+      </List>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-chat/index.tsx
+================================================
+import Avatar from "@/components/ui/avatar";
+import { User } from "@/lib/entities/user";
+import React from "react";
+import { MdCall } from "react-icons/md";
+
+interface ChatDMProps {
+  user: User | null;
+  currentUser: User | null;
+  messages: {
+    id: number;
+    userId?: string;
+    text: string;
+    timestamp: string;
+    bot?: string;
+  }[];
+}
+
+export const ChatDM = React.memo(function ChatDM({
+  messages,
+  user,
+  currentUser,
+}: ChatDMProps) {
+  // Single sentinel after the last message; scrolled into view on new messages.
+  const endOfMessagesRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    endOfMessagesRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+    });
+  }, [messages]);
+
+  return (
+    <>
+      {messages.map((message, index) => (
+        <div
+          key={message.id}
+          className={`  ${
+            index === 0 ||
+            messages[index]?.userId !== messages[index - 1]?.userId
+              ? "my-4"
+              : "my-0 h-fit"
+          } group/message relative flex items-start gap-2`}
+        >
+          {message.bot === "endCall" ? (
+            <div className="flex items-center space-x-2 py-1 text-xs text-gray-300">
+              <MdCall className="text-lg text-green-500" />
+              <p className="text-white"> {currentUser?.name}</p>
+              <p className=""> {message.text}</p>
+              <div className=" text-xs text-gray-400">
+                {new Date(message.timestamp).toLocaleTimeString([], {
+                  hour: "numeric",
+                  minute: "numeric",
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
+              <Avatar
+                className={` ${
+                  index === 0 ||
+                  messages[index]?.userId !== messages[index - 1]?.userId
+                    ? "opacity-100"
+                    : "!h-0 opacity-0"
+                } z-[1]`}
+                size="sm"
+                src={
+                  message?.userId === user?.id
+                    ? user?.avatar
+                    : currentUser?.avatar
+                }
+                alt="Avatar"
+                status={
+                  message?.userId === user?.id
+                    ? user?.status
+                    : currentUser?.status
+                }
+              />
+              <div className="invisible absolute top-1.5 z-0 text-xs text-gray-400 group-has-[.message-text:hover]/message:visible">
+                {new Date(message.timestamp).toLocaleTimeString([], {
+                  hour: "numeric",
+                  minute: "numeric",
+                })}
+              </div>
+              <div className="flex w-full flex-col overflow-hidden">
+                {(index === 0 ||
+                  messages[index]?.userId !== messages[index - 1]?.userId) && (
+                  <div className="flex items-center justify-start">
+                    <div className="text-sm font-semibold">
+                      {message?.userId === user?.id
+                        ? user?.name
+                        : currentUser?.name}
+                    </div>
+                    <div className=" ml-2 text-xs text-gray-400">
+                      {new Date(message.timestamp).toLocaleTimeString()}
+                    </div>
+                  </div>
+                )}
+                <div className="message-text break-words pr-12">
+                  {message.text}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      ))}
+      <div ref={endOfMessagesRef} />
+    </>
+  );
+});
+
+
+
+================================================
+FILE: src/components/islets/dm-header-menu/dm-header-menu-skeleton.tsx
+================================================
+import { List, ListItem } from "@/components/ui/list";
+import TextSkeleton from "@/components/ui/text/text-skeleton";
+import { clsx } from "@/lib/utils";
+
+const HeaderMenuListItemSkeleton = () => (
+  <ListItem
+    noVerticalPadding
+    className={clsx("my-1 animate-pulse gap-3 !bg-foreground py-2.5")}
+  >
+    <div className="h-5 w-5 rounded-full bg-gray-700/40"></div>
+    <TextSkeleton place="midground" className={"my-0.5 w-3/4"} />
+  </ListItem>
+);
+export default function DMHeaderMenuSkeleton() {
+  return (
+    <List className="w-full">
+      <HeaderMenuListItemSkeleton />
+      <HeaderMenuListItemSkeleton />
+      <HeaderMenuListItemSkeleton />
+    </List>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-header-menu/index.tsx
+================================================
+"use client";
+
+import { BsInboxFill, BsPersonFill, BsStars } from "react-icons/bs";
+import { List, ListItem } from "@/components/ui/list";
+import Badge from "@/components/ui/badge";
+import { clsx } from "@/lib/utils";
+import { usePathname } from "next/navigation";
+import { useFriendRequestStore } from "@/state/friendRequest-list";
+
+type HeaderMenuListItemProps = {
+  icon: React.ReactNode;
+  name: React.ReactNode;
+  rightContent?: React.ReactNode;
+  children?: never;
+} & React.ComponentProps<typeof ListItem>;
+
+const HeaderMenuListItem = ({
+  icon,
+  name,
+  rightContent,
+  className,
+  ...props
+}: HeaderMenuListItemProps) => (
+  <ListItem
+    noVerticalPadding
+    className={clsx("my-0.5 justify-between py-2.5", className)}
+    {...props}
+  >
+    <span className="inline-flex items-center gap-3">
+      {icon}
+      {name}
+    </span>
+    {rightContent}
+  </ListItem>
+);
+export default function DMHeaderMenu() {
+  const pathname = usePathname();
+  const { friendRequest } = useFriendRequestStore();
+  return (
+    <List className="w-full">
+      <HeaderMenuListItem
+        href="/channels/me"
+        active={pathname === "/channels/me"}
+        icon={<BsPersonFill fontSize={20} />}
+        name="Friends"
+        rightContent={<Badge count={friendRequest?.length} />}
+      />
+      <HeaderMenuListItem
+        href="/nitro"
+        active={pathname === "/nitro"}
+        icon={<BsStars fontSize={20} />}
+        name="Nitro"
+        rightContent={<Badge count={0} />}
+      />
+      <HeaderMenuListItem
+        href="/message-requests"
+        active={pathname === "/message-requests"}
+        icon={<BsInboxFill fontSize={20} />}
+        name="Message requests"
+        rightContent={<Badge count={0} />}
+      />
+    </List>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-layout/dm-layout-skeleton.tsx
+================================================
+import { FindChatButtonSkeleton } from "@/components/islets/find-chat-button";
+import Header from "@/components/layout/header";
+import Sidebar from "@/components/layout/sidebar";
+import DMHeaderMenuSkeleton from "../dm-header-menu/dm-header-menu-skeleton";
+import DMChannelListSkeleton from "../dm-channel-list/dm-channel-list-skeleton";
+import VoiceStatusFooterSkeleton from "../voice-status-footer/voice-status-footer-skeleton";
+
+export default function DMLayoutSkeleton() {
+  return (
+    <Sidebar className="bottom-70 flex flex-col">
+      <Header verticalPadding="2" className="bg-midground">
+        <FindChatButtonSkeleton />
+      </Header>
+      <div className="hover-scrollbar flex-1 overflow-y-auto py-2 pl-2 pr-0.5">
+        <DMHeaderMenuSkeleton />
+        <DMChannelListSkeleton />
+      </div>
+      <VoiceStatusFooterSkeleton />
+    </Sidebar>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/dm-layout/index.tsx
+================================================
+import Sidebar from "@/components/layout/sidebar";
+import FindChatButton from "@/components/islets/find-chat-button";
+
+import Header from "@/components/layout/header";
+import DMHeaderMenu from "@/components/islets/dm-header-menu";
+import DMChannelList from "@/components/islets/dm-channel-list";
+import VoiceStatusFooter from "@/components/islets/voice-status-footer";
+
+export default function DMLayout() {
+  return (
+    <Sidebar className="bottom-70 flex flex-col">
+      <Header verticalPadding="2" className="bg-midground">
+        <FindChatButton />
+      </Header>
+      <div className="hover-scrollbar flex-1 overflow-y-auto py-2 pl-2 pr-0.5">
+        <DMHeaderMenu />
+        <DMChannelList />
+      </div>
+      <VoiceStatusFooter />
+    </Sidebar>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/empty-box-image/index.tsx
+================================================
+import Image from "next/image";
+interface EmptyBoxProps {
+  src: string;
+  text: string;
+  alt: string;
+}
+
+export const EmptyBox = ({ src, text, alt }: EmptyBoxProps) => {
+  return (
+    <div className="flex h-full flex-1 flex-col items-center justify-center gap-8">
+      <Image
+        width={300}
+        height={300}
+        className="grayscale"
+        src={src}
+        alt={alt}
+      />
+      <p className="text-gray-400">{text}</p>
+    </div>
+  );
+};
+
+
+
+================================================
+FILE: src/components/islets/find-chat-button/index.tsx
+================================================
+"use client";
+
+import { sendSearchModalEvent } from "@/lib/events/searchModalEvent";
+
+export const FindChatButtonSkeleton = () => {
+  return (
+    <button className="flex w-full animate-pulse justify-between rounded-sm bg-foreground p-1.5 text-left text-xs text-gray-400">
+      &nbsp;
+    </button>
+  );
+};
+
+export default function FindChatButton() {
+  const handleClick = () => {
+    sendSearchModalEvent("open");
+  };
+  return (
+    <button
+      onClick={handleClick}
+      className="flex w-full justify-between rounded-sm bg-background p-1.5 text-left text-xs text-gray-400 hover:bg-background/70"
+    >
+      Find your friends & chats
+      <div className="rounded-sm bg-gray-800/50 px-1 text-[11px]">Ctrl K</div>
+    </button>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/friend-list/add-friend.tsx
+================================================
+"use client";
+import React from "react";
+import Button from "@/components/ui/button/button";
+import { Input } from "@/components/ui/input";
+import InputField from "@/components/ui/input/input-field";
+import clsx from "@/lib/clsx";
+import {
+  SendFriendRequestResult,
+  useFriendRequestStore,
+} from "@/state/friendRequest-list";
+
+export default function AddFriend() {
+  const sendRequest = useFriendRequestStore((state) => state.sendRequest);
+  const [username, setUsername] = React.useState("");
+  const [result, setResult] = React.useState<SendFriendRequestResult | null>(
+    null,
+  );
+  const inputId = React.useId();
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const sendResult = sendRequest(username);
+    setResult(sendResult);
+    if (sendResult.ok) setUsername("");
+  };
+
+  return (
+    <div className="px-2">
+      <h2 className="text-base font-semibold uppercase text-gray-100">
+        Add Friend
+      </h2>
+      <label htmlFor={inputId} className="mt-1 block text-sm text-gray-400">
+        You can add friends with their username.
+      </label>
+      <form className="mt-4" onSubmit={handleSubmit}>
+        <InputField
+          endIcon={
+            <Button
+              type="submit"
+              disabled={!username.trim()}
+              className="!my-0 !py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Send Friend Request
+            </Button>
+          }
+        >
+          <Input
+            id={inputId}
+            value={username}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              setResult(null);
+            }}
+            placeholder="Enter a username"
+            autoComplete="off"
+            className="py-3 pr-52"
+          />
+        </InputField>
+        <p
+          aria-live="polite"
+          className={clsx(
+            "mt-2 min-h-5 text-sm",
+            result?.ok ? "text-green-400" : "text-red-400",
+          )}
+        >
+          {result?.message}
+        </p>
+      </form>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/friend-list/friend-list-item.tsx
+================================================
+"use client";
+import React from "react";
+import Avatar from "@/components/ui/avatar";
+import RoundedButton from "@/components/ui/button/rounded-button";
+import Link from "next/link";
+import { User } from "@/lib/entities/user";
+import { t } from "@/lib/i18n";
+import {
+  BsChatLeftFill,
+  BsCheck2,
+  BsThreeDotsVertical,
+  BsX,
+} from "react-icons/bs";
+import { FriendsTab, FriendsTabEnum } from "@/lib/types/friend-tab-prop";
+import { useFriendRequestStore } from "@/state/friendRequest-list";
+import { useAddChannel } from "@/customHooks/useAddChannel";
+
+interface FriendListItemProps {
+  friend: User;
+  tab: FriendsTab;
+}
+
+export default function FriendListItem({ friend, tab }: FriendListItemProps) {
+  const { acceptRequest, declineRequest } = useFriendRequestStore();
+  const { addChannel } = useAddChannel();
+  // The Link and the message button navigate on their own, so only add the channel.
+  const handleAddChannel = () => addChannel(friend);
+
+  return (
+    <li className="group relative flex w-full list-none items-center justify-between rounded-md border-t border-gray-800 py-2.5 pl-3 pr-3 text-left text-[15px] text-gray-400 focus-within:bg-gray-800/50 focus-within:text-gray-100 hover:bg-gray-800/50 hover:text-gray-100 active:bg-gray-800/50 active:text-white">
+      <div className="flex items-center gap-3">
+        <Avatar
+          src={friend.avatar}
+          alt={friend.name}
+          className="flex-none"
+          status={
+            tab.key === FriendsTabEnum.Pending ? undefined : friend.status
+          }
+        />
+        <div className="flex-1 leading-4">
+          <div className="flex items-center gap-1.5 text-sm text-gray-200">
+            {tab.key === FriendsTabEnum.Pending ? (
+              <span className="font-semibold">{friend.name}</span>
+            ) : (
+              <Link
+                href={`/channels/${friend.id}`}
+                onClick={handleAddChannel}
+                className="font-semibold after:absolute after:inset-0 focus-visible:outline-none"
+              >
+                {friend.name}
+              </Link>
+            )}
+            <span className="hidden text-xs text-gray-400 group-hover:block">
+              {friend.username}
+            </span>
+          </div>
+          <div className="text-[13px] text-gray-300">
+            {tab.key === FriendsTabEnum.Pending
+              ? "Incoming Friend Request"
+              : t(`user.status.${friend.status}`)}
+          </div>
+        </div>
+      </div>
+      <div className="relative z-10 flex items-center gap-2.5">
+        {tab.key === FriendsTabEnum.Pending ? (
+          <>
+            <RoundedButton
+              className="!p-1.5"
+              onClick={() => acceptRequest(friend.id)}
+              aria-label={`Accept ${friend.name}`}
+              tooltipContent="Accept"
+            >
+              <BsCheck2 size={23} />
+            </RoundedButton>
+            <RoundedButton
+              onClick={() => declineRequest(friend.id)}
+              aria-label={`Decline ${friend.name}`}
+              className="!p-1.5"
+              tooltipContent="Decline"
+            >
+              <BsX size={23} />
+            </RoundedButton>
+          </>
+        ) : (
+          <>
+            <RoundedButton
+              href={`/channels/${friend.id}`}
+              onClick={handleAddChannel}
+              aria-label={`Message ${friend.name}`}
+              tooltipContent="Message"
+            >
+              <BsChatLeftFill />
+            </RoundedButton>
+            <RoundedButton tooltipContent="More">
+              <BsThreeDotsVertical />
+            </RoundedButton>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/friend-list/friend-list-skeleton.tsx
+================================================
+import AvatarSkeleton from "@/components/ui/avatar/avatar-skeleton";
+import InputSkeleton from "@/components/ui/input/input-skeleton";
+import TextSkeleton from "@/components/ui/text/text-skeleton";
+import { MOCK_FRIENDS } from "@/lib/utils/mock";
+
+export default function FriendListSkeleton() {
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="animate-pulse px-2 pb-3.5">
+        <InputSkeleton />
+        <div className="mt-6">
+          <TextSkeleton fontSize="xs" length={8} />
+        </div>
+      </div>
+      <div className="flex-1 animate-pulse overflow-y-hidden pb-4">
+        {Array.from({ length: MOCK_FRIENDS }).map((_, i) => (
+          <div
+            key={i}
+            className="group justify-between rounded-md border-t-[1px] border-gray-800 py-2.5 pl-3 pr-2"
+          >
+            <div className="flex items-center gap-3">
+              <AvatarSkeleton />
+              <div className="flex-1 leading-4">
+                <div className="flex items-center gap-1.5 text-sm">
+                  <TextSkeleton fontSize="sm" length={i % 2 ? 14 : 20} />
+                </div>
+                <TextSkeleton
+                  fontSize="xs"
+                  length={i % 2 ? 12 : 18}
+                  className="mt-0.5"
+                />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/friend-list/index.tsx
+================================================
+"use client";
+import React from "react";
+import { Input } from "@/components/ui/input";
+import InputField from "@/components/ui/input/input-field";
+import { List } from "@/components/ui/list";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { User } from "@/lib/entities/user";
+import { BsSearch, BsXLg } from "react-icons/bs";
+import { useFriendsTabStore } from "@/state/friends-tab";
+import FriendListItem from "./friend-list-item";
+import { normalizedCompare } from "@/lib/utils/string";
+import { EmptyBox } from "../empty-box-image";
+import {
+  FriendsTabEnum,
+  FriendsTab,
+  friendsTabsProps,
+} from "@/lib/types/friend-tab-prop";
+import { useFriendStore } from "@/state/friend-list";
+import { useFriendRequestStore } from "@/state/friendRequest-list";
+import clsx from "@/lib/clsx";
+import AddFriend from "./add-friend";
+
+interface ListDataProps {
+  tab: FriendsTab;
+  data: User[];
+}
+const ListData = ({ tab, data }: ListDataProps) => {
+  const [search, setSearch] = React.useState("");
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearch(e.target.value);
+  };
+
+  const filteredList = data.filter((user) => {
+    const isMatchingName = !search || normalizedCompare(user.name, search);
+    return (
+      (tab.status ? tab.status.includes(user.status) : true) && isMatchingName
+    );
+  });
+
+  return (
+    <>
+      {!!data.length && (
+        <div className="px-2 pb-5">
+          <InputField
+            endIcon={
+              <>
+                <BsSearch
+                  className={clsx(
+                    "absolute right-0 transition-all",
+                    search ? "-rotate-90 opacity-0" : "rotate-0 opacity-100",
+                  )}
+                />
+                <button
+                  className={clsx(
+                    "absolute right-0 outline-none transition-all",
+                    search ? "rotate-0 opacity-100" : "rotate-90 opacity-0",
+                  )}
+                  onClick={() => setSearch("")}
+                >
+                  <BsXLg />
+                </button>
+              </>
+            }
+          >
+            <Input
+              placeholder="Search"
+              value={search}
+              onChange={handleSearchChange}
+            />
+          </InputField>
+          <div className="mt-6 text-xs font-semibold uppercase text-gray-400">
+            {tab.title} — {filteredList.length}
+          </div>
+        </div>
+      )}
+      <div className="flex-1 overflow-y-scroll">
+        {!!filteredList.length ? (
+          <List>
+            {filteredList.map((friend) => (
+              <FriendListItem tab={tab} key={friend.id} friend={friend} />
+            ))}
+          </List>
+        ) : (
+          <EmptyBox
+            src={tab.empty.imageSrc}
+            alt={tab.empty.imageAlt}
+            text={
+              search ? "Whooaps! No one found with this name" : tab.empty.text
+            }
+          />
+        )}
+      </div>
+    </>
+  );
+};
+interface FriendListProps {
+  blockedFriends: User[];
+}
+export default function FriendList({ blockedFriends }: FriendListProps) {
+  const { currentTab } = useFriendsTabStore();
+  const { friends } = useFriendStore();
+  const { friendRequest: friendRequests } = useFriendRequestStore();
+
+  if (currentTab === FriendsTabEnum.AddFriend) {
+    return (
+      <div className="flex flex-1 flex-col">
+        <AddFriend />
+      </div>
+    );
+  }
+
+  const tab = friendsTabsProps[currentTab];
+  const isAllOrAvailableTab = [
+    FriendsTabEnum.All,
+    FriendsTabEnum.Available,
+  ].includes(currentTab);
+
+  const data = isAllOrAvailableTab
+    ? friends
+    : currentTab === FriendsTabEnum.Pending
+      ? friendRequests
+      : blockedFriends;
+  return (
+    <div className="flex flex-1 flex-col">
+      <TooltipProvider>
+        <ListData key={currentTab} tab={tab} data={data || []} />
+      </TooltipProvider>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/friends-tab-group/index.tsx
+================================================
+"use client";
+
+import Badge from "@/components/ui/badge";
+import TabGroup from "@/components/ui/tab-group";
+import TabGroupButton from "@/components/ui/tab-group/tab-group-button";
+import { FriendsTabEnum, friendsTabsProps } from "@/lib/types/friend-tab-prop";
+import { useFriendRequestStore } from "@/state/friendRequest-list";
+import { useFriendsTabStore } from "@/state/friends-tab";
+
+export default function FriendsTabGroup() {
+  const { currentTab, setCurrentTab } = useFriendsTabStore();
+  const { friendRequest } = useFriendRequestStore();
+  const PendingBadge = <Badge className="ml-1" count={friendRequest?.length} />;
+  return (
+    <TabGroup>
+      {Object.values(friendsTabsProps).map((item) => (
+        <TabGroupButton
+          active={currentTab === item.key}
+          onClick={() => setCurrentTab(item.key)}
+          key={item.key}
+          className={`${
+            item.key === FriendsTabEnum.AddFriend
+              ? "rounded-lg bg-green-700 px-2 py-0.5 text-sm font-semibold !text-gray-100 hover:bg-green-800"
+              : ""
+          }`}
+        >
+          {item.name || item.title}
+          {item.key === FriendsTabEnum.Pending && PendingBadge}
+        </TabGroupButton>
+      ))}
+    </TabGroup>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/search-modal/index.tsx
+================================================
+"use client";
+
+import {
+  SEARCH_MODAL_EVENT,
+  SearchModalEvent,
+} from "@/lib/events/searchModalEvent";
+import { useEffect, useState } from "react";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+
+export default function SearchModal() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const handleEvent = (event: Event) => {
+      const { detail } = event as SearchModalEvent;
+      setOpen(detail.action === "open");
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "k") {
+        event.preventDefault();
+        setOpen(true);
+      }
+    };
+
+    window.addEventListener(SEARCH_MODAL_EVENT, handleEvent);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener(SEARCH_MODAL_EVENT, handleEvent);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="sr-only">Search</DialogTitle>
+          <Input
+            placeholder="Where you want me to take you?"
+            aria-label="Search for a channel or conversation"
+            size="lg"
+          />
+        </DialogHeader>
+        <div>
+          <div className="text-xs font-semibold text-gray-400">
+            LAST CHANNELS
+          </div>
+          <DialogDescription className="text-gray-500">
+            No recent channels. Start a new search.
+          </DialogDescription>
+        </div>
+        <div className="text-xs text-gray-400">
+          <strong className="text-green-400">HERE&apos;s a TIP:</strong> Write
+          @, #, ! or * in the beginning of your search to limit results.
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/user-info-in-chat/index.tsx
+================================================
+import Avatar from "@/components/ui/avatar";
+import { User } from "@/lib/entities/user";
+import React from "react";
+
+interface UserProfileInfoProps {
+  user: User;
+  handleAddDelete: () => void;
+  isFriend: boolean | undefined;
+  /** Friend/block actions only make sense for people, not servers. */
+  showPersonActions?: boolean;
+}
+export function UserProfileInfo({
+  user,
+  handleAddDelete,
+  isFriend,
+  showPersonActions = true,
+}: UserProfileInfoProps) {
+  return (
+    <div className="flex flex-col ">
+      <Avatar
+        className=" relative left-4 top-4 mb-12 scale-[2]"
+        src={user?.avatar}
+        alt="avatar"
+      />
+      <p className="text-3xl font-bold"> {user?.name}</p>
+      <p className="my-3 text-xl font-semibold"> {user?.username}</p>
+      <span className="text-base text-gray-300">
+        this is the beginning of your story with
+        <span className="ml-1 font-semibold text-gray-200">{user?.name}</span>
+      </span>
+      {showPersonActions ? (
+        <div className="my-4 flex h-fit items-center gap-4 text-[14px]">
+          <p>no shared servers</p>
+          <button
+            onClick={() => {
+              handleAddDelete();
+            }}
+            className={`duration-400 ${
+              isFriend
+                ? "bg-gray-600 hover:bg-gray-500"
+                : "bg-blue-500 hover:bg-blue-600"
+            } rounded px-3 py-0.5 transition-colors ease-in-out `}
+          >
+            {isFriend ? " Delete Friend" : "Add Friend"}
+          </button>
+          <button className="duration-400 rounded bg-gray-600 px-3 py-0.5 transition-colors ease-in-out hover:bg-gray-500">
+            Block
+          </button>
+        </div>
+      ) : (
+        <div className="mb-4" />
+      )}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/index.tsx
+================================================
+"use client";
+import Avatar from "@/components/ui/avatar";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { VoiceStatus } from "@/lib/entities/user";
+import { t } from "@/lib/i18n";
+import { useCurrentUserStore } from "@/state/user";
+import { useState } from "react";
+import VoiceControls from "./voice-status-controls";
+import PopoverContentMain from "./voice-status-popover-content-main";
+
+export default function VoiceStatusFooter() {
+  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>({ mute: true });
+  const { currentUser, setCurrentUser } = useCurrentUserStore();
+
+  return (
+    <>
+      {currentUser ? (
+        <TooltipProvider>
+          <Popover>
+            <div className="flex justify-between gap-1 bg-semibackground px-2 py-1.5">
+              <PopoverTrigger asChild>
+                <button className="flex gap-2 rounded-md py-1 pl-0.5 pr-2 text-left leading-tight hover:bg-white/20">
+                  <Avatar
+                    src={currentUser.avatar}
+                    status={currentUser.status}
+                    alt={currentUser.name}
+                  />
+                  <div>
+                    <div className="text-xs font-semibold">
+                      {currentUser.name}
+                    </div>
+                    <div className="text-[11px] text-gray-300">
+                      {t(`user.status.${currentUser.status}`)}
+                    </div>
+                  </div>
+                </button>
+              </PopoverTrigger>
+              <VoiceControls
+                voiceStatus={voiceStatus}
+                setVoiceStatus={setVoiceStatus}
+              />
+            </div>
+            <PopoverContentMain
+              setCurrentUser={setCurrentUser}
+              currentUser={currentUser}
+            />
+          </Popover>
+        </TooltipProvider>
+      ) : null}
+    </>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/voice-status-button.tsx
+================================================
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import clsx from "@/lib/clsx";
+import { useState } from "react";
+
+type VoiceStatusButton = {
+  icon: React.ReactNode;
+  muted?: boolean;
+  tooltipText: string;
+  onClick?: () => void;
+};
+const VoiceStatusButton = ({
+  icon,
+  muted,
+  tooltipText,
+  onClick,
+}: VoiceStatusButton) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Tooltip open={open}>
+      <TooltipTrigger
+        asChild
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+      >
+        <button
+          onClick={onClick}
+          className={clsx(
+            "group relative flex h-8 w-8 items-center justify-center rounded-md hover:bg-gray-700",
+            "text-gray-300 hover:text-gray-200",
+          )}
+        >
+          {icon}
+          {muted && (
+            <div className="absolute h-3/4 w-[5px] rotate-45 rounded-sm border-[2px] border-semibackground bg-red-500 group-hover:border-gray-700"></div>
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="text-xs font-normal text-gray-200">
+        {tooltipText}
+      </TooltipContent>
+    </Tooltip>
+  );
+};
+
+export default VoiceStatusButton;
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/voice-status-controls.tsx
+================================================
+import React from "react";
+import VoiceStatusButton from "./voice-status-button";
+import { BsGearFill, BsHeadphones, BsMicFill } from "react-icons/bs";
+
+interface VoiceControlsProps {
+  voiceStatus: {
+    mute?: boolean;
+    deaf?: boolean;
+  };
+  setVoiceStatus: (
+    statusUpdater: (prev: { mute?: boolean; deaf?: boolean }) => {
+      mute?: boolean;
+      deaf?: boolean;
+    },
+  ) => void;
+}
+function VoiceControls({ voiceStatus, setVoiceStatus }: VoiceControlsProps) {
+  return (
+    <div className="flex items-center">
+      <VoiceStatusButton
+        muted={voiceStatus.mute || voiceStatus.deaf}
+        tooltipText={voiceStatus.mute || voiceStatus.deaf ? "Unmute" : "Mute"}
+        onClick={() =>
+          setVoiceStatus((prev) => ({
+            ...prev,
+            deaf: false,
+            mute: !prev?.mute,
+          }))
+        }
+        icon={<BsMicFill fontSize={18} />}
+      />
+      <VoiceStatusButton
+        muted={voiceStatus.deaf}
+        tooltipText={voiceStatus.deaf ? "Undeaf" : "Deaf"}
+        onClick={() =>
+          setVoiceStatus((prev: { mute?: boolean; deaf?: boolean }) => ({
+            ...prev,
+            deaf: !prev.deaf,
+          }))
+        }
+        icon={<BsHeadphones fontSize={20} />}
+      />
+      <VoiceStatusButton
+        tooltipText="Settings"
+        icon={<BsGearFill fontSize={18} />}
+      />
+    </div>
+  );
+}
+
+export default VoiceControls;
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/voice-status-dialog-content-main.tsx
+================================================
+import StatusBadge from "@/components/ui/badge/status-badge";
+import Button from "@/components/ui/button/button";
+import {
+  Dialog,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogContent,
+} from "@/components/ui/dialog";
+import Divider from "@/components/ui/divider";
+import { Input } from "@/components/ui/input";
+import InputField from "@/components/ui/input/input-field";
+import { ListItem } from "@/components/ui/list";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import clsx from "@/lib/clsx";
+import { Time } from "@/lib/entities/time";
+import { CustomStatus, User, StaticUserStatuses } from "@/lib/entities/user";
+import {
+  getActiveCustomStatus,
+  updateCustomStatus,
+} from "@/lib/utils/custom-status";
+import React from "react";
+import { BsXLg } from "react-icons/bs";
+import { FaRegSmileBeam } from "react-icons/fa";
+
+interface DialogContentMainProps {
+  currentUser: User;
+  statuses: { value: StaticUserStatuses }[];
+  handleSubmit: (
+    status: StaticUserStatuses,
+    customStatus: CustomStatus | null,
+  ) => void;
+}
+
+const getInitialFormData = (user: User) => {
+  const customStatus = getActiveCustomStatus(user.customStatus);
+  return {
+    statusValue: customStatus?.text ?? "",
+    cleanStatus: customStatus?.clearAfter ?? Time.Today,
+    status: user.status,
+  };
+};
+
+function DialogContentMain({
+  currentUser,
+  statuses,
+  handleSubmit,
+}: DialogContentMainProps) {
+  const [open, setOpen] = React.useState(false);
+  const statusInputId = React.useId();
+  const [formData, setFormData] = React.useState(() =>
+    getInitialFormData(currentUser),
+  );
+
+  const handleStatusTextChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, statusValue: value }));
+  };
+
+  const timeMappings = [
+    { value: Time.Today, text: "Today" },
+    { value: Time.FourHours, text: "4 hours" },
+    { value: Time.OneHour, text: "1 hour" },
+    { value: Time.ThirtyMinutes, text: "30 min" },
+    { value: Time.DoNotClean, text: "do not clean" },
+  ];
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (isOpen) {
+          setFormData(getInitialFormData(currentUser));
+        }
+        setOpen(isOpen);
+      }}
+    >
+      <DialogTrigger asChild>
+        <ListItem className="mb-2 flex  items-center  !rounded !py-1 active:!bg-primary">
+          <FaRegSmileBeam />
+          <p className="ml-2">set your own status</p>
+        </ListItem>
+      </DialogTrigger>
+      <DialogContent className=" !rounded text-gray-300">
+        <DialogHeader className="text-[12px] font-bold">
+          <DialogTitle className="text-center text-lg font-bold text-white">
+            Set your individual status
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Set a custom status message, choose when it clears and pick your
+            online status.
+          </DialogDescription>
+          <label htmlFor={statusInputId}>
+            HOW ARE YOU, {currentUser.username?.toLocaleUpperCase()}?
+          </label>
+          <InputField>
+            <Input
+              id={statusInputId}
+              value={formData.statusValue}
+              onChange={(e) => {
+                handleStatusTextChange(e.target.value);
+              }}
+              className="!rounded font-thin"
+              placeholder="reinforcements arrived"
+            />
+            <button
+              type="button"
+              aria-label="Clear custom status"
+              className={clsx(
+                "absolute  right-4 top-1/2 -translate-y-1/2 outline-none transition-all",
+                formData.statusValue
+                  ? "rotate-0 opacity-100"
+                  : "rotate-90 opacity-0",
+              )}
+              onClick={() => handleStatusTextChange("")}
+            >
+              <BsXLg />
+            </button>
+          </InputField>
+        </DialogHeader>
+        <div className="text-sm">
+          <p className="mb-2 text-[12px] font-bold">CLEAN AFTER</p>
+          <Select
+            value={formData.cleanStatus}
+            onValueChange={(value) => {
+              const selected = timeMappings.find(
+                (time) => time.value === value,
+              );
+              if (selected)
+                setFormData((prev) => ({
+                  ...prev,
+                  cleanStatus: selected.value,
+                }));
+            }}
+          >
+            <SelectTrigger className="w-full !border-none">
+              <SelectValue placeholder="Today" />
+            </SelectTrigger>
+            <SelectContent>
+              {timeMappings.map((time, index) => (
+                <SelectItem key={index} value={time.value}>
+                  {time.text}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Divider className="my-4 h-[1px] w-full" />
+          <p className="mb-2 text-[12px] font-bold">STATUS</p>
+          <Select
+            value={formData.status}
+            onValueChange={(value) => {
+              const selected = statuses.find(
+                (status) => status.value === value,
+              );
+              if (selected)
+                setFormData((prev) => ({ ...prev, status: selected.value }));
+            }}
+          >
+            <SelectTrigger className="w-full !border-none">
+              <SelectValue placeholder={currentUser.status} />
+            </SelectTrigger>
+            <SelectContent>
+              {statuses.map((status, index) => (
+                <SelectItem className="group" value={status.value} key={index}>
+                  <div className=" flex items-center">
+                    <StatusBadge
+                      customBackgroundColor="bg-midground group-hover:!bg-foreground "
+                      className="relative h-[9px] w-[9px] !border-none group-hover:!bg-white"
+                      status={status.value}
+                    />
+                    <p className="ml-2">
+                      {status.value.charAt(0).toUpperCase() +
+                        status.value.slice(1)}
+                    </p>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className=" flex w-full justify-end">
+            <Button onClick={() => setOpen(false)} className="mr-2" bg={false}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setOpen(false);
+                handleSubmit(
+                  formData.status,
+                  updateCustomStatus(
+                    currentUser.customStatus,
+                    formData.statusValue,
+                    formData.cleanStatus,
+                  ),
+                );
+              }}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default DialogContentMain;
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/voice-status-footer-skeleton.tsx
+================================================
+export default function VoiceStatusFooterSkeleton() {
+  return (
+    <div
+      style={{ height: 52 }}
+      className="flex justify-between gap-1 bg-semibackground px-2 py-1.5"
+    ></div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/voice-status-popover-content-main.tsx
+================================================
+import Avatar from "@/components/ui/avatar";
+import StatusBadge from "@/components/ui/badge/status-badge";
+import Divider from "@/components/ui/divider";
+import { ListItem } from "@/components/ui/list";
+import { PopoverContent } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import Image from "next/image";
+import React from "react";
+import { AiOutlineRight } from "react-icons/ai";
+import { CustomStatus, StaticUserStatuses, User } from "@/lib/entities/user";
+import { getActiveCustomStatus } from "@/lib/utils/custom-status";
+import UserStatus from "./voice-status-user-status";
+import DialogContentMain from "./voice-status-dialog-content-main";
+import PopoverContentSub from "./voice-status-popover-content-sub";
+interface PopoverContentMainProps {
+  currentUser: User;
+  setCurrentUser: (user: User | null) => void;
+}
+
+function PopoverContentMain({
+  currentUser,
+  setCurrentUser,
+}: PopoverContentMainProps) {
+  const [hoverPopover, setHoverPopover] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+  const statuses = Object.values(StaticUserStatuses)
+    .slice(0, 4)
+    .map((status) => ({
+      value: status,
+    }));
+
+  // customStatus: undefined keeps the current one, null clears it.
+  const handleSubmit = (
+    status: StaticUserStatuses,
+    customStatus?: CustomStatus | null,
+  ) => {
+    const updatedUser: User = { ...currentUser, status };
+    if (customStatus !== undefined) updatedUser.customStatus = customStatus;
+    setCurrentUser(updatedUser);
+  };
+  const activeCustomStatus = getActiveCustomStatus(currentUser.customStatus);
+  return (
+    <PopoverContent
+      side="top"
+      className="relative left-20 !w-full border-none bg-gradient-to-b from-semibackground to-background md:min-w-[360px]"
+    >
+      <div className=" h-[60px] w-full rounded-t-md bg-gray-300"></div>
+      <Avatar
+        className="relative -top-4 left-8 scale-[2]  ring-[3px] ring-[#1e1f22]"
+        src={currentUser.avatar}
+        status={currentUser.status}
+        alt={currentUser.name}
+      />
+      <div className="relative mt-6 rounded-lg bg-black p-2">
+        <Image
+          src="/hashtag.png"
+          height={28}
+          width={28}
+          alt="hashtag image"
+          className="absolute -top-12 right-0 h-6 w-6  rounded bg-black  object-cover p-0.5"
+        />
+        <p className="text-lg font-semibold">{currentUser.name}</p>
+        <p className="text-xs">{currentUser.username}</p>
+        {activeCustomStatus && (
+          <p className="mt-1 break-words text-xs text-gray-300">
+            {activeCustomStatus.text}
+          </p>
+        )}
+        <Divider className="mt-2 h-[1px]" />
+        <p className="mt-2 text-xs font-semibold">DISCORD MEMBER SINCE</p>
+        <p className=" py-2 text-xs">3 dec 2019</p>
+        <Divider className="h-[1px]" />
+        <Tooltip open={open} onOpenChange={setOpen}>
+          <TooltipTrigger asChild>
+            <ListItem className="group mt-2 flex items-center justify-between space-x-2 !rounded !py-1 text-gray-200 active:!bg-primary">
+              <div className=" flex items-center justify-center">
+                <StatusBadge
+                  className="relative !border-black group-hover:!border-foreground group-active:!border-primary"
+                  customBackgroundColor="!bg-black group-hover:!bg-foreground group-active:!bg-primary"
+                  status={currentUser.status}
+                />
+                <p className="ml-2">{currentUser.status}</p>
+              </div>
+              <AiOutlineRight size="10" className="justify-self-end" />
+            </ListItem>
+          </TooltipTrigger>
+          <TooltipContent
+            side="right"
+            className="!relative left-6 !text-sm"
+            sideOffset={0}
+          >
+            <UserStatus
+              setOpen={setOpen}
+              handleSubmit={handleSubmit}
+              statuses={statuses}
+            />
+          </TooltipContent>
+        </Tooltip>
+        <DialogContentMain
+          currentUser={currentUser}
+          handleSubmit={handleSubmit}
+          statuses={statuses}
+        />
+        <Divider className="h-[1px] w-full" />
+        <PopoverContentSub
+          hoverPopover={hoverPopover}
+          setHoverPopover={setHoverPopover}
+          currentUser={currentUser}
+        />
+      </div>
+    </PopoverContent>
+  );
+}
+
+export default PopoverContentMain;
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/voice-status-popover-content-sub.tsx
+================================================
+import Avatar from "@/components/ui/avatar";
+import Button from "@/components/ui/button/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import Divider from "@/components/ui/divider";
+import { ListItem } from "@/components/ui/list";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { User } from "@/lib/entities/user";
+import React from "react";
+import { AiOutlineRight } from "react-icons/ai";
+import { BsFillCheckCircleFill, BsThreeDots } from "react-icons/bs";
+import { HiSwitchVertical } from "react-icons/hi";
+
+interface PopoverContentSubProps {
+  setHoverPopover: (hover: boolean) => void;
+  hoverPopover: boolean;
+  currentUser: User;
+}
+function PopoverContentSub({
+  setHoverPopover,
+  hoverPopover,
+  currentUser,
+}: PopoverContentSubProps) {
+  return (
+    <div
+      onMouseOver={() => {
+        setHoverPopover(true);
+      }}
+      onMouseLeave={() => {
+        setHoverPopover(false);
+      }}
+    >
+      <Popover open={hoverPopover} onOpenChange={setHoverPopover}>
+        <PopoverTrigger asChild>
+          <ListItem className="mt-2 flex items-center  justify-between space-x-2 !rounded !py-1 text-gray-200 active:!bg-primary">
+            <div className="flex items-center justify-center">
+              <HiSwitchVertical />
+              <p className="ml-2">Switch account </p>
+            </div>
+            <AiOutlineRight size="10" className="justify-self-end" />
+          </ListItem>
+        </PopoverTrigger>
+        <PopoverContent
+          side="right"
+          className="!relative left-6 min-w-[160px] max-w-[240px] border-none bg-black !p-1.5  !text-sm"
+          sideOffset={0}
+        >
+          <ListItem className="group items-center justify-between !rounded !py-1 leading-[16px] text-white hover:!bg-primary">
+            <div className="flex items-center">
+              <Avatar
+                size="sm"
+                src={currentUser.avatar}
+                alt={currentUser.name}
+              />
+              <p className="ml-2 text-sm font-thin">{currentUser.username}</p>
+            </div>
+            <BsFillCheckCircleFill
+              size="16"
+              className="text-primary group-hover:text-white"
+            />
+          </ListItem>
+          <Divider className="my-2 h-[1px] w-full" />
+          <Dialog>
+            <DialogTrigger asChild>
+              <ListItem className=" items-center justify-between  !rounded py-3 text-[12px] leading-[16px] text-white hover:!bg-primary">
+                account management
+              </ListItem>
+            </DialogTrigger>
+            <DialogContent className="!gap-1">
+              <DialogHeader className="w-full sm:!text-center">
+                <DialogTitle className="text-xl font-bold">
+                  Account management
+                </DialogTitle>
+              </DialogHeader>
+
+              <div>
+                <DialogDescription className="text-base text-gray-300">
+                  Switch accounts, log in, log out, go all in.
+                </DialogDescription>
+                <div className=" mt-4 flex items-center justify-between rounded bg-foreground py-2 pl-3 pr-2">
+                  <div className="flex items-center">
+                    <Avatar
+                      size="md"
+                      src={currentUser.avatar}
+                      alt={currentUser.name}
+                    />
+                    <div className="ml-2 flex flex-col text-[14px] font-semibold">
+                      <p>{currentUser.username}</p>
+                      <p className=" text-green-500">Active account</p>
+                    </div>
+                  </div>
+                  <Popover>
+                    <PopoverTrigger aria-label="Account options">
+                      <BsThreeDots className=" text-xl hover:text-gray-200" />
+                    </PopoverTrigger>
+                    <PopoverContent className="!w-24 border-none bg-background !p-1.5">
+                      <ListItem className=" !rounded font-medium leading-[18px] text-red-500 hover:bg-red-500 hover:text-white">
+                        Logout
+                      </ListItem>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                <div className="w-full text-center">
+                  <Button bg={false} className="mx-auto ">
+                    Add Account
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+export default PopoverContentSub;
+
+
+
+================================================
+FILE: src/components/islets/voice-status-footer/voice-status-user-status.tsx
+================================================
+import StatusBadge from "@/components/ui/badge/status-badge";
+import Divider from "@/components/ui/divider";
+import { ListItem } from "@/components/ui/list";
+import React from "react";
+import { StaticUserStatuses } from "@/lib/entities/user";
+interface UserStatusProps {
+  statuses: { value: StaticUserStatuses }[];
+  handleSubmit: (status: StaticUserStatuses) => void;
+  setOpen: (open: boolean) => void;
+}
+
+function UserStatus({ statuses, handleSubmit, setOpen }: UserStatusProps) {
+  return (
+    <div className="leading-[16px]">
+      {statuses.map((status, index) => (
+        <React.Fragment key={status.value}>
+          <ListItem
+            onClick={() => {
+              setOpen(false);
+              handleSubmit(status.value);
+            }}
+            className="group my-1 min-w-[180px] max-w-[380px] flex-col  !items-start !rounded text-gray-300 hover:!bg-primary"
+            key={index}
+          >
+            <div className="flex items-center">
+              <StatusBadge
+                customBackgroundColor="bg-black group-hover:!bg-primary"
+                className="relative h-[9px]  w-[9px] !border-none group-hover:!bg-white"
+                status={status.value}
+              />
+              <p className="ml-2">
+                {status.value.charAt(0).toUpperCase() + status.value.slice(1)}
+              </p>
+            </div>
+            <div className="ml-5 text-[12px]">
+              {status.value === "offline" && (
+                <p>
+                  You won&apos;t appear as available, but you&apos;ll have
+                  access to all Discord features.
+                </p>
+              )}
+              {status.value === "dnd" && (
+                <p>You will not receive desktop notifications.</p>
+              )}
+            </div>
+          </ListItem>
+          <Divider
+            className={`my-2 h-[1px] w-full ${
+              status.value === "online" ? "block" : "hidden"
+            } `}
+          />
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+export default UserStatus;
+
+
+
+================================================
+FILE: src/components/layout/common-layout.tsx
+================================================
+import SideMenuSkeleton from "./sidemenu/side-menu-skeleton";
+import SideMenu from "./sidemenu";
+import SearchModal from "../islets/search-modal";
+import DemoLoadingGate from "../islets/demo-loading-gate";
+
+export default function CommonLayout() {
+  return (
+    <>
+      <DemoLoadingGate fallback={<SideMenuSkeleton />}>
+        <SideMenu />
+      </DemoLoadingGate>
+      <SearchModal />
+    </>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/demo-banner.tsx
+================================================
+export default function DemoBanner() {
+  return (
+    <div
+      role="note"
+      className="fixed inset-x-0 top-0 z-[60] flex h-demo-banner items-center justify-center gap-1 truncate bg-primary px-4 text-xs font-semibold text-white"
+    >
+      <span className="hidden sm:inline">
+        Rediscord is an unofficial Discord UI demo with fictional data. Not
+        affiliated with or endorsed by Discord Inc.
+      </span>
+      <span className="sm:hidden">
+        Unofficial UI demo. Not affiliated with Discord.
+      </span>
+      <a
+        href="https://github.com/igorm84/rediscord"
+        target="_blank"
+        rel="noreferrer"
+        className="underline hover:text-gray-200"
+      >
+        Source code
+      </a>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/header/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+// Static class names so Tailwind can detect them at build time.
+const horizontalPaddingClasses = {
+  "2": "px-2",
+  "4": "px-4",
+} as const;
+
+interface HeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Horizontal padding (Tailwind `px-*` step), despite the prop name. */
+  verticalPadding?: keyof typeof horizontalPaddingClasses;
+}
+
+export default function Header({
+  verticalPadding = "4",
+  className,
+  ...props
+}: HeaderProps) {
+  return (
+    <div
+      className={clsx(
+        horizontalPaddingClasses[verticalPadding],
+        "flex h-12 items-center shadow-md",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/page/index.tsx
+================================================
+import PageContent from "./page-content";
+import PageHeader from "./page-header";
+import PageHeaderSkeleton from "./page-header-skeleton";
+
+const Page = ({ children }: React.PropsWithChildren) => {
+  return (
+    <div className="absolute bottom-0 left-[310px] right-0 top-demo-banner flex flex-col bg-foreground shadow-lg shadow-background/5">
+      {children}
+    </div>
+  );
+};
+export { Page, PageHeader, PageHeaderSkeleton, PageContent };
+
+
+
+================================================
+FILE: src/components/layout/page/page-content.tsx
+================================================
+import clsx from "@/lib/clsx";
+
+interface PageContentProps extends React.HTMLAttributes<HTMLDivElement> {
+  padding?: "none" | "md" | "lg";
+}
+export default function PageContent({
+  padding = "md",
+  className,
+  children,
+  ...props
+}: PageContentProps) {
+  return (
+    <div
+      className={clsx(
+        "flex flex-1 lg:overflow-hidden",
+        padding === "md" && "px-6 pt-4",
+        padding === "lg" && "px-8 pt-6",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/page/page-header-skeleton.tsx
+================================================
+import TextSkeleton from "@/components/ui/text/text-skeleton";
+import Header from "../header";
+import AvatarSkeleton from "@/components/ui/avatar/avatar-skeleton";
+import clsx from "@/lib/clsx";
+
+// Static class names so Tailwind can detect them at build time.
+const gapClasses = {
+  "2": "gap-2",
+  "4": "gap-4",
+} as const;
+
+interface PageHeaderSkeletonProps {
+  gap?: keyof typeof gapClasses;
+  boxSkeletonType?: "icon" | "avatar";
+}
+export default function PageHeaderSkeleton({
+  gap = "2",
+  boxSkeletonType = "icon",
+}: PageHeaderSkeletonProps) {
+  return (
+    <Header className="flex-none justify-between">
+      <div className={clsx("flex animate-pulse items-center", gapClasses[gap])}>
+        {boxSkeletonType === "icon" ? (
+          <div className="h-5 w-5 rounded-full bg-gray-800" />
+        ) : (
+          <AvatarSkeleton />
+        )}
+        <TextSkeleton fontSize="sm" length={7} />
+      </div>
+    </Header>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/page/page-header.tsx
+================================================
+"use client";
+import { BsChatRightFill, BsGithub, BsInboxFill } from "react-icons/bs";
+import { BiSolidPhoneCall } from "react-icons/bi";
+import Header from "../header";
+import Divider from "@/components/ui/divider";
+import React from "react";
+import clsx from "@/lib/clsx";
+import HybridButton, {
+  HybridButtonProps,
+  HybridButtonRef,
+} from "@/components/ui/hybrid/hybrid-button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  Popover,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+
+import { User } from "@/lib/entities/user";
+import DMChannelPopover from "@/components/islets/dm-channel-list/dm-channel-popover";
+
+type PageHeaderButtonProps = HybridButtonProps;
+
+const PageHeaderButton = React.forwardRef<
+  HybridButtonRef,
+  PageHeaderButtonProps
+>(({ children, className, ...props }, ref) => (
+  <HybridButton
+    ref={ref}
+    className={clsx("text-gray-300 hover:text-gray-200", className)}
+    {...props}
+  >
+    {children}
+  </HybridButton>
+));
+PageHeaderButton.displayName = "PageHeadeButton";
+
+const headerIcons = [
+  {
+    icon: <BiSolidPhoneCall size={20} />,
+    tooltip: "Start a voice call",
+    href: "",
+  },
+  {
+    icon: <BsChatRightFill size={18} />,
+    tooltip: "Create private message",
+    href: "",
+  },
+  { icon: <BsInboxFill size={20} />, tooltip: "Inbox", href: "" },
+  {
+    icon: <BsGithub size={20} />,
+    href: "https://github.com/igorm84/rediscord",
+    tooltip: "Author github",
+  },
+];
+
+interface PageHeaderProps {
+  children: React.ReactNode;
+  user?: User;
+  handleAudioVideoCall?: () => void;
+  showAudioVideoCall?: boolean;
+}
+export default function PageHeader({
+  children,
+  user,
+  handleAudioVideoCall,
+  showAudioVideoCall,
+}: PageHeaderProps) {
+    const [open, setOpen] = React.useState(false);
+
+
+  return (
+    <Header
+      className={`flex-none justify-between ${
+        showAudioVideoCall ? "bg-[#000000]" : ""
+      } transition-colors duration-200 ease-in-out `}
+    >
+      {children}
+
+      <div className="flex items-center gap-6">
+        <TooltipProvider>
+          <Popover open={open} onOpenChange={setOpen}>
+            {headerIcons.map((icon, index) => {
+              if (index === 0 && !user) {
+                return null;
+              }
+              const messageIconIndex = index === 1;
+              const sharedProps = {
+                className: messageIconIndex ? "hidden md:block" : undefined,
+                "aria-label": icon.tooltip,
+              };
+              const button = icon.href ? (
+                <PageHeaderButton href={icon.href} {...sharedProps}>
+                  {icon.icon}
+                </PageHeaderButton>
+              ) : (
+                <PageHeaderButton
+                  type="button"
+                  onClick={index === 0 ? handleAudioVideoCall : undefined}
+                  {...sharedProps}
+                >
+                  {icon.icon}
+                </PageHeaderButton>
+              );
+              return (
+                <Tooltip key={index}>
+                  {/* Only the "new message" icon opens the friends popover. */}
+                  <TooltipTrigger asChild>
+                    {messageIconIndex ? (
+                      <PopoverTrigger asChild>{button}</PopoverTrigger>
+                    ) : (
+                      button
+                    )}
+                  </TooltipTrigger>
+                  {messageIconIndex && (
+                    <Divider
+                      className={`${
+                        messageIconIndex ? "hidden md:block" : null
+                      }`}
+                      vertical
+                    />
+                  )}
+                  <TooltipContent
+                    side="bottom"
+                    className="z-[51] !text-sm"
+                    sideOffset={0}
+                  >
+                    {icon.tooltip}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
+            <DMChannelPopover setOpen={setOpen} position="right-20" />
+          </Popover>
+        </TooltipProvider>
+      </div>
+    </Header>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/sidebar/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+export default function Sidebar({
+  children,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={clsx(
+        "fixed bottom-0 left-[70px] top-demo-banner z-10 w-60 bg-midground",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/sidemenu/index.tsx
+================================================
+import { ListedServer } from "@/lib/entities/server";
+import SideMenuTrack from "./side-menu-track";
+import SideMenuWrapper from "./side-menu-wrapper";
+import { PREVIEW_SERVERS } from "@/lib/utils/mock";
+
+export const getData = (): { servers: ListedServer[] } => {
+  const servers: ListedServer[] = PREVIEW_SERVERS;
+  return { servers };
+};
+
+export default function SideMenu() {
+  const { servers } = getData();
+  return (
+    <SideMenuWrapper>
+      <SideMenuTrack servers={servers} />
+    </SideMenuWrapper>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/sidemenu/side-menu-item.tsx
+================================================
+"use client";
+import BorderedBadge from "@/components/ui/badge/bordered-badge";
+import { clsx } from "@/lib/utils";
+import Image from "next/image";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import Link from "next/link";
+import React from "react";
+
+type SideMenuItemProps = {
+  isActive?: boolean;
+  tooltipContent?: React.ReactNode;
+  notificationCount?: number;
+  image?: {
+    url: string;
+    alt: string;
+  };
+} & React.ComponentPropsWithoutRef<typeof Link>;
+
+const SideTip = ({ isActive }: { isActive?: boolean }) => (
+  <div
+    className={clsx(
+      "absolute -left-4 w-[9px] rounded-lg bg-white",
+      "transition-all group-hover:scale-100",
+      isActive ? "bottom-1 top-1" : "top-1/2 -mt-3 h-6 scale-0",
+    )}
+  ></div>
+);
+
+export default function SideMenuItem({
+  isActive,
+  tooltipContent,
+  notificationCount,
+  image,
+  children,
+  className,
+  ...props
+}: SideMenuItemProps) {
+  const roundClasses = isActive
+    ? "rounded-[15px]"
+    : "rounded-[100%] hover:rounded-[15px]";
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          className={clsx(
+            "group relative block h-12 w-12 bg-foreground bg-cover transition-all hover:shadow-xl",
+            "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+            "focus-visible:ring-offset-background active:translate-y-[1px]",
+            roundClasses,
+            className,
+          )}
+          {...props}
+        >
+          <SideTip isActive={isActive} />
+          <BorderedBadge
+            className="pointer-events-none z-10"
+            count={notificationCount}
+          />
+          {image && (
+            <Image
+              src={image.url}
+              alt={image.alt}
+              width={48}
+              height={48}
+              unoptimized
+              loading="lazy"
+              className={clsx("absolute inset-0 transition-all", roundClasses)}
+            />
+          )}
+          {children}
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="right" sideOffset={15} className="text-sm">
+        {tooltipContent}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/sidemenu/side-menu-skeleton.tsx
+================================================
+import Divider from "@/components/ui/divider";
+import SideMenuWrapper from "./side-menu-wrapper";
+import { clsx } from "@/lib/utils";
+import { BsDiscord } from "react-icons/bs";
+import { MOCK_SERVERS } from "@/lib/utils/mock";
+
+interface SideMenuItemSkeletonProps
+  extends React.HTMLAttributes<HTMLAnchorElement> {
+  isActive?: boolean;
+}
+const SideMenuItemSkeleton = ({
+  isActive,
+  className,
+  ...props
+}: SideMenuItemSkeletonProps) => (
+  <a
+    href="#"
+    className={clsx(
+      "relative block h-12 w-12 bg-foreground bg-cover transition-all",
+      "group hover:shadow-xl focus:outline-none",
+      isActive ? "rounded-[15px]" : "rounded-[100%]",
+      className,
+    )}
+    {...props}
+  />
+);
+export default function SideMenuSkeleton() {
+  return (
+    <SideMenuWrapper>
+      <SideMenuItemSkeleton
+        isActive
+        className="mx-auto mb-2 flex items-center justify-center bg-primary text-white"
+      >
+        <BsDiscord fontSize={26} />
+      </SideMenuItemSkeleton>
+      <Divider className="w-8" />
+      <div className="animate-pulse">
+        {Array.from({ length: MOCK_SERVERS }, (_, i) => (
+          <SideMenuItemSkeleton key={i} className="mx-auto my-2" />
+        ))}
+      </div>
+    </SideMenuWrapper>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/sidemenu/side-menu-track.tsx
+================================================
+"use client";
+import React from "react";
+import { usePathname } from "next/navigation";
+import { ListedServer } from "@/lib/entities/server";
+import SideMenuItem from "./side-menu-item";
+import { clsx } from "@/lib/utils";
+import { BsDiscord } from "react-icons/bs";
+import { TooltipProvider } from "@radix-ui/react-tooltip";
+import Divider from "@/components/ui/divider";
+import {
+  DIRECT_MESSAGES_ID,
+  getActiveServerId,
+} from "@/lib/navigation/active-server";
+
+type SideMenuTrackProps = {
+  servers: ListedServer[];
+};
+
+type ServerMenuItemProps = {
+  server: ListedServer;
+  isActive: boolean;
+} & React.ComponentProps<typeof SideMenuItem>;
+
+const ServerMenuItem = ({
+  server,
+  isActive,
+  ...props
+}: Omit<ServerMenuItemProps, "tooltipContent">) => {
+  return (
+    <SideMenuItem
+      isActive={isActive}
+      notificationCount={server.messages}
+      tooltipContent={<div className="font-semibold">{server.name}</div>}
+      className="mx-auto my-2"
+      image={{
+        url: server.photo,
+        alt: server.name,
+      }}
+      {...props}
+    />
+  );
+};
+
+export default function SideMenuTrack({ servers }: SideMenuTrackProps) {
+  // Derived from the URL so it stays correct after back/forward navigation,
+  // direct links and links opened from elsewhere in the app.
+  const active = getActiveServerId(usePathname(), servers);
+
+  return (
+    <>
+      <TooltipProvider>
+        {/*
+          Direct messages side menu button
+        */}
+        <SideMenuItem
+          href="/channels/me"
+          tooltipContent={<div className="font-semibold">Direct messages</div>}
+          notificationCount={432}
+          className={clsx(
+            "mx-auto mb-2 flex items-center justify-center bg-foreground",
+            active === DIRECT_MESSAGES_ID
+              ? "bg-primary text-white"
+              : "text-gray-300",
+          )}
+          isActive={active === DIRECT_MESSAGES_ID}
+        >
+          <BsDiscord fontSize={26} />
+        </SideMenuItem>
+
+        <Divider className="w-8" />
+
+        {/*
+          List of servers
+        */}
+        {servers?.map((server) => (
+          <ServerMenuItem
+            href={`/channels/${server.id}`}
+            key={server.id}
+            server={server}
+            isActive={active === server.id}
+          />
+        ))}
+      </TooltipProvider>
+    </>
+  );
+}
+
+
+
+================================================
+FILE: src/components/layout/sidemenu/side-menu-wrapper.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+export default function SideMenuWrapper({
+  children,
+  className,
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={clsx(
+        "hidden-scrollbar fixed bottom-0 top-demo-banner z-50 w-[70px] gap-3 overflow-y-auto pt-3",
+        "bg-gradient-to-b from-semibackground to-background",
+        className,
+      )}
+    >
+      <div className="pointer-events-none fixed bottom-0 z-10 h-32 w-[70px] bg-gradient-to-b from-transparent to-black/20"></div>
+      {children}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/audio-video-calls/index.tsx
+================================================
+import { User } from "@/lib/entities/user";
+
+interface AudioVideoCallProps {
+  /** @deprecated Ignored. Kept optional until dm-channel stops passing it. */
+  user?: User;
+  /** @deprecated Ignored. Kept optional until dm-channel stops passing it. */
+  currentUser?: User | null;
+  handleVideoCallEnd: () => void;
+}
+export default function AudioVideoCall({
+  handleVideoCallEnd,
+}: AudioVideoCallProps) {
+  return (
+    <div className="ml-24 p-4 text-sm text-gray-300">
+      Video calls are disabled in this public preview.
+      <button
+        className="ml-4 text-primary hover:text-white"
+        onClick={handleVideoCallEnd}
+      >
+        Close
+      </button>
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/avatar/avatar-skeleton.tsx
+================================================
+import clsx from "@/lib/clsx";
+import StatusBadge from "../badge/status-badge";
+interface AvatarSkeletonProps {
+  size?: "sm" | "md" | "lg";
+}
+
+export default function AvatarSkeleton({ size = "md" }: AvatarSkeletonProps) {
+  return (
+    <div
+      className={clsx(
+        "relative animate-pulse rounded-full bg-gray-700/50",
+        size === "sm" && "h-6 w-6",
+        size === "md" && "h-8 w-8",
+        size === "lg" && "h-12 w-12",
+      )}
+    >
+      <StatusBadge
+        className="absolute -bottom-1 -right-1"
+        status={"skeleton"}
+      />
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/avatar/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+import { StaticUserStatuses } from "@/lib/entities/user";
+import Image from "next/image";
+import { BsDiscord } from "react-icons/bs";
+import StatusBadge from "@/components/ui/badge/status-badge";
+
+interface AvatarProps {
+  status?: StaticUserStatuses;
+  size?: "sm" | "md" | "lg";
+  src?: string | null;
+  alt: string;
+  className?: string;
+}
+
+export default function Avatar({
+  status,
+  size = "md",
+  src,
+  alt,
+  className,
+}: AvatarProps) {
+  return (
+    <div
+      className={clsx(
+        "relative flex h-8 w-8 items-center justify-center rounded-full text-white",
+        size === "sm" && "h-6 w-6",
+        size === "md" && "h-8 w-8",
+        size === "lg" && "h-12 w-12",
+        src ? "bg-white/5" : "bg-orange-400",
+        className,
+      )}
+    >
+      {src ? (
+        <Image
+          className={"rounded-full"}
+          unoptimized
+          loading="lazy"
+          src={src}
+          width={32}
+          height={32}
+          alt={alt}
+        />
+      ) : (
+        <BsDiscord fontSize={18} />
+      )}
+      {status && (
+        <StatusBadge className="absolute -bottom-1 -right-1" status={status} />
+      )}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/badge/bordered-badge.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+type BorderedBadgeProps = {
+  count?: number;
+} & React.HTMLAttributes<HTMLDivElement>;
+
+export default function BorderedBadge({
+  count,
+  className,
+  ...props
+}: BorderedBadgeProps) {
+  return (
+    <div
+      className={clsx(
+        "middle absolute -bottom-1 -right-1 align-bottom transition-all",
+        "min-w-[25px] text-center",
+        "rounded-full px-[4px] py-[0px] text-[11px] font-bold",
+        "border-4 border-background bg-red-500 text-white",
+        count ? "scale-100 opacity-100" : "scale-0 opacity-0",
+        className,
+      )}
+      {...props}
+    >
+      {count && (count > 99 ? "99+" : count)}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/badge/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+type BadgeProps = { count?: number } & React.HTMLAttributes<HTMLDivElement>;
+
+export default function Badge({ count, className, ...props }: BadgeProps) {
+  return (
+    <span
+      className={clsx(
+        "rounded-full bg-red-500 px-1 text-[11px] font-bold text-white transition-all",
+        count ? "scale-100 opacity-100" : "hidden scale-0 opacity-0",
+        className,
+      )}
+      {...props}
+    >
+      {count && (count > 99 ? "99+" : count)}
+    </span>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/badge/status-badge.tsx
+================================================
+import { clsx } from "@/lib/utils";
+import { StaticUserStatuses, UserStatuses } from "@/lib/entities/user";
+import { MdPhoneAndroid } from "react-icons/md";
+
+interface StatusBadgeProps extends React.HTMLAttributes<HTMLDivElement> {
+  status: UserStatuses | "skeleton";
+  customBackgroundColor?: string;
+}
+
+export default function StatusBadge({
+  status,
+  className,
+  customBackgroundColor = "bg-midground",
+  ...props
+}: StatusBadgeProps) {
+  return (
+    <div
+      className={clsx(
+        "flex items-center justify-center rounded-full border-[3px]",
+        status === StaticUserStatuses.Online && "bg-green-600",
+        status === StaticUserStatuses.Offline && "bg-gray-500",
+        status === StaticUserStatuses.DND && "bg-red-600",
+        status === StaticUserStatuses.Idle && "bg-yellow-600",
+        status === "skeleton"
+          ? "border-gray-900 bg-gray-900"
+          : "border-midground",
+        status !== StaticUserStatuses.Mobile && "h-[15px] w-[15px]",
+        status === StaticUserStatuses.Mobile &&
+          "h-[18px] w-3.5 rounded-sm bg-midground text-green-600",
+        className,
+      )}
+      {...props}
+    >
+      {status === StaticUserStatuses.Offline && (
+        <div className="h-1.5 w-1.5 rounded-full bg-midground"></div>
+      )}
+      {status === StaticUserStatuses.DND && (
+        <div className="h-0.5 w-1.5 rounded-sm bg-midground"></div>
+      )}
+      {status === StaticUserStatuses.Idle && (
+        <div
+          className={`absolute -left-0.5 -top-0.5 h-2 w-2 rounded-full ${customBackgroundColor} `}
+        ></div>
+      )}
+      {status === StaticUserStatuses.Mobile && (
+        <MdPhoneAndroid fontSize={15} className="flex-none" />
+      )}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/button/button.tsx
+================================================
+import clsx from "@/lib/clsx";
+import React, { ButtonHTMLAttributes, forwardRef } from "react";
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  children: React.ReactNode;
+  bg?: true | false;
+}
+
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ children, className, bg = true, ...props }, ref) => {
+    return (
+      <button
+        className={clsx(
+          bg ? "rounded bg-primary hover:bg-[#4751be]" : "hover:underline",
+          " my-4 px-4 py-2.5",
+          "text-white",
+          className,
+        )}
+        {...props}
+        ref={ref}
+      >
+        {children}
+      </button>
+    );
+  },
+);
+Button.displayName = "Button";
+export default Button;
+
+
+
+================================================
+FILE: src/components/ui/button/rounded-button.tsx
+================================================
+"use client";
+
+import clsx from "@/lib/clsx";
+import HybridButton, { HybridButtonProps } from "../hybrid/hybrid-button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
+
+type RoundedButtonProps = HybridButtonProps & {
+  tooltipContent?: React.ReactNode;
+};
+
+export default function RoundedButton({
+  className,
+  tooltipContent,
+  ...props
+}: RoundedButtonProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <HybridButton
+          className={clsx(
+            "rounded-full bg-midground p-2.5 hover:bg-background",
+            "text-gray-400 hover:text-gray-100",
+            className,
+          )}
+          {...props}
+        />
+      </TooltipTrigger>
+      <TooltipContent className="text-xs">{tooltipContent}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/dialog/index.tsx
+================================================
+"use client";
+
+import * as React from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { clsx } from "@/lib/utils";
+import { BsX } from "react-icons/bs";
+
+const Dialog = DialogPrimitive.Root;
+
+const DialogTrigger = DialogPrimitive.Trigger;
+
+const DialogPortal = (props: DialogPrimitive.DialogPortalProps) => (
+  <DialogPrimitive.Portal {...props} />
+);
+DialogPortal.displayName = DialogPrimitive.Portal.displayName;
+
+const DialogOverlay = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Overlay>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
+>(({ className, ...props }, ref) => (
+  <DialogPrimitive.Overlay
+    ref={ref}
+    className={clsx(
+      "fixed inset-0 z-50 bg-black/80 backdrop-blur-sm",
+      className,
+    )}
+    {...props}
+  />
+));
+DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
+
+type DialogContentProps = React.ComponentPropsWithoutRef<
+  typeof DialogPrimitive.Content
+> & {
+  showClose?: boolean;
+};
+const DialogContent = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Content>,
+  DialogContentProps
+>(({ className, children, showClose, ...props }, ref) => (
+  <DialogPortal>
+    <DialogOverlay />
+    <DialogPrimitive.Content
+      ref={ref}
+      className={clsx(
+        "data-[state=open]:animate-in data-[state=closed]:animate-out",
+        "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95",
+        "data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2",
+        "data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2",
+        "data-[state=open]:slide-in-from-top-[48%]",
+        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4",
+        "bg-midground p-6 shadow-lg duration-200 sm:rounded-lg md:w-full",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      {showClose && (
+        <DialogPrimitive.Close className="data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none">
+          <BsX className="h-4 w-4" />
+          <span className="sr-only">Close</span>
+        </DialogPrimitive.Close>
+      )}
+    </DialogPrimitive.Content>
+  </DialogPortal>
+));
+DialogContent.displayName = DialogPrimitive.Content.displayName;
+
+const DialogHeader = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div
+    className={clsx(
+      "flex flex-col space-y-1.5 text-center sm:text-left",
+      className,
+    )}
+    {...props}
+  />
+);
+DialogHeader.displayName = "DialogHeader";
+
+const DialogFooter = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div
+    className={clsx(
+      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      className,
+    )}
+    {...props}
+  />
+);
+DialogFooter.displayName = "DialogFooter";
+
+const DialogTitle = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Title>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
+>(({ className, ...props }, ref) => (
+  <DialogPrimitive.Title
+    ref={ref}
+    className={clsx(
+      "text-lg font-semibold leading-none tracking-tight",
+      className,
+    )}
+    {...props}
+  />
+));
+DialogTitle.displayName = DialogPrimitive.Title.displayName;
+
+const DialogDescription = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Description>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+>(({ className, ...props }, ref) => (
+  <DialogPrimitive.Description
+    ref={ref}
+    className={clsx("text-muted-foreground text-sm", className)}
+    {...props}
+  />
+));
+DialogDescription.displayName = DialogPrimitive.Description.displayName;
+
+export {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogFooter,
+  DialogTitle,
+  DialogDescription,
+};
+
+
+
+================================================
+FILE: src/components/ui/divider/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+interface DividerProps extends React.HTMLAttributes<HTMLDivElement> {
+  vertical?: boolean;
+}
+
+export default function Divider({
+  vertical,
+  className,
+  ...props
+}: DividerProps) {
+  return (
+    <div
+      className={clsx(
+        " bg-white/10",
+        vertical ? "h-4 w-0.5" : "mx-auto h-0.5",
+        className,
+      )}
+      {...props}
+    ></div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/hybrid/hybrid-button.tsx
+================================================
+"use client";
+import Link from "next/link";
+import * as React from "react";
+
+export type HybridButtonProps =
+  | React.ComponentPropsWithoutRef<typeof Link>
+  | React.ComponentPropsWithoutRef<"button">;
+
+export type HybridButtonRef = React.ElementRef<typeof Link> &
+  React.ElementRef<"button">;
+
+const HybridButton = React.forwardRef<HybridButtonRef, HybridButtonProps>(
+  ({ children, ...props }, ref) => {
+    if ("href" in props) {
+      return (
+        <Link {...props} passHref ref={ref}>
+          {children}
+        </Link>
+      );
+    } else {
+      return (
+        <button {...props} ref={ref}>
+          {children}
+        </button>
+      );
+    }
+  },
+);
+
+HybridButton.displayName = "HybridButton";
+
+export default HybridButton;
+
+
+
+================================================
+FILE: src/components/ui/input/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+import * as React from "react";
+
+export interface InputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
+  size?: "sm" | "md" | "lg";
+}
+
+const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type, size = "md", onBlur, onKeyUp, ...props }, ref) => {
+    const [showFocusRing, setShowFocusRing] = React.useState(false);
+    return (
+      <input
+        {...props}
+        type={type}
+        // Compose with the caller's handlers instead of letting {...props}
+        // override the focus-ring logic.
+        onBlur={(event) => {
+          setShowFocusRing(false);
+          onBlur?.(event);
+        }}
+        onKeyUp={(event) => {
+          if (event.key === "Tab") {
+            setShowFocusRing(true);
+          }
+          onKeyUp?.(event);
+        }}
+        className={clsx(
+          "placeholder:text-gray-400",
+          "flex w-full rounded-md border-0 bg-background",
+          "file:bg-transparent file:text-sm file:font-medium ",
+          "disabled:cursor-not-allowed disabled:opacity-50",
+          size === "sm" && "px-1.5 py-1.5 text-sm",
+          size === "md" && "px-2.5 py-1.5 text-base",
+          size === "lg" && "px-4 py-5 text-lg",
+          showFocusRing ? "focus:ring-2 focus:ring-primary" : "focus:ring-0",
+          className,
+        )}
+        ref={ref}
+      />
+    );
+  },
+);
+Input.displayName = "Input";
+
+export { Input };
+
+
+
+================================================
+FILE: src/components/ui/input/input-field.tsx
+================================================
+import clsx from "@/lib/clsx";
+
+interface InputFieldProps extends React.HTMLAttributes<HTMLDivElement> {
+  endIcon?: React.ReactNode;
+  startIcon?: React.ReactNode;
+}
+
+export default function InputField({
+  endIcon,
+  startIcon,
+  children,
+  className,
+  ...props
+}: InputFieldProps) {
+  return (
+    <div className={clsx("relative", className)} {...props}>
+      {children}
+      {endIcon && (
+        <div className="absolute inset-y-0 right-2.5 flex items-center text-gray-300">
+          {endIcon}
+        </div>
+      )}
+      {startIcon && (
+        <div className="absolute inset-y-0 left-2.5 flex items-center text-gray-300">
+          {startIcon}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/input/input-skeleton.tsx
+================================================
+import clsx from "@/lib/clsx";
+
+interface InputSkeletonProps {
+  size?: "sm" | "md" | "lg";
+}
+export default function InputSkeleton({ size = "md" }: InputSkeletonProps) {
+  return (
+    <div
+      className={clsx(
+        "w-full select-none rounded-md bg-gray-800/50",
+        size === "sm" && "px-1.5 py-1.5 text-sm",
+        size === "md" && "px-2.5 py-1.5 text-base",
+        size === "lg" && "px-4 py-5 text-lg",
+      )}
+    >
+      &nbsp;
+    </div>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/list/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+import React from "react";
+import HybridButton, {
+  HybridButtonProps,
+  HybridButtonRef,
+} from "../hybrid/hybrid-button";
+
+export type ListProps = React.HTMLAttributes<HTMLUListElement>;
+const List = ({ children, className, ...props }: ListProps) => {
+  return (
+    <ul className={clsx(className)} {...props}>
+      {children}
+    </ul>
+  );
+};
+
+export type ListItemProps = {
+  active?: boolean;
+  noVerticalPadding?: boolean;
+  /**
+   * Interactive content rendered next to (not inside) the item's link or
+   * button, e.g. a delete button. Interactive elements can't be nested.
+   */
+  trailing?: React.ReactNode;
+} & HybridButtonProps;
+/**
+ * The ref (and any props from a Radix `asChild` trigger) go to the inner
+ * button or link, so focus can return to it when a dialog or popover closes.
+ */
+const ListItem = React.forwardRef(
+  (
+    { active, noVerticalPadding, className, trailing, ...props }: ListItemProps,
+    ref: React.Ref<HybridButtonRef>,
+  ) => {
+    const cls = clsx(
+      "flex items-center rounded-md pl-3 pr-2 text-[15px] hover:bg-gray-800/50",
+      "w-full text-left hover:text-gray-100 active:text-white active:bg-gray-800/50",
+      "focus-visible:ring-0 focus-visible:bg-gray-800/50 focus-visible:text-gray-100",
+      noVerticalPadding ? "" : "py-2",
+      active ? "text-gray-100 bg-gray-700/60" : "text-gray-400",
+      className,
+    );
+
+    return (
+      <li
+        className={clsx(
+          "list-none",
+          trailing != null && "group/list-item relative",
+        )}
+      >
+        <HybridButton className={cls} {...props} ref={ref} />
+        {trailing}
+      </li>
+    );
+  },
+);
+
+ListItem.displayName = "ListItem";
+
+export { List, ListItem };
+
+
+
+================================================
+FILE: src/components/ui/popover/index.tsx
+================================================
+"use client";
+
+import * as React from "react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { clsx } from "@/lib/utils";
+
+const Popover = PopoverPrimitive.Root;
+
+const PopoverTrigger = PopoverPrimitive.Trigger;
+
+const PopoverContent = React.forwardRef<
+  React.ElementRef<typeof PopoverPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
+>(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
+  <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Content
+      ref={ref}
+      align={align}
+      sideOffset={sideOffset}
+      className={clsx(
+        "bg-popover text-popover-foreground z-50 w-72 rounded-md border p-4 shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        className,
+      )}
+      {...props}
+    />
+  </PopoverPrimitive.Portal>
+));
+PopoverContent.displayName = PopoverPrimitive.Content.displayName;
+
+export { Popover, PopoverTrigger, PopoverContent };
+
+
+
+================================================
+FILE: src/components/ui/select/index.tsx
+================================================
+"use client";
+
+import * as React from "react";
+import * as SelectPrimitive from "@radix-ui/react-select";
+import { clsx } from "@/lib/utils";
+import { BsCheck2 } from "react-icons/bs";
+import { BiChevronDown } from "react-icons/bi";
+
+const Select = SelectPrimitive.Root;
+
+const SelectGroup = SelectPrimitive.Group;
+
+const SelectValue = SelectPrimitive.Value;
+
+const SelectTrigger = React.forwardRef<
+  React.ElementRef<typeof SelectPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
+>(({ className, children, ...props }, ref) => (
+  <SelectPrimitive.Trigger
+    ref={ref}
+    className={clsx(
+      "border-input placeholder:text-muted-foreground focus:ring-ring flex h-10 w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm text-white ring-offset-background focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+      className,
+    )}
+    {...props}
+  >
+    {children}
+    <SelectPrimitive.Icon asChild>
+      <BiChevronDown className="h-4 w-4 opacity-50" />
+    </SelectPrimitive.Icon>
+  </SelectPrimitive.Trigger>
+));
+SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
+
+const SelectContent = React.forwardRef<
+  React.ElementRef<typeof SelectPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
+>(({ className, children, position = "popper", ...props }, ref) => (
+  <SelectPrimitive.Portal>
+    <SelectPrimitive.Content
+      ref={ref}
+      className={clsx(
+        "bg-popover text-popover-foreground relative z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-800 bg-midground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        position === "popper" &&
+          "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+        className,
+      )}
+      position={position}
+      {...props}
+    >
+      <SelectPrimitive.Viewport
+        className={clsx(
+          "p-1",
+          position === "popper" &&
+            "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
+        )}
+      >
+        {children}
+      </SelectPrimitive.Viewport>
+    </SelectPrimitive.Content>
+  </SelectPrimitive.Portal>
+));
+SelectContent.displayName = SelectPrimitive.Content.displayName;
+
+const SelectLabel = React.forwardRef<
+  React.ElementRef<typeof SelectPrimitive.Label>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>
+>(({ className, ...props }, ref) => (
+  <SelectPrimitive.Label
+    ref={ref}
+    className={clsx("py-1.5 pl-8 pr-2 text-sm font-semibold", className)}
+    {...props}
+  />
+));
+SelectLabel.displayName = SelectPrimitive.Label.displayName;
+
+const SelectItem = React.forwardRef<
+  React.ElementRef<typeof SelectPrimitive.Item>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
+>(({ className, children, ...props }, ref) => (
+  <SelectPrimitive.Item
+    ref={ref}
+    className={clsx(
+      "focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default select-none items-center rounded-sm bg-midground py-1.5 pl-4 pr-2 text-sm text-gray-300 outline-none hover:bg-foreground hover:text-white focus:z-10 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      className,
+    )}
+    {...props}
+  >
+    <span className="absolute right-4 flex h-3.5 w-3.5 items-center justify-center text-white">
+      <SelectPrimitive.ItemIndicator>
+        <BsCheck2 className="h-4 w-4 rounded-full bg-primary" />
+      </SelectPrimitive.ItemIndicator>
+    </span>
+
+    <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+  </SelectPrimitive.Item>
+));
+SelectItem.displayName = SelectPrimitive.Item.displayName;
+
+const SelectSeparator = React.forwardRef<
+  React.ElementRef<typeof SelectPrimitive.Separator>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>
+>(({ className, ...props }, ref) => (
+  <SelectPrimitive.Separator
+    ref={ref}
+    className={clsx("bg-muted -mx-1 my-1 h-px", className)}
+    {...props}
+  />
+));
+SelectSeparator.displayName = SelectPrimitive.Separator.displayName;
+
+export {
+  Select,
+  SelectGroup,
+  SelectValue,
+  SelectTrigger,
+  SelectContent,
+  SelectLabel,
+  SelectItem,
+  SelectSeparator,
+};
+
+
+
+================================================
+FILE: src/components/ui/tab-group/index.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+// Static class names so Tailwind can detect them at build time.
+const gapClasses = {
+  "4": "gap-4",
+} as const;
+
+interface TabGroupProps extends React.HTMLAttributes<HTMLDivElement> {
+  gap?: keyof typeof gapClasses;
+}
+
+export default function TabGroup({
+  gap = "4",
+  className,
+  ...props
+}: TabGroupProps) {
+  return (
+    <div className={clsx("flex", gapClasses[gap], className)} {...props} />
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/tab-group/tab-group-button.tsx
+================================================
+import { clsx } from "@/lib/utils";
+
+interface TabGroupButtonProps extends React.HTMLAttributes<HTMLButtonElement> {
+  active?: boolean;
+}
+
+export default function TabGroupButton({
+  active,
+  className,
+  ...props
+}: TabGroupButtonProps) {
+  return (
+    <button
+      className={clsx(
+        "rounded px-2 py-0.5 text-sm hover:bg-gray-800/50",
+        "active:bg-gray-800 active:text-gray-100",
+        active
+          ? "cursor-default bg-gray-800 text-gray-100"
+          : "text-gray-300 hover:text-gray-200",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/text/text-skeleton.tsx
+================================================
+import clsx from "@/lib/clsx";
+
+interface TextSkeletonProps extends React.HTMLAttributes<HTMLSpanElement> {
+  fontSize?: "xs" | "sm" | "md" | "lg";
+  length?: number;
+  place?: "foreground" | "midground" | "background";
+}
+
+export default function TextSkeleton({
+  fontSize = "md",
+  length,
+  place = "foreground",
+  className,
+  ...props
+}: TextSkeletonProps) {
+  return (
+    <span
+      style={length ? { width: `${length}ch` } : {}}
+      className={clsx(
+        "inline-block select-none rounded-md",
+        fontSize === "xs" && "h-3 text-xs",
+        fontSize === "sm" && "h-3.5 text-sm",
+        fontSize === "md" && "h-4",
+        fontSize === "lg" && "h-5 text-lg",
+        place === "foreground" && "bg-gray-800/50",
+        place === "midground" && "bg-gray-700/40",
+        place === "background" && "bg-gray-600/50",
+        className,
+      )}
+      {...props}
+    >
+      &nbsp;
+    </span>
+  );
+}
+
+
+
+================================================
+FILE: src/components/ui/tooltip/index.tsx
+================================================
+"use client";
+
+import * as React from "react";
+import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+
+import { clsx } from "@/lib/utils";
+
+const TooltipProvider = TooltipPrimitive.Provider;
+
+const Tooltip = ({
+  delayDuration = 0,
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Root>) => (
+  <TooltipPrimitive.Root delayDuration={delayDuration} {...props} />
+);
+
+const TooltipTrigger = TooltipPrimitive.Trigger;
+
+const TooltipContent = React.forwardRef<
+  React.ElementRef<typeof TooltipPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
+>(({ className, children, sideOffset = 4, ...props }, ref) => (
+  <TooltipPrimitive.Content
+    ref={ref}
+    sideOffset={sideOffset}
+    className={clsx("rounded-md bg-black px-2.5 py-1.5 shadow-lg", className)}
+    {...props}
+  >
+    {children}
+    <TooltipPrimitive.Arrow width={11} height={5} />
+  </TooltipPrimitive.Content>
+));
+TooltipContent.displayName = TooltipPrimitive.Content.displayName;
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+
+
+
+================================================
+FILE: src/customHooks/useAddChannel.tsx
+================================================
+import { useRouter } from "next/navigation";
+import { useChannelStore } from "@/state/channel-list";
+import { User } from "@/lib/entities/user";
+import React from "react";
+
+export const useAddChannel = () => {
+  const [selectedFriend, setSelectedFriend] = React.useState<User | null>(null);
+  const { channels, setChannels } = useChannelStore();
+  const router = useRouter();
+
+  /** Adds a DM channel for the friend unless one already exists. */
+  const addChannel = (friend: User) => {
+    const isFriendAlreadyAdded = channels.some(
+      (channel) => channel.id === friend.id,
+    );
+    if (!isFriendAlreadyAdded) {
+      setChannels([friend, ...channels]);
+    }
+  };
+
+  /** Adds a DM channel for the friend and navigates to it. */
+  const handleAddChannel = (friend = selectedFriend) => {
+    if (friend) {
+      addChannel(friend);
+      router.push(`/channels/${friend.id}`);
+    }
+  };
+
+  return { addChannel, handleAddChannel, selectedFriend, setSelectedFriend };
+};
+
+
+
+================================================
+FILE: src/lib/clsx.ts
+================================================
+type ClsxProps = Array<string | boolean | undefined | null>;
+export default function clsx(...classes: ClsxProps) {
+  return classes.filter(Boolean).join(" ");
+}
+
+
+
+================================================
+FILE: src/lib/entities/activity.ts
+================================================
+export enum ActivityTypes {
+  Playing = "playing",
+  Streaming = "streaming",
+  Listening = "listening",
+  Watching = "watching",
+}
+export type Activity = {
+  type: ActivityTypes;
+  name: string;
+  since: Date;
+};
+
+
+
+================================================
+FILE: src/lib/entities/channel.ts
+================================================
+import { StaticUserStatuses } from "./user";
+import { Activity } from "./activity";
+
+export type ListedDMChannel = {
+  id: string;
+  name: string;
+  status: StaticUserStatuses;
+  activity?: Activity | null;
+  avatar?: string | null;
+  username?: string | null;
+};
+
+
+
+================================================
+FILE: src/lib/entities/server.ts
+================================================
+export type ListedServer = {
+  id: string;
+  name: string;
+  photo: string;
+  messages?: number;
+};
+
+
+
+================================================
+FILE: src/lib/entities/time.ts
+================================================
+export enum Time {
+  Today = "today",
+  FourHours = "4h",
+  OneHour = "1h",
+  ThirtyMinutes = "30min",
+  DoNotClean = "none",
+}
+
+
+
+================================================
+FILE: src/lib/entities/user.ts
+================================================
+import { Activity } from "./activity";
+import { Time } from "./time";
+
+export enum StaticUserStatuses {
+  Online = "online",
+  Idle = "idle",
+  DND = "dnd",
+  Offline = "offline",
+  Mobile = "mobile",
+}
+export type UserStatuses = StaticUserStatuses | string;
+export interface VoiceStatus {
+  mute?: boolean;
+  deaf?: boolean;
+  serverMuted?: boolean;
+}
+export interface CustomStatus {
+  text: string;
+  clearAfter: Time;
+  /** Epoch milliseconds after which the status is cleared; null = never. */
+  expiresAt: number | null;
+}
+export interface User {
+  id: string;
+  name: string;
+  username?: string | null;
+  bio?: string;
+  avatar?: string | null;
+  status: StaticUserStatuses;
+  activity?: Activity | null;
+  type?: "user" | "bot";
+  customStatus?: CustomStatus | null;
+}
+
+
+
+================================================
+FILE: src/lib/events/searchModalEvent.ts
+================================================
+export const SEARCH_MODAL_EVENT = "search-modal-event";
+export type SearchModalEvent = CustomEvent<{
+  action: "open" | "close";
+}>;
+/**
+ * Sends a custom event to trigger the opening of the search modal.
+ * @param {("open" | "close")} action - The action to perform can be either "open" or "close".
+ * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/CustomEvent/CustomEvent}
+ */
+export const sendSearchModalEvent = (action: "open" | "close") => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(SEARCH_MODAL_EVENT, {
+        detail: {
+          action,
+        },
+      }),
+    );
+    /* Don't hesitate to utilize plain JavaScript even when working with frameworks like React.
+     * Many people try to look what library fits better when just vanilla JS takes care of the job.
+     */
+  }
+};
+
+
+
+================================================
+FILE: src/lib/i18n/index.ts
+================================================
+const translation = {
+  user: {
+    status: {
+      online: "Online",
+      idle: "Idle",
+      dnd: "Don't Disturb",
+      offline: "Offline",
+      mobile: "Mobile",
+    },
+  },
+};
+
+type TranslationKeys = keyof typeof translation;
+
+export const t = (key: string) => {
+  try {
+    const keys = key.toLowerCase().split(".") as TranslationKeys[];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let result: any = translation;
+    for (const k of keys) {
+      result = result[k];
+    }
+    return result;
+  } catch (error) {
+    console.error(error);
+    return key;
+  }
+};
+
+
+
+================================================
+FILE: src/lib/navigation/active-server.ts
+================================================
+export const DIRECT_MESSAGES_ID = "default";
+
+/**
+ * Resolves which side menu entry is active for the current URL.
+ * `/channels/<serverId>` selects that server; everything else in the app
+ * (friends, DMs, nitro, message requests) belongs to "Direct messages".
+ */
+export function getActiveServerId(
+  pathname: string | null,
+  servers: ReadonlyArray<{ id: string }>,
+) {
+  const id = pathname?.match(/^\/channels\/([^/]+)/)?.[1];
+  return id && servers.some((server) => server.id === id)
+    ? id
+    : DIRECT_MESSAGES_ID;
+}
+
+
+
+================================================
+FILE: src/lib/types/friend-tab-prop.ts
+================================================
+import { StaticUserStatuses } from "../entities/user";
+
+export enum FriendsTabEnum {
+  Available = "Available",
+  All = "All",
+  Pending = "Pending",
+  Blocked = "Blocked",
+  AddFriend = "AddFriend",
+}
+
+export type FriendsTab = {
+  key: FriendsTabEnum;
+  title: string;
+  name?: string;
+  status?: StaticUserStatuses[];
+  empty: {
+    imageSrc: string;
+    imageAlt: string;
+    text: string;
+  };
+};
+const FRIENDS_EMPTY_PROP = {
+  imageSrc: "/NotFoundSearching.svg",
+  imageAlt: "No friends found",
+  text: "we can't find anyone with that name :(",
+};
+
+export const friendsTabsProps: Record<
+  FriendsTabEnum,
+  Readonly<FriendsTab>
+> = Object.freeze({
+  [FriendsTabEnum.Available]: {
+    key: FriendsTabEnum.Available,
+    title: "Online",
+    status: [
+      StaticUserStatuses.Online,
+      StaticUserStatuses.DND,
+      StaticUserStatuses.Mobile,
+      StaticUserStatuses.Idle,
+    ],
+    empty: FRIENDS_EMPTY_PROP,
+  },
+  [FriendsTabEnum.All]: {
+    key: FriendsTabEnum.All,
+    title: "All your Friends",
+    name: "All",
+    status: Object.values(StaticUserStatuses),
+    empty: FRIENDS_EMPTY_PROP,
+  },
+  [FriendsTabEnum.Pending]: {
+    key: FriendsTabEnum.Pending,
+    title: "Pending",
+    empty: {
+      imageSrc: "/Waiting.svg",
+      imageAlt: "No friend requests",
+      text: "Looks like no one requested to be your friend :(",
+    },
+  },
+  [FriendsTabEnum.Blocked]: {
+    key: FriendsTabEnum.Blocked,
+    title: "Blocked",
+    empty: {
+      imageSrc: "/Waiting.svg",
+      imageAlt: "No blocked friends",
+      text: "You haven't blocked anyone :)",
+    },
+  },
+  [FriendsTabEnum.AddFriend]: {
+    key: FriendsTabEnum.AddFriend,
+    title: "Add a Friend",
+    empty: FRIENDS_EMPTY_PROP,
+  },
+});
+
+
+
+================================================
+FILE: src/lib/utils/custom-status.ts
+================================================
+import { Time } from "@/lib/entities/time";
+import { CustomStatus } from "@/lib/entities/user";
+
+const MINUTE = 60 * 1000;
+
+/** When a custom status set at `now` should be cleared (null = never). */
+export function getCustomStatusExpiry(
+  clearAfter: Time,
+  now = new Date(),
+): number | null {
+  switch (clearAfter) {
+    case Time.ThirtyMinutes:
+      return now.getTime() + 30 * MINUTE;
+    case Time.OneHour:
+      return now.getTime() + 60 * MINUTE;
+    case Time.FourHours:
+      return now.getTime() + 4 * 60 * MINUTE;
+    case Time.DoNotClean:
+      return null;
+    case Time.Today:
+    default: {
+      const endOfDay = new Date(now);
+      endOfDay.setHours(24, 0, 0, 0);
+      return endOfDay.getTime();
+    }
+  }
+}
+
+/** Builds the custom status to store, or null to clear it. */
+export function createCustomStatus(
+  text: string,
+  clearAfter: Time,
+  now = new Date(),
+): CustomStatus | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  return {
+    text: trimmed,
+    clearAfter,
+    expiresAt: getCustomStatusExpiry(clearAfter, now),
+  };
+}
+
+/**
+ * The custom status to store when the dialog is saved. Saving the same text
+ * and clear-after option again keeps the original expiry instead of
+ * restarting the timer.
+ */
+export function updateCustomStatus(
+  previous: CustomStatus | null | undefined,
+  text: string,
+  clearAfter: Time,
+  now = new Date(),
+): CustomStatus | null {
+  const active = getActiveCustomStatus(previous, now.getTime());
+  if (
+    active &&
+    active.text === text.trim() &&
+    active.clearAfter === clearAfter
+  ) {
+    return active;
+  }
+  return createCustomStatus(text, clearAfter, now);
+}
+
+/** The custom status if it is set and has not expired yet. */
+export function getActiveCustomStatus(
+  customStatus: CustomStatus | null | undefined,
+  now = Date.now(),
+): CustomStatus | null {
+  if (!customStatus) return null;
+  if (customStatus.expiresAt !== null && customStatus.expiresAt <= now) {
+    return null;
+  }
+  return customStatus;
+}
+
+
+
+================================================
+FILE: src/lib/utils/friend-search.ts
+================================================
+import { User } from "@/lib/entities/user";
+import { normalizedCompare } from "./string";
+
+export function searchFriends(friends: User[], search: string, limit = 6) {
+  const query = search.trim();
+  return friends
+    .filter(
+      (friend) =>
+        !query ||
+        normalizedCompare(friend.name, query) ||
+        normalizedCompare(friend.username ?? "", query),
+    )
+    .slice(0, limit);
+}
+
+
+
+================================================
+FILE: src/lib/utils/index.ts
+================================================
+import clsx from "@/lib/clsx";
+
+export function calculateHoursBetweenDates(date1: Date, date2: Date) {
+  return Math.floor(Math.abs(date1.getTime() - date2.getTime()) / 3600000);
+}
+
+export { clsx };
+
+
+
+================================================
+FILE: src/lib/utils/mock.ts
+================================================
+import { User, StaticUserStatuses } from "@/lib/entities/user";
+import { ActivityTypes } from "@/lib/entities/activity";
+import { ListedServer } from "../entities/server";
+import { ListedDMChannel } from "../entities/channel";
+
+export const MOCK_DELAY = 1000;
+export const MOCK_FRIENDS = 18;
+export const MOCK_CHANNELS = 18;
+export const MOCK_SERVERS = 18;
+
+const previewActivity = {
+  type: ActivityTypes.Playing,
+  name: "Dead by Daylight",
+  since: new Date("2026-01-01T12:00:00.000Z"),
+};
+
+export const PREVIEW_CURRENT_USER: User = {
+  id: "100000000000000001",
+  name: "Repeep",
+  avatar: "https://avatars.githubusercontent.com/u/16727448?v=4",
+  status: StaticUserStatuses.DND,
+  username: "Reepep",
+};
+
+export const PREVIEW_CHANNELS: ListedDMChannel[] = [
+  {
+    id: "100000000000000101",
+    name: "Avery Stone",
+    username: "avery",
+    avatar: "https://i.pravatar.cc/96?img=1",
+    status: StaticUserStatuses.Online,
+    activity: previewActivity,
+  },
+  {
+    id: "100000000000000102",
+    name: "Maya Chen",
+    username: "maya",
+    avatar: "https://i.pravatar.cc/96?img=5",
+    status: StaticUserStatuses.Idle,
+  },
+  {
+    id: "100000000000000103",
+    name: "Theo Brooks",
+    username: "theob",
+    avatar: "https://i.pravatar.cc/96?img=8",
+    status: StaticUserStatuses.DND,
+  },
+  {
+    id: "100000000000000104",
+    name: "Noah Silva",
+    username: "noah",
+    avatar: "https://i.pravatar.cc/96?img=12",
+    status: StaticUserStatuses.Online,
+  },
+  {
+    id: "100000000000000105",
+    name: "Iris Morgan",
+    username: "iris",
+    avatar: "https://i.pravatar.cc/96?img=16",
+    status: StaticUserStatuses.Offline,
+  },
+  {
+    id: "100000000000000106",
+    name: "Kai Rivera",
+    username: "kai",
+    avatar: null,
+    status: StaticUserStatuses.Mobile,
+  },
+  {
+    id: "100000000000000107",
+    name: "Lena Park",
+    username: "lena",
+    avatar: "https://i.pravatar.cc/96?img=21",
+    status: StaticUserStatuses.Online,
+  },
+  {
+    id: "100000000000000108",
+    name: "Sam Taylor",
+    username: "sam",
+    avatar: "https://i.pravatar.cc/96?img=24",
+    status: StaticUserStatuses.Idle,
+  },
+  {
+    id: "100000000000000109",
+    name: "Nora Fields",
+    username: "nora",
+    avatar: "https://i.pravatar.cc/96?img=28",
+    status: StaticUserStatuses.Online,
+  },
+  {
+    id: "100000000000000110",
+    name: "Ezra King",
+    username: "ezra",
+    avatar: "https://i.pravatar.cc/96?img=31",
+    status: StaticUserStatuses.Offline,
+  },
+  {
+    id: "100000000000000111",
+    name: "Piper Lane",
+    username: "piper",
+    avatar: "https://i.pravatar.cc/96?img=35",
+    status: StaticUserStatuses.DND,
+  },
+  {
+    id: "100000000000000112",
+    name: "Miles Reed",
+    username: "miles",
+    avatar: "https://i.pravatar.cc/96?img=38",
+    status: StaticUserStatuses.Online,
+  },
+  {
+    id: "100000000000000113",
+    name: "June Carter",
+    username: "june",
+    avatar: "https://i.pravatar.cc/96?img=41",
+    status: StaticUserStatuses.Mobile,
+  },
+  {
+    id: "100000000000000114",
+    name: "Owen Price",
+    username: "owen",
+    avatar: "https://i.pravatar.cc/96?img=44",
+    status: StaticUserStatuses.Idle,
+  },
+  {
+    id: "100000000000000115",
+    name: "Sage Bell",
+    username: "sage",
+    avatar: "https://i.pravatar.cc/96?img=47",
+    status: StaticUserStatuses.Offline,
+  },
+  {
+    id: "100000000000000116",
+    name: "Rowan Hart",
+    username: "rowan",
+    avatar: "https://i.pravatar.cc/96?img=50",
+    status: StaticUserStatuses.Online,
+  },
+  {
+    id: "100000000000000117",
+    name: "Tessa Vale",
+    username: "tessa",
+    avatar: "https://i.pravatar.cc/96?img=53",
+    status: StaticUserStatuses.DND,
+  },
+  {
+    id: "100000000000000118",
+    name: "Cole Nash",
+    username: "cole",
+    avatar: "https://i.pravatar.cc/96?img=56",
+    status: StaticUserStatuses.Idle,
+  },
+];
+
+export const PREVIEW_SERVERS: ListedServer[] = Array.from(
+  { length: MOCK_SERVERS },
+  (_, index) => ({
+    id: `200000000000000${String(index + 1).padStart(3, "0")}`,
+    name: [
+      "Design Dock",
+      "Pixel Lab",
+      "Night Shift",
+      "Shipyard",
+      "Arcade",
+      "Frontend Guild",
+      "Studio",
+      "Launch Pad",
+      "Makers",
+      "Music Room",
+      "Game Night",
+      "Workspace",
+      "Study Hall",
+      "Dev Lounge",
+      "Creators",
+      "Watch Party",
+      "Cafe",
+      "Archive",
+    ][index],
+    photo: `https://picsum.photos/seed/rediscord-server-${index + 1}/64/64`,
+    messages: index === 0 ? 3 : undefined,
+  }),
+);
+
+export const PREVIEW_FRIENDS: User[] = PREVIEW_CHANNELS.map((channel) => ({
+  ...channel,
+  bio: `${channel.name} is part of the static Rediscord preview dataset.`,
+  type: "user",
+}));
+
+export const PREVIEW_FRIEND_REQUESTS: User[] = [
+  {
+    id: "300000000000000001",
+    name: "Quinn Frost",
+    username: "quinn",
+    avatar: "https://i.pravatar.cc/96?img=59",
+    status: StaticUserStatuses.Online,
+    bio: "Waiting on your reply.",
+    type: "user",
+  },
+  {
+    id: "300000000000000002",
+    name: "Riley Fox",
+    username: "riley",
+    avatar: "https://i.pravatar.cc/96?img=62",
+    status: StaticUserStatuses.Idle,
+    bio: "Sent a friend request.",
+    type: "user",
+  },
+  {
+    id: "300000000000000003",
+    name: "Alex Moon",
+    username: "alex",
+    avatar: "https://i.pravatar.cc/96?img=65",
+    status: StaticUserStatuses.DND,
+    bio: "Sent a friend request.",
+    type: "user",
+  },
+  {
+    id: "300000000000000004",
+    name: "Harper West",
+    username: "harper",
+    avatar: "https://i.pravatar.cc/96?img=68",
+    status: StaticUserStatuses.Offline,
+    bio: "Sent a friend request.",
+    type: "user",
+  },
+  {
+    id: "300000000000000005",
+    name: "Finley Lake",
+    username: "finley",
+    avatar: "https://i.pravatar.cc/96?img=70",
+    status: StaticUserStatuses.Mobile,
+    bio: "Sent a friend request.",
+    type: "user",
+  },
+  {
+    id: "300000000000000006",
+    name: "Sky Blake",
+    username: "sky",
+    avatar: "https://i.pravatar.cc/96?img=72",
+    status: StaticUserStatuses.Online,
+    bio: "Sent a friend request.",
+    type: "user",
+  },
+];
+
+export const PREVIEW_SERVER_CHANNELS: ListedDMChannel[] = PREVIEW_SERVERS.map(
+  (server, index) => ({
+    id: server.id,
+    name: server.name,
+    username: server.name.toLowerCase().replaceAll(" ", "-"),
+    avatar: server.photo,
+    status:
+      index % 3 === 0
+        ? StaticUserStatuses.Online
+        : index % 3 === 1
+          ? StaticUserStatuses.Idle
+          : StaticUserStatuses.Offline,
+    activity: index === 0 ? previewActivity : undefined,
+  }),
+);
+
+const PREVIEW_CHAT_RECIPIENTS = [
+  ...PREVIEW_CHANNELS,
+  ...PREVIEW_SERVER_CHANNELS,
+  ...PREVIEW_FRIEND_REQUESTS,
+];
+
+export const PREVIEW_STATIC_PARAMS = PREVIEW_CHAT_RECIPIENTS.map((channel) => ({
+  id: channel.id,
+}));
+
+export const getPreviewChannelById = (id: string) =>
+  PREVIEW_CHAT_RECIPIENTS.find((channel) => channel.id === id);
+
+
+
+================================================
+FILE: src/lib/utils/string.ts
+================================================
+export const normalizeString = (str: string) => {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+};
+
+export const normalizedCompare = (a: string, b: string) => {
+  return normalizeString(a)
+    .toLowerCase()
+    .includes(normalizeString(b).toLowerCase());
+};
+
+
+
+================================================
+FILE: src/state/channel-list.ts
+================================================
+import { create } from "zustand";
+import { PREVIEW_CHANNELS } from "@/lib/utils/mock";
+import { ListedDMChannel } from "@/lib/entities/channel";
+
+type Channelstore = {
+  channels: ListedDMChannel[];
+  setChannels: (channels: ListedDMChannel[]) => void;
+};
+
+export const useChannelStore = create<Channelstore>((set) => ({
+  channels: PREVIEW_CHANNELS,
+  setChannels: (channels) => set({ channels }),
+}));
+
+
+
+================================================
+FILE: src/state/friend-list.ts
+================================================
+import { create } from "zustand";
+import { User } from "../lib/entities/user";
+import { PREVIEW_FRIENDS } from "@/lib/utils/mock";
+
+type FriendStore = {
+  friends: User[];
+  setFriends: (friends: User[]) => void;
+  addFriend: (friend: User) => void;
+  removeFriend: (id: string) => void;
+};
+
+export const useFriendStore = create<FriendStore>((set) => ({
+  friends: PREVIEW_FRIENDS,
+  setFriends: (friends) => set({ friends }),
+  addFriend: (friend) =>
+    set(({ friends }) => ({
+      friends: friends.some(({ id }) => id === friend.id)
+        ? friends
+        : [...friends, friend],
+    })),
+  removeFriend: (id) =>
+    set(({ friends }) => ({
+      friends: friends.filter((friend) => friend.id !== id),
+    })),
+}));
+
+
+
+================================================
+FILE: src/state/friendRequest-list.ts
+================================================
+import { create } from "zustand";
+import { User } from "../lib/entities/user";
+import {
+  PREVIEW_CURRENT_USER,
+  PREVIEW_FRIEND_REQUESTS,
+} from "@/lib/utils/mock";
+import { useFriendStore } from "./friend-list";
+import { useCurrentUserStore } from "./user";
+
+export type SendFriendRequestResult = { ok: boolean; message: string };
+
+type FriendRequestStore = {
+  friendRequest: User[];
+  /** Usernames (lowercase) of outgoing requests sent from "Add Friend". */
+  sentRequests: string[];
+  acceptRequest: (id: string) => void;
+  declineRequest: (id: string) => void;
+  sendRequest: (username: string) => SendFriendRequestResult;
+};
+
+/** Lowercase letters, digits, underscores and periods; 2-32 characters. */
+const USERNAME_PATTERN = /^[a-z0-9_.]{2,32}$/;
+
+const sameUsername = (user: User, username: string) =>
+  user.username?.toLowerCase() === username;
+
+export const useFriendRequestStore = create<FriendRequestStore>((set, get) => ({
+  friendRequest: PREVIEW_FRIEND_REQUESTS,
+  sentRequests: [],
+  acceptRequest: (id) => {
+    const friend = get().friendRequest.find((request) => request.id === id);
+    if (!friend) return;
+    useFriendStore.getState().addFriend(friend);
+    set(({ friendRequest }) => ({
+      friendRequest: friendRequest.filter((request) => request.id !== id),
+    }));
+  },
+  declineRequest: (id) =>
+    set(({ friendRequest }) => ({
+      friendRequest: friendRequest.filter((request) => request.id !== id),
+    })),
+  sendRequest: (input) => {
+    const username = input.trim().replace(/^@+/, "").toLowerCase();
+    if (!username) {
+      return { ok: false, message: "Enter a username to send a request." };
+    }
+    if (!USERNAME_PATTERN.test(username)) {
+      return {
+        ok: false,
+        message:
+          "Usernames are 2-32 characters: letters, numbers, underscores and periods.",
+      };
+    }
+    const currentUser =
+      useCurrentUserStore.getState().currentUser ?? PREVIEW_CURRENT_USER;
+    if (sameUsername(currentUser, username)) {
+      return {
+        ok: false,
+        message: "You can't send a friend request to yourself.",
+      };
+    }
+    if (
+      useFriendStore
+        .getState()
+        .friends.some((friend) => sameUsername(friend, username))
+    ) {
+      return { ok: false, message: "You're already friends with that user!" };
+    }
+    if (
+      get().friendRequest.some((request) => sameUsername(request, username))
+    ) {
+      return {
+        ok: false,
+        message: "That user already sent you a request. Check the Pending tab.",
+      };
+    }
+    if (get().sentRequests.includes(username)) {
+      return {
+        ok: false,
+        message: `You already sent a friend request to ${username}.`,
+      };
+    }
+    set(({ sentRequests }) => ({ sentRequests: [...sentRequests, username] }));
+    return {
+      ok: true,
+      message: `Success! Your friend request to ${username} was sent.`,
+    };
+  },
+}));
+
+
+
+================================================
+FILE: src/state/friends-tab.ts
+================================================
+import { FriendsTabEnum } from "@/lib/types/friend-tab-prop";
+import { create } from "zustand";
+
+interface FriendsTabState {
+  currentTab: FriendsTabEnum;
+  setCurrentTab: (tab: FriendsTabEnum) => void;
+}
+
+export const useFriendsTabStore = create<FriendsTabState>()((set) => ({
+  currentTab: FriendsTabEnum.Available,
+  setCurrentTab: (tab) => set({ currentTab: tab }),
+}));
+
+
+
+================================================
+FILE: src/state/user.ts
+================================================
+import { User } from "@/lib/entities/user";
+import { PREVIEW_CURRENT_USER } from "@/lib/utils/mock";
+import { create } from "zustand";
+
+interface CurrentUserState {
+  currentUser: User | null;
+  setCurrentUser: (user: User | null) => void;
+}
+export const useCurrentUserStore = create<CurrentUserState>()((set) => ({
+  currentUser: PREVIEW_CURRENT_USER,
+  setCurrentUser: (user) => set({ currentUser: user }),
+}));
+
+
+
+================================================
+FILE: tests/active-server.test.mjs
+================================================
+import { expect, test } from "bun:test";
+import {
+  DIRECT_MESSAGES_ID,
+  getActiveServerId,
+} from "../src/lib/navigation/active-server";
+import { PREVIEW_CHANNELS, PREVIEW_SERVERS } from "../src/lib/utils/mock";
+
+test("server routes select that server", () => {
+  const server = PREVIEW_SERVERS[3];
+  expect(getActiveServerId(`/channels/${server.id}`, PREVIEW_SERVERS)).toBe(
+    server.id,
+  );
+});
+
+test("friends, DM and other routes select direct messages", () => {
+  for (const pathname of [
+    "/channels/me",
+    `/channels/${PREVIEW_CHANNELS[0].id}`,
+    "/nitro",
+    "/message-requests",
+    "/",
+    null,
+  ]) {
+    expect(getActiveServerId(pathname, PREVIEW_SERVERS)).toBe(
+      DIRECT_MESSAGES_ID,
+    );
+  }
+});
+
+
+
+================================================
+FILE: tests/custom-status.test.mjs
+================================================
+import { expect, test } from "bun:test";
+import { Time } from "../src/lib/entities/time";
+import {
+  createCustomStatus,
+  getActiveCustomStatus,
+  getCustomStatusExpiry,
+  updateCustomStatus,
+} from "../src/lib/utils/custom-status";
+
+const now = new Date(2026, 0, 15, 10, 30, 0);
+const MINUTE = 60 * 1000;
+
+test("clear-after options map to expiry times", () => {
+  expect(getCustomStatusExpiry(Time.ThirtyMinutes, now)).toBe(
+    now.getTime() + 30 * MINUTE,
+  );
+  expect(getCustomStatusExpiry(Time.OneHour, now)).toBe(
+    now.getTime() + 60 * MINUTE,
+  );
+  expect(getCustomStatusExpiry(Time.FourHours, now)).toBe(
+    now.getTime() + 240 * MINUTE,
+  );
+  expect(getCustomStatusExpiry(Time.DoNotClean, now)).toBeNull();
+  expect(getCustomStatusExpiry(Time.Today, now)).toBe(
+    new Date(2026, 0, 16, 0, 0, 0).getTime(),
+  );
+});
+
+test("createCustomStatus trims text and clears on empty input", () => {
+  expect(
+    createCustomStatus("  reinforcements arrived ", Time.OneHour, now),
+  ).toEqual({
+    text: "reinforcements arrived",
+    clearAfter: Time.OneHour,
+    expiresAt: now.getTime() + 60 * MINUTE,
+  });
+  expect(createCustomStatus("   ", Time.OneHour, now)).toBeNull();
+});
+
+test("expired statuses are no longer active", () => {
+  const status = createCustomStatus("brb", Time.ThirtyMinutes, now);
+  expect(getActiveCustomStatus(status, now.getTime() + 29 * MINUTE)).toBe(
+    status,
+  );
+  expect(getActiveCustomStatus(status, now.getTime() + 30 * MINUTE)).toBeNull();
+  const forever = createCustomStatus("here", Time.DoNotClean, now);
+  expect(getActiveCustomStatus(forever, now.getTime() + 1e12)).toBe(forever);
+  expect(getActiveCustomStatus(null)).toBeNull();
+});
+
+test("saving an unchanged status keeps its original expiry", () => {
+  const first = createCustomStatus("brb", Time.FourHours, now);
+  const later = new Date(now.getTime() + 3 * 60 * MINUTE);
+  expect(updateCustomStatus(first, " brb ", Time.FourHours, later)).toBe(first);
+  // Changing the text or the clear-after option starts a new timer.
+  expect(updateCustomStatus(first, "back soon", Time.FourHours, later)).toEqual(
+    {
+      text: "back soon",
+      clearAfter: Time.FourHours,
+      expiresAt: later.getTime() + 240 * MINUTE,
+    },
+  );
+  expect(updateCustomStatus(first, "brb", Time.OneHour, later)?.expiresAt).toBe(
+    later.getTime() + 60 * MINUTE,
+  );
+  // An expired status is replaced, not kept.
+  const afterExpiry = new Date(now.getTime() + 5 * 60 * MINUTE);
+  expect(
+    updateCustomStatus(first, "brb", Time.FourHours, afterExpiry)?.expiresAt,
+  ).toBe(afterExpiry.getTime() + 240 * MINUTE);
+  expect(updateCustomStatus(first, "  ", Time.FourHours, later)).toBeNull();
+});
+
+
+
+================================================
+FILE: tests/friend-search.test.mjs
+================================================
+import { expect, test } from "bun:test";
+import { searchFriends } from "../src/lib/utils/friend-search";
+import { PREVIEW_FRIENDS } from "../src/lib/utils/mock";
+
+test("searches the whole collection before limiting results", () => {
+  expect(
+    searchFriends(PREVIEW_FRIENDS, "Lena Park").map(({ name }) => name),
+  ).toEqual(["Lena Park"]);
+  expect(searchFriends(PREVIEW_FRIENDS, "cole")[0].name).toBe("Cole Nash");
+  expect(searchFriends(PREVIEW_FRIENDS, "")).toHaveLength(6);
+});
+test("search accepts usernames, whitespace and case without mutating friends", () => {
+  expect(searchFriends(PREVIEW_FRIENDS, "  THEOB  ")[0].name).toBe(
+    "Theo Brooks",
+  );
+  expect(searchFriends(PREVIEW_FRIENDS, "unknown")).toEqual([]);
+  expect(PREVIEW_FRIENDS).toHaveLength(18);
+});
+
+
+
+================================================
+FILE: tests/friends.test.mjs
+================================================
+import { beforeEach, expect, test } from "bun:test";
+import { useFriendStore } from "../src/state/friend-list";
+import { useFriendRequestStore } from "../src/state/friendRequest-list";
+import { useChannelStore } from "../src/state/channel-list";
+import {
+  PREVIEW_CURRENT_USER,
+  PREVIEW_FRIENDS,
+  PREVIEW_FRIEND_REQUESTS,
+  PREVIEW_STATIC_PARAMS,
+  getPreviewChannelById,
+} from "../src/lib/utils/mock";
+
+beforeEach(() => {
+  useFriendStore.setState({ friends: PREVIEW_FRIENDS });
+  useFriendRequestStore.setState({
+    friendRequest: PREVIEW_FRIEND_REQUESTS,
+    sentRequests: [],
+  });
+});
+
+test("friendship exists by ID before visiting the friends page", () => {
+  for (const channel of useChannelStore.getState().channels) {
+    expect(
+      useFriendStore.getState().friends.some(({ id }) => id === channel.id),
+    ).toBe(true);
+  }
+});
+
+test("accepting a request updates both stores and is idempotent", () => {
+  const friend = PREVIEW_FRIEND_REQUESTS[0];
+  const { acceptRequest } = useFriendRequestStore.getState();
+  acceptRequest(friend.id);
+  acceptRequest(friend.id);
+  expect(useFriendRequestStore.getState().friendRequest).toHaveLength(5);
+  expect(
+    useFriendStore.getState().friends.filter(({ id }) => id === friend.id),
+  ).toHaveLength(1);
+});
+
+test("declining does not add a friend; ID-based remove/add cannot duplicate", () => {
+  useFriendRequestStore
+    .getState()
+    .declineRequest(PREVIEW_FRIEND_REQUESTS[0].id);
+  expect(useFriendRequestStore.getState().friendRequest).toHaveLength(5);
+  expect(useFriendStore.getState().friends).toHaveLength(18);
+  const friend = PREVIEW_FRIENDS[0];
+  useFriendStore.getState().removeFriend(friend.id);
+  expect(useFriendStore.getState().friends).toHaveLength(17);
+  useFriendStore.getState().addFriend({ ...friend });
+  useFriendStore.getState().addFriend({ ...friend });
+  expect(useFriendStore.getState().friends).toHaveLength(18);
+});
+
+test("all accepted request recipients have static chat routes; unknown IDs do not", () => {
+  for (const friend of PREVIEW_FRIEND_REQUESTS) {
+    expect(PREVIEW_STATIC_PARAMS.some(({ id }) => id === friend.id)).toBe(true);
+    expect(getPreviewChannelById(friend.id)?.name).toBe(friend.name);
+  }
+  expect(getPreviewChannelById("unknown")).toBeUndefined();
+});
+
+test("sending a friend request records it once and validates the username", () => {
+  const { sendRequest } = useFriendRequestStore.getState();
+  expect(sendRequest("   ").ok).toBe(false);
+  expect(sendRequest(PREVIEW_CURRENT_USER.username).ok).toBe(false);
+  expect(sendRequest(PREVIEW_FRIENDS[0].username).message).toContain(
+    "already friends",
+  );
+  expect(sendRequest(PREVIEW_FRIEND_REQUESTS[0].username).message).toContain(
+    "Pending",
+  );
+  expect(
+    sendRequest(PREVIEW_FRIEND_REQUESTS[0].username.toUpperCase()).message,
+  ).toContain("Pending");
+  // Only valid usernames are accepted: no inner spaces or stray @ signs.
+  for (const invalid of ["a b", "Quinn Frost", "@@", "x", "bad!name"]) {
+    expect(sendRequest(invalid).ok).toBe(false);
+  }
+  expect(sendRequest("@@quinn").message).toContain("Pending");
+
+  const result = sendRequest("  @New_Person ");
+  expect(result).toEqual({
+    ok: true,
+    message: "Success! Your friend request to new_person was sent.",
+  });
+  expect(sendRequest("new_person").ok).toBe(false);
+  expect(useFriendRequestStore.getState().sentRequests).toEqual(["new_person"]);
+  // Outgoing requests don't touch incoming requests or friends.
+  expect(useFriendRequestStore.getState().friendRequest).toHaveLength(6);
+  expect(useFriendStore.getState().friends).toHaveLength(18);
+});
+
+
+
+================================================
+FILE: .github/dependabot.yml
+================================================
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # Intentionally kept on Tailwind CSS 3 and Node 20 types (engines >=20.9).
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+
+
+================================================
+FILE: .github/workflows/ci.yml
+================================================
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Lint, typecheck, build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Test
+        run: npm test
+
+

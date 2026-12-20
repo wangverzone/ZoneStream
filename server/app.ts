@@ -8,13 +8,25 @@ import telegramRoutes from './routes/telegram.ts';
 import coinsRoutes from './routes/coins.ts';
 import featuresRoutes from './routes/features.ts';
 import transcribeRoutes from './routes/transcribe.ts';
+import dokuRoutes from './routes/doku.ts';
+import storeRoutes from './routes/store.ts';
 import { connectDB } from './db.ts';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
 
-  app.use(express.json({ limit: '12mb' }));
+  app.use(
+    express.json({
+      limit: '12mb',
+      verify: (req, _res, buf) => {
+        const url = String((req as express.Request).originalUrl || req.url || '');
+        if (url.includes('/webhook')) {
+          (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+        }
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: '12mb' }));
 
   // Baseline security headers (keep iframe compatibility) & CORS
@@ -25,7 +37,7 @@ export function createApp() {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-Secret, X-Pakasir-Signature, X-Webhook-Secret, X-Api-Key'
+      'Content-Type, Authorization, X-Secret, X-Pakasir-Signature, X-Webhook-Secret, X-Api-Key, Client-Id, Signature, Request-Id, Request-Timestamp'
     );
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
@@ -52,6 +64,8 @@ export function createApp() {
   app.use('/api/coins', ensureDb, coinsRoutes);
   app.use('/api/features', ensureDb, featuresRoutes);
   app.use('/api/transcribe', transcribeRoutes);
+  app.use('/api/doku', ensureDb, dokuRoutes);
+  app.use('/api/store', ensureDb, storeRoutes);
 
   app.use('/api', (req, res) => {
     res.status(404).json({

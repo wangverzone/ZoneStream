@@ -74,7 +74,7 @@ export function SubtitleSettingsPanel({
         type="button"
         aria-label="Tutup pengaturan subtitle"
         onClick={onClose}
-        className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/75"
       />
 
       <div className="relative z-10 w-full md:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl md:rounded-2xl bg-white dark:bg-[#12141C] border-t md:border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden">

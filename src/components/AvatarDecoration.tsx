@@ -260,6 +260,7 @@ export function normalizeDecorationId(
   };
 
   if (legacyMap[id]) return legacyMap[id];
+  if (id === 'frame-naga-emas' || id === 'frame-cyberpunk' || id === 'frame-kultivator') return id;
   if (LEVEL_RANK_BORDERS.some((r) => r.id === id)) return id;
   if (STREAK_FRAME_REWARDS.some((s) => s.id === id)) return id;
   if (DISCORD_AVATAR_DECORATIONS.some((d) => d.id === id)) return id;
@@ -1067,6 +1068,88 @@ function render3DDecorationSvg(id: string, uid = 'g') {
                 stroke="#FEF08A"
                 strokeWidth="1.3"
               />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'frame-naga-emas':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-slow">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_14px_rgba(245,158,11,0.85)]">
+              <defs>
+                <linearGradient id="store-naga-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FEF08A" />
+                  <stop offset="45%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#B45309" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="url(#store-naga-gold)" strokeWidth="4" strokeDasharray="36 8 14 8" />
+              <circle cx="60" cy="60" r="40" fill="none" stroke="#FEF08A" strokeWidth="1.5" opacity="0.85" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              <path d="M25 32 C12 16, 18 4, 34 10 C28 18, 34 23, 44 25 Z" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1.4" />
+              <path d="M95 32 C108 16, 102 4, 86 10 C92 18, 86 23, 76 25 Z" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1.4" />
+              <polygon points="60,2 67,15 60,24 53,15" fill="#FDE047" stroke="#FFFBEB" strokeWidth="1.3" />
+              <polygon points="60,96 66,106 60,114 54,106" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1.2" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'frame-cyberpunk':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_14px_rgba(34,211,238,0.85)]">
+              <defs>
+                <linearGradient id="store-cyber-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#22D3EE" />
+                  <stop offset="50%" stopColor="#A855F7" />
+                  <stop offset="100%" stopColor="#EC4899" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="url(#store-cyber-grad)" strokeWidth="3.8" strokeDasharray="24 6 10 6" />
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#22D3EE" strokeWidth="1.2" strokeDasharray="6 14" opacity="0.8" />
+            </svg>
+          </div>
+          <svg viewBox="0 0 120 120" className="absolute inset-0 w-full h-full overflow-visible">
+            <path d="M36 16 L84 16 L76 23 L44 23 Z" fill="#22D3EE" opacity="0.95" />
+            <polygon points="10,48 4,34 15,40 15,80 4,86 10,72" fill="#EC4899" />
+            <polygon points="110,48 116,34 105,40 105,80 116,86 110,72" fill="#22D3EE" />
+            <rect x="44" y="99" width="32" height="5" rx="2.5" fill="#A855F7" stroke="#ECFEFF" strokeWidth="1" />
+          </svg>
+        </div>
+      );
+
+    case 'frame-kultivator':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-rev">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_14px_rgba(16,185,129,0.8)]">
+              <defs>
+                <linearGradient id="store-jade-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#A7F3D0" />
+                  <stop offset="50%" stopColor="#10B981" />
+                  <stop offset="100%" stopColor="#FBBF24" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="url(#store-jade-grad)" strokeWidth="3.5" strokeDasharray="30 10" />
+              <circle cx="60" cy="60" r="40" fill="none" stroke="#A7F3D0" strokeWidth="1.2" opacity="0.85" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-shimmer">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              {/* Twin Immortal Jade Swords */}
+              <polygon points="60,0 64,18 60,23 56,18" fill="#6EE7B7" stroke="#FFFFFF" strokeWidth="1" />
+              <polygon points="10,60 22,56 26,60 22,64" fill="#34D399" stroke="#ECFDF5" strokeWidth="1" />
+              <polygon points="110,60 98,56 94,60 98,64" fill="#34D399" stroke="#ECFDF5" strokeWidth="1" />
+              {/* Bottom Lotus Blossom */}
+              <path d="M46 101 Q60 90 74 101 Q60 114 46 101 Z" fill="#10B981" stroke="#FDE68A" strokeWidth="1.3" />
+              <circle cx="60" cy="100" r="3" fill="#FEF08A" />
             </svg>
           </div>
         </div>

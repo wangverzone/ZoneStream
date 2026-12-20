@@ -1,4 +1,4 @@
-export type WatchlistStatus = 'watching' | 'planned' | 'completed';
+export type WatchlistStatus = 'watching' | 'planned' | 'completed' | 'favorite';
 
 export const WATCHLIST_STATUS_OPTIONS: Array<{
   id: 'all' | WatchlistStatus;
@@ -6,8 +6,9 @@ export const WATCHLIST_STATUS_OPTIONS: Array<{
 }> = [
   { id: 'all', label: 'Semua' },
   { id: 'watching', label: 'Sedang Ditonton' },
-  { id: 'planned', label: 'Rencana' },
   { id: 'completed', label: 'Selesai' },
+  { id: 'planned', label: 'Rencana Tonton' },
+  { id: 'favorite', label: 'Favorit' },
 ];
 
 const STORAGE_KEY = 'zonestream_library_status_v1';
@@ -57,9 +58,11 @@ export function setWatchlistItemStatus(
 export function getWatchlistStatusLabel(status: WatchlistStatus): string {
   switch (status) {
     case 'planned':
-      return 'Rencana';
+      return 'Rencana Tonton';
     case 'completed':
       return 'Selesai';
+    case 'favorite':
+      return 'Favorit';
     default:
       return 'Sedang Ditonton';
   }

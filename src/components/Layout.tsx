@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Settings,
   ShieldAlert,
+  Store,
   Trophy,
   User as UserIcon,
   Users,
@@ -59,6 +60,7 @@ export function Layout({
     { to: '/schedule', label: t.navSchedule, icon: CalendarDays },
     { to: '/catalog', label: t.navCatalog, icon: Compass },
     { to: '/quiz', label: 'Kuis', icon: Sparkles },
+    { to: '/store', label: 'Toko VIP', icon: Store },
     { to: '/community', label: t.navCommunity, icon: Users },
     { to: '/chat', label: t.navChat, icon: MessageCircle },
   ];
@@ -169,7 +171,7 @@ export function Layout({
       {!user && authError && authError.toLowerCase().includes('dibanned') && (
         <div
           role="alert"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] w-[calc(100%-2rem)] max-w-md px-4 py-3 rounded-2xl bg-rose-950/95 border border-rose-500/60 text-rose-100 shadow-2xl backdrop-blur-md flex items-center gap-3"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] w-[calc(100%-2rem)] max-w-md px-4 py-3 rounded-2xl bg-rose-950 border border-rose-500/60 text-rose-100 shadow-2xl flex items-center gap-3"
         >
           <span className="w-8 h-8 rounded-xl bg-rose-500/25 border border-rose-400/50 text-rose-300 flex items-center justify-center shrink-0">
             <ShieldAlert className="w-4 h-4" />
@@ -298,6 +300,18 @@ export function Layout({
                   <BackdropToggle compact />
                 </div>
 
+                <Link
+                  to="/settings"
+                  onClick={() => setShowDesktopTools(false)}
+                  className="w-full h-9 px-3 rounded-xl bg-[#1E212B] hover:bg-[#282C3A] border border-white/[0.08] text-xs font-bold text-white inline-flex items-center justify-between transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Settings className="w-3.5 h-3.5 text-[#E84A18]" />
+                    <span>Pengaturan Akun</span>
+                  </span>
+                  <span className="text-[11px] text-gray-400">→</span>
+                </Link>
+
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
                   <span className="text-[11px] text-gray-400 font-medium">Bantuan & Aplikasi</span>
                   <div className="flex items-center gap-1.5">
@@ -413,7 +427,15 @@ export function Layout({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-5 gap-1.5">
+                  <Link
+                    to="/store"
+                    onClick={() => setShowQuickGearMenu(false)}
+                    className="p-2 rounded-2xl bg-[#1E212B] hover:bg-[#262A36] border border-primary/40 flex flex-col items-center gap-1 text-center"
+                  >
+                    <Store className="w-4 h-4 text-primary" />
+                    <span className="text-[10px] font-bold text-white">Toko</span>
+                  </Link>
                   <Link
                     to="/chat"
                     onClick={() => setShowQuickGearMenu(false)}
@@ -452,6 +474,18 @@ export function Layout({
                     <span className="text-[10px] font-bold text-white">Komunitas</span>
                   </Link>
                 </div>
+
+                <Link
+                  to="/settings"
+                  onClick={() => setShowQuickGearMenu(false)}
+                  className="w-full min-h-[42px] px-3.5 rounded-2xl bg-[#1E212B] hover:bg-[#262A36] border border-white/[0.08] text-xs font-bold text-white flex items-center justify-between transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-[#E84A18]" />
+                    <span>Pengaturan Akun &amp; Pemutar</span>
+                  </span>
+                  <span className="text-xs text-gray-400">→</span>
+                </Link>
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2">

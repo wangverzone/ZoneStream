@@ -171,7 +171,7 @@ export function QualitySelectorDrawer({
         type="button"
         aria-label="Tutup panel kualitas"
         onClick={onClose}
-        className="fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/75 transition-opacity"
       />
 
       {/* Responsive Bottom Sheet (Mobile) / Right Drawer (Desktop) */}
@@ -545,7 +545,7 @@ export function QualitySelectorDrawer({
         </div>
 
         {/* Sticky Bottom Action Bar (Thumb Zone) */}
-        <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#12141C]/95 backdrop-blur-md flex items-center gap-2.5 shrink-0">
+        <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#12141C] flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             disabled={fetchingMirrorSource || switchingMirror}
