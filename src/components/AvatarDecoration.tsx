@@ -260,7 +260,19 @@ export function normalizeDecorationId(
   };
 
   if (legacyMap[id]) return legacyMap[id];
-  if (id === 'frame-naga-emas' || id === 'frame-cyberpunk' || id === 'frame-kultivator') return id;
+  if (
+    id === 'frame-naga-emas' ||
+    id === 'frame-cyberpunk' ||
+    id === 'frame-kultivator' ||
+    id === 'frame-iblis-surgawi' ||
+    id === 'frame-pedang-dewa' ||
+    id === 'frame-mecha-overdrive' ||
+    id === 'frame-sakura-mistik' ||
+    id === 'frame-petir-ungu' ||
+    id === 'frame-raja-iblis'
+  ) {
+    return id;
+  }
   if (LEVEL_RANK_BORDERS.some((r) => r.id === id)) return id;
   if (STREAK_FRAME_REWARDS.some((s) => s.id === id)) return id;
   if (DISCORD_AVATAR_DECORATIONS.some((d) => d.id === id)) return id;
@@ -1150,6 +1162,154 @@ function render3DDecorationSvg(id: string, uid = 'g') {
               {/* Bottom Lotus Blossom */}
               <path d="M46 101 Q60 90 74 101 Q60 114 46 101 Z" fill="#10B981" stroke="#FDE68A" strokeWidth="1.3" />
               <circle cx="60" cy="100" r="3" fill="#FEF08A" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'frame-iblis-surgawi':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-slow">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_16px_rgba(147,51,234,0.9)]">
+              <defs>
+                <linearGradient id="store-iblis-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#DC2626" />
+                  <stop offset="50%" stopColor="#9333EA" />
+                  <stop offset="100%" stopColor="#4C1D95" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="url(#store-iblis-grad)" strokeWidth="4.2" strokeDasharray="28 6 12 6" />
+              <circle cx="60" cy="60" r="49" fill="none" stroke="#F43F5E" strokeWidth="1.4" strokeDasharray="8 16" opacity="0.85" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              <path d="M24 30 C10 10, 14 2, 30 6 C25 14, 34 22, 42 26 Z" fill="#7E22CE" stroke="#FB7185" strokeWidth="1.3" />
+              <path d="M96 30 C110 10, 106 2, 90 6 C95 14, 86 22, 78 26 Z" fill="#7E22CE" stroke="#FB7185" strokeWidth="1.3" />
+              <path d="M52 100 Q60 116 68 100 Q60 108 52 100 Z" fill="#DC2626" opacity="0.9" />
+              <circle cx="60" cy="14" r="3.5" fill="#FB7185" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'frame-pedang-dewa':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_15px_rgba(56,189,248,0.88)]">
+              <defs>
+                <linearGradient id="store-pedang-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#E0F2FE" />
+                  <stop offset="50%" stopColor="#38BDF8" />
+                  <stop offset="100%" stopColor="#1D4ED8" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="url(#store-pedang-grad)" strokeWidth="3.2" strokeDasharray="32 10" />
+              <polygon points="60,1 63,16 60,21 57,16" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1" />
+              <polygon points="119,60 104,63 99,60 104,57" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1" />
+              <polygon points="60,119 57,104 60,99 63,104" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1" />
+              <polygon points="1,60 16,57 21,60 16,63" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-spin-rev opacity-80">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              <circle cx="60" cy="60" r="49" fill="none" stroke="#BAE6FD" strokeWidth="1.2" strokeDasharray="4 14" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'frame-mecha-overdrive':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-slow">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_12px_rgba(239,68,68,0.75)]">
+              <circle cx="60" cy="60" r="45" fill="none" stroke="#F59E0B" strokeWidth="3.6" strokeDasharray="18 8 6 8" />
+              <circle cx="60" cy="60" r="49" fill="none" stroke="#EF4444" strokeWidth="1.6" strokeDasharray="12 18" />
+            </svg>
+          </div>
+          <svg viewBox="0 0 120 120" className="absolute inset-0 w-full h-full overflow-visible">
+            <polygon points="34,12 86,12 80,19 40,19" fill="#EF4444" stroke="#FEF08A" strokeWidth="1" />
+            <rect x="6" y="52" width="10" height="16" rx="2" fill="#F59E0B" stroke="#7F1D1D" strokeWidth="1" />
+            <rect x="104" y="52" width="10" height="16" rx="2" fill="#F59E0B" stroke="#7F1D1D" strokeWidth="1" />
+            <path d="M40 101 L80 101 L74 108 L46 108 Z" fill="#FBBF24" stroke="#EF4444" strokeWidth="1" />
+            <circle cx="11" cy="60" r="2" fill="#FEE2E2" />
+            <circle cx="109" cy="60" r="2" fill="#FEE2E2" />
+          </svg>
+        </div>
+      );
+
+    case 'frame-sakura-mistik':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-slow">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_12px_rgba(244,114,182,0.85)]">
+              <defs>
+                <linearGradient id="store-sakura-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FBCFE8" />
+                  <stop offset="50%" stopColor="#F472B6" />
+                  <stop offset="100%" stopColor="#EC4899" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="url(#store-sakura-grad)" strokeWidth="3.2" strokeDasharray="24 6" />
+              <ellipse cx="60" cy="14" rx="5.5" ry="3.2" fill="#FBCFE8" transform="rotate(-15 60 14)" />
+              <ellipse cx="104" cy="46" rx="5" ry="3" fill="#F9A8D4" transform="rotate(35 104 46)" />
+              <ellipse cx="17" cy="76" rx="5.5" ry="3" fill="#F472B6" transform="rotate(-40 17 76)" />
+              <ellipse cx="78" cy="103" rx="5" ry="2.8" fill="#FBCFE8" transform="rotate(20 78 103)" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              <circle cx="28" cy="24" r="3" fill="#FCE7F3" />
+              <circle cx="94" cy="94" r="2.6" fill="#FBCFE8" />
+              <circle cx="24" cy="96" r="2.2" fill="#F472B6" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'frame-petir-ungu':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_16px_rgba(168,85,247,0.95)]">
+              <circle cx="60" cy="60" r="44" fill="none" stroke="#C084FC" strokeWidth="3.6" strokeDasharray="16 6 8 6" />
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#E9D5FF" strokeWidth="1.2" strokeDasharray="6 14" opacity="0.9" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              <polyline points="20,26 12,42 22,42 14,58" fill="none" stroke="#E9D5FF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points="100,26 108,42 98,42 106,58" fill="none" stroke="#C084FC" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points="54,6 62,15 56,17 65,26" fill="none" stroke="#F3E8FF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'frame-raja-iblis':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-rev">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_18px_rgba(220,38,38,0.95)]">
+              <defs>
+                <linearGradient id="store-raja-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#18181B" />
+                  <stop offset="45%" stopColor="#DC2626" />
+                  <stop offset="100%" stopColor="#7F1D1D" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="url(#store-raja-grad)" strokeWidth="4.6" strokeDasharray="34 6" />
+              <circle cx="60" cy="60" r="49" fill="none" stroke="#FCA5A5" strokeWidth="1.2" strokeDasharray="5 12" opacity="0.8" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              <path d="M36 22 L42 6 L53 16 L60 2 L67 16 L78 6 L84 22 Z" fill="#18181B" stroke="#EF4444" strokeWidth="1.5" />
+              <circle cx="60" cy="14" r="2.8" fill="#EF4444" />
+              <polygon points="60,96 68,108 60,117 52,108" fill="#991B1B" stroke="#FCA5A5" strokeWidth="1.2" />
             </svg>
           </div>
         </div>

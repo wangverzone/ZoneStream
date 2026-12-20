@@ -60,7 +60,7 @@ export function Layout({
     { to: '/schedule', label: t.navSchedule, icon: CalendarDays },
     { to: '/catalog', label: t.navCatalog, icon: Compass },
     { to: '/quiz', label: 'Kuis', icon: Sparkles },
-    { to: '/store', label: 'Toko VIP', icon: Store },
+    { to: '/store', label: 'Toko', icon: Store },
     { to: '/community', label: t.navCommunity, icon: Users },
     { to: '/chat', label: t.navChat, icon: MessageCircle },
   ];
@@ -189,7 +189,7 @@ export function Layout({
       )}
 
       {/* Desktop Top Navigation Bar (Clean, Unclipped 1024px–1920px) */}
-      <header className="hidden lg:flex sticky top-0 z-40 items-center justify-between gap-4 xl:gap-6 px-4 xl:px-8 h-16 bg-[#0D0E12]/95 border-b border-white/[0.07]">
+      <header className="hidden lg:flex sticky top-0 z-40 items-center justify-between gap-4 xl:gap-6 px-4 xl:px-8 h-16 bg-[#0D0E12] backdrop-blur-md border-b border-white/[0.08]">
         <div className="flex items-center gap-5 xl:gap-7 min-w-0">
           <Link
             to="/"

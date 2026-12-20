@@ -58,6 +58,9 @@ export interface UserProfile {
   unlockedEpisodes?: string[];
   adFreeTickets?: number;
   offlineTickets?: number;
+  vipEpisodeTickets?: number;
+  renameTickets?: number;
+  ownedStickerPacks?: string[];
   adFreePassUntil?: string | null;
   offlinePassUntil?: string | null;
   profileTheme?: string;

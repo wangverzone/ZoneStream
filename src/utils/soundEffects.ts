@@ -362,3 +362,90 @@ export function playSoundEffect(
     // Ignore audio errors when device/browser blocks playback
   }
 }
+
+export type StoreSoundKind = 'coinGain' | 'vipUnlock' | 'itemPurchase';
+
+const STORE_MUTE_STORAGE_KEY = 'zonestream_store_sfx_muted_v1';
+const STORE_MUTE_EVENT = 'zonestream:store-sfx-mute-change';
+
+export function isStoreSoundMuted(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(STORE_MUTE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setStoreSoundMuted(muted: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORE_MUTE_STORAGE_KEY, muted ? '1' : '0');
+    window.dispatchEvent(new CustomEvent(STORE_MUTE_EVENT, { detail: muted }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function useStoreSoundMute(): [boolean, (next: boolean) => void] {
+  const [muted, setMuted] = useState<boolean>(() => isStoreSoundMuted());
+
+  useEffect(() => {
+    const sync = () => setMuted(isStoreSoundMuted());
+    window.addEventListener(STORE_MUTE_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(STORE_MUTE_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const toggle = (next: boolean) => {
+    setStoreSoundMuted(next);
+    setMuted(next);
+  };
+
+  return [muted, toggle];
+}
+
+export function playStoreSoundEffect(kind: StoreSoundKind): void {
+  try {
+    if (isStoreSoundMuted()) return;
+    const settings = getSoundSettings();
+    const vol = settings.volume > 0.01 ? settings.volume : 0.75;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.01;
+    const base = 0.24 * vol;
+
+    if (kind === 'coinGain') {
+      // Crisp multi-coin chime cascade
+      scheduleTone(ctx, now, 0.12, 1318.51, 1318.51, 'sine', base * 0.85);
+      scheduleTone(ctx, now + 0.065, 0.14, 1760.0, 1760.0, 'triangle', base * 0.8);
+      scheduleTone(ctx, now + 0.13, 0.16, 2093.0, 2093.0, 'sine', base * 0.82);
+      scheduleTone(ctx, now + 0.195, 0.34, 2637.02, 2637.02, 'sine', base * 0.75);
+      scheduleTone(ctx, now + 0.21, 0.32, 1318.51, 1318.51, 'triangle', base * 0.35);
+      return;
+    }
+
+    if (kind === 'vipUnlock') {
+      // Warm celebratory VIP fanfare chord
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+      notes.forEach((freq, idx) => {
+        const dur = idx === notes.length - 1 ? 0.52 : 0.16;
+        scheduleTone(ctx, now + idx * 0.075, dur, freq, freq, 'triangle', base * 0.82);
+      });
+      scheduleTone(ctx, now + 0.32, 0.5, 523.25, 523.25, 'sine', base * 0.45);
+      scheduleTone(ctx, now + 0.32, 0.5, 783.99, 783.99, 'sine', base * 0.45);
+      return;
+    }
+
+    // itemPurchase: crisp store unlock sparkle
+    scheduleTone(ctx, now, 0.12, 659.25, 659.25, 'triangle', base * 0.75);
+    scheduleTone(ctx, now + 0.075, 0.15, 880.0, 880.0, 'sine', base * 0.8);
+    scheduleTone(ctx, now + 0.15, 0.3, 1318.51, 1318.51, 'sine', base * 0.82);
+  } catch {
+    // Ignore audio errors when device/browser blocks playback
+  }
+}

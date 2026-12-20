@@ -18,16 +18,26 @@ export const EPISODE_UNLOCK_COIN_COST = 15;
 export interface StoreCosmeticSpec {
   id: string;
   itemName: string;
-  kind: 'frame' | 'title' | 'name-color' | 'ticket-adfree' | 'ticket-offline';
+  kind:
+    | 'frame'
+    | 'title'
+    | 'name-color'
+    | 'ticket-adfree'
+    | 'ticket-offline'
+    | 'ticket-vip-ep'
+    | 'ticket-rename'
+    | 'sticker-pack';
   coinPrice: number;
   priceIdr: number;
   frameId?: string;
   titleLabel?: string;
   nameColorId?: string;
+  stickerPackId?: string;
   durationHours?: number;
 }
 
 export const STORE_COSMETIC_SPECS: Record<string, StoreCosmeticSpec> = {
+  // 1. Bingkai Avatar (9 item)
   'frame-naga-emas': {
     id: 'frame-naga-emas',
     itemName: 'Frame Naga Emas',
@@ -52,23 +62,109 @@ export const STORE_COSMETIC_SPECS: Record<string, StoreCosmeticSpec> = {
     priceIdr: 28000,
     frameId: 'frame-kultivator',
   },
+  'frame-iblis-surgawi': {
+    id: 'frame-iblis-surgawi',
+    itemName: 'Frame Iblis Surgawi',
+    kind: 'frame',
+    coinPrice: 300,
+    priceIdr: 30000,
+    frameId: 'frame-iblis-surgawi',
+  },
+  'frame-pedang-dewa': {
+    id: 'frame-pedang-dewa',
+    itemName: 'Frame Pedang Dewa',
+    kind: 'frame',
+    coinPrice: 270,
+    priceIdr: 27000,
+    frameId: 'frame-pedang-dewa',
+  },
+  'frame-mecha-overdrive': {
+    id: 'frame-mecha-overdrive',
+    itemName: 'Frame Mecha Overdrive',
+    kind: 'frame',
+    coinPrice: 240,
+    priceIdr: 24000,
+    frameId: 'frame-mecha-overdrive',
+  },
+  'frame-sakura-mistik': {
+    id: 'frame-sakura-mistik',
+    itemName: 'Frame Sakura Mistik',
+    kind: 'frame',
+    coinPrice: 180,
+    priceIdr: 18000,
+    frameId: 'frame-sakura-mistik',
+  },
+  'frame-petir-ungu': {
+    id: 'frame-petir-ungu',
+    itemName: 'Frame Petir Ungu',
+    kind: 'frame',
+    coinPrice: 260,
+    priceIdr: 26000,
+    frameId: 'frame-petir-ungu',
+  },
+  'frame-raja-iblis': {
+    id: 'frame-raja-iblis',
+    itemName: 'Frame Raja Iblis',
+    kind: 'frame',
+    coinPrice: 350,
+    priceIdr: 35000,
+    frameId: 'frame-raja-iblis',
+  },
+
+  // 2. Title Khusus & Warna Nama Bercahaya (7 item)
+  'title-kaisar-langit': {
+    id: 'title-kaisar-langit',
+    itemName: 'Title Kaisar Langit',
+    kind: 'title',
+    coinPrice: 200,
+    priceIdr: 20000,
+    titleLabel: 'Kaisar Langit',
+    nameColorId: 'gold-glow',
+  },
   'title-sultan': {
     id: 'title-sultan',
     itemName: 'Title Sultan ZonaStream',
     kind: 'title',
-    coinPrice: 300,
-    priceIdr: 30000,
+    coinPrice: 400,
+    priceIdr: 40000,
     titleLabel: 'Sultan ZonaStream',
-    nameColorId: 'gold-glow',
+    nameColorId: 'rainbow-neon',
+  },
+  'title-pendekar-abadi': {
+    id: 'title-pendekar-abadi',
+    itemName: 'Title Pendekar Abadi',
+    kind: 'title',
+    coinPrice: 150,
+    priceIdr: 15000,
+    titleLabel: 'Pendekar Abadi',
+    nameColorId: 'jade-glow',
+  },
+  'title-wibu-sepuh': {
+    id: 'title-wibu-sepuh',
+    itemName: 'Title Wibu Sepuh',
+    kind: 'title',
+    coinPrice: 120,
+    priceIdr: 12000,
+    titleLabel: 'Wibu Sepuh',
+    nameColorId: 'electric-blue',
   },
   'title-top-supporter': {
     id: 'title-top-supporter',
     itemName: 'Title Top Supporter',
     kind: 'title',
-    coinPrice: 200,
-    priceIdr: 20000,
+    coinPrice: 300,
+    priceIdr: 30000,
     titleLabel: 'Top Supporter',
-    nameColorId: 'violet-glow',
+    nameColorId: 'diamond-glow',
+  },
+  'title-pemburu-donghua': {
+    id: 'title-pemburu-donghua',
+    itemName: 'Title Pemburu Donghua',
+    kind: 'title',
+    coinPrice: 150,
+    priceIdr: 15000,
+    titleLabel: 'Pemburu Donghua',
+    nameColorId: 'fire-red',
   },
   'color-aurora': {
     id: 'color-aurora',
@@ -78,13 +174,37 @@ export const STORE_COSMETIC_SPECS: Record<string, StoreCosmeticSpec> = {
     priceIdr: 12000,
     nameColorId: 'aurora-glow',
   },
+
+  // 3. Tiket & Item Fungsional (5 item)
   'ticket-adfree-24h': {
     id: 'ticket-adfree-24h',
     itemName: 'Tiket Bebas Iklan 24 Jam',
     kind: 'ticket-adfree',
-    coinPrice: 40,
-    priceIdr: 4000,
+    coinPrice: 50,
+    priceIdr: 5000,
     durationHours: 24,
+  },
+  'ticket-vip-ep': {
+    id: 'ticket-vip-ep',
+    itemName: 'Tiket Buka 1 Episode VIP Gratis',
+    kind: 'ticket-vip-ep',
+    coinPrice: 30,
+    priceIdr: 3000,
+  },
+  'ticket-rename': {
+    id: 'ticket-rename',
+    itemName: 'Tiket Ganti Username / Nama Tampilan',
+    kind: 'ticket-rename',
+    coinPrice: 100,
+    priceIdr: 10000,
+  },
+  'card-sticker-zonechat': {
+    id: 'card-sticker-zonechat',
+    itemName: 'Kartu Stiker Chat Eksklusif ZoneChat',
+    kind: 'sticker-pack',
+    coinPrice: 150,
+    priceIdr: 15000,
+    stickerPackId: 'zonechat-vip-pack',
   },
   'ticket-offline-24h': {
     id: 'ticket-offline-24h',
@@ -125,6 +245,9 @@ router.get('/inventory', requireAuth, async (req: AuthenticatedRequest, res) => 
       unlockedEpisodes: pub.unlockedEpisodes || [],
       adFreeTickets: pub.adFreeTickets || 0,
       offlineTickets: pub.offlineTickets || 0,
+      vipEpisodeTickets: pub.vipEpisodeTickets || 0,
+      renameTickets: pub.renameTickets || 0,
+      ownedStickerPacks: pub.ownedStickerPacks || [],
       adFreePassUntil: pub.adFreePassUntil || '',
       offlinePassUntil: pub.offlinePassUntil || '',
     },
@@ -161,6 +284,13 @@ router.post('/buy-with-coins', requireAuth, async (req: AuthenticatedRequest, re
     ) {
       return res.status(409).json({ ok: false, error: 'Warna nama ini sudah kamu miliki.' });
     }
+    if (
+      spec.kind === 'sticker-pack' &&
+      spec.stickerPackId &&
+      pub.ownedStickerPacks?.includes(spec.stickerPackId)
+    ) {
+      return res.status(409).json({ ok: false, error: 'Paket stiker ini sudah aktif di akun kamu.' });
+    }
 
     const currentCoins = Math.max(0, Math.floor(Number(pub.coins ?? 0)));
     if (currentCoins < spec.coinPrice) {
@@ -180,10 +310,14 @@ router.post('/buy-with-coins', requireAuth, async (req: AuthenticatedRequest, re
       const frames = new Set(Array.isArray(current.ownedFrames) ? current.ownedFrames : []);
       const titles = new Set(Array.isArray(current.ownedTitles) ? current.ownedTitles : []);
       const colors = new Set(Array.isArray(current.ownedNameColors) ? current.ownedNameColors : []);
+      const stickerPacks = new Set(
+        Array.isArray(current.ownedStickerPacks) ? current.ownedStickerPacks : []
+      );
 
       if (spec.frameId) frames.add(spec.frameId);
       if (spec.titleLabel) titles.add(spec.titleLabel);
       if (spec.nameColorId) colors.add(spec.nameColorId);
+      if (spec.stickerPackId) stickerPacks.add(spec.stickerPackId);
 
       return {
         ...current,
@@ -192,6 +326,7 @@ router.post('/buy-with-coins', requireAuth, async (req: AuthenticatedRequest, re
         ownedFrames: Array.from(frames),
         ownedTitles: Array.from(titles),
         ownedNameColors: Array.from(colors),
+        ownedStickerPacks: Array.from(stickerPacks),
         ...(spec.frameId ? { activeBorder: spec.frameId } : {}),
         ...(spec.titleLabel ? { activeTitle: spec.titleLabel } : {}),
         ...(spec.nameColorId ? { activeNameColor: spec.nameColorId } : {}),
@@ -200,6 +335,12 @@ router.post('/buy-with-coins', requireAuth, async (req: AuthenticatedRequest, re
           : {}),
         ...(spec.kind === 'ticket-offline'
           ? { offlineTickets: Math.max(0, Number(current.offlineTickets ?? 0)) + 1 }
+          : {}),
+        ...(spec.kind === 'ticket-vip-ep'
+          ? { vipEpisodeTickets: Math.max(0, Number(current.vipEpisodeTickets ?? 0)) + 1 }
+          : {}),
+        ...(spec.kind === 'ticket-rename'
+          ? { renameTickets: Math.max(0, Number(current.renameTickets ?? 0)) + 1 }
           : {}),
       };
     });

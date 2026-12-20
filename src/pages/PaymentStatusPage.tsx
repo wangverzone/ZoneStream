@@ -11,6 +11,10 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import {
+  StoreRewardCelebration,
+  type StoreRewardEvent,
+} from '../components/store/StoreRewardCelebration';
 import { useAuth } from '../context/AuthContext';
 import {
   formatIdr,
@@ -18,6 +22,7 @@ import {
   updateLastDokuOrderStatus,
   type SavedDokuOrder,
 } from '../data/dokuPackages';
+import { resolveStoreRewardMeta } from '../data/storeCatalog';
 
 type PaymentVisualStatus = 'success' | 'pending' | 'failed';
 
@@ -55,6 +60,8 @@ export function PaymentStatusPage() {
   const [serverAmount, setServerAmount] = useState<number>(0);
   const [serverPayUrl, setServerPayUrl] = useState<string>('');
   const [checking, setChecking] = useState(false);
+  const [celebrationEvent, setCelebrationEvent] = useState<StoreRewardEvent | null>(null);
+  const celebratedOrderRef = useRef<string>('');
 
   const paramStatus = normalizeStatus(
     searchParams.get('status') ||
@@ -138,6 +145,22 @@ export function PaymentStatusPage() {
     lastOrder?.itemName ||
     'Paket VIP / Koin ZoneStream';
 
+  useEffect(() => {
+    if (status !== 'success') return;
+    const dedupeKey = orderId || itemName;
+    if (celebratedOrderRef.current === dedupeKey) return;
+    celebratedOrderRef.current = dedupeKey;
+    const meta = resolveStoreRewardMeta(itemName);
+    setCelebrationEvent({
+      id: Date.now(),
+      kind: meta.kind,
+      itemName: meta.itemName,
+      coinsAdded: meta.coinsAdded,
+      bonusExp: meta.bonusExp,
+      durationDays: meta.durationDays,
+    });
+  }, [status, orderId, itemName]);
+
   const rawAmount = Number(
     serverAmount || searchParams.get('amount') || lastOrder?.amount || 0
   );
@@ -149,7 +172,7 @@ export function PaymentStatusPage() {
       icon: CheckCircle2,
       badge: 'Pembayaran Berhasil',
       title: 'Terima kasih! Transaksi Anda selesai.',
-      desc: 'Status VIP atau saldo Koin telah diperbarui otomatis di akun Anda secara real-time.',
+      desc: 'Status VIP, saldo Koin, atau item telah diperbarui otomatis di akun Anda secara real-time.',
       tone: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
       iconWrap: 'bg-emerald-500 text-white',
     },
@@ -165,7 +188,7 @@ export function PaymentStatusPage() {
       icon: XCircle,
       badge: 'Pembayaran Gagal',
       title: 'Transaksi belum berhasil atau dibatalkan.',
-      desc: 'Tidak ada saldo yang terpotong jika pembayaran dibatalkan atau kedaluwarsa. Anda dapat membuat transaksi baru dari halaman Profil.',
+      desc: 'Tidak ada saldo yang terpotong jika pembayaran dibatalkan atau kedaluwarsa. Anda dapat membuat transaksi baru dari halaman Toko.',
       tone: 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300',
       iconWrap: 'bg-rose-500 text-white',
     },
@@ -195,6 +218,10 @@ export function PaymentStatusPage() {
               {statusConfig.desc}
             </p>
           </div>
+
+          {status === 'success' && celebrationEvent && (
+            <StoreRewardCelebration event={celebrationEvent} showInventoryLink={false} />
+          )}
 
           <div className="rounded-2xl bg-slate-50 dark:bg-[#0D0F14] border border-slate-200 dark:border-white/10 p-4 space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
@@ -252,11 +279,17 @@ export function PaymentStatusPage() {
               </button>
             )}
             <Link
+              to="/store"
+              className="flex-1 min-h-[44px] px-4 rounded-xl bg-primary hover:opacity-90 text-primary-content text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-opacity"
+            >
+              <span>Kembali ke Toko</span>
+            </Link>
+            <Link
               to="/profile"
               className="flex-1 min-h-[44px] px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-900 dark:text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Kembali ke Profil</span>
+              <span>Profil &amp; Inventaris</span>
             </Link>
             <Link
               to="/"

@@ -48,6 +48,9 @@ export interface IUser {
   unlockedEpisodes?: string[];
   adFreeTickets?: number;
   offlineTickets?: number;
+  vipEpisodeTickets?: number;
+  renameTickets?: number;
+  ownedStickerPacks?: string[];
   adFreePassUntil?: string | null;
   offlinePassUntil?: string | null;
   profileTheme: string;
@@ -174,6 +177,9 @@ const UserSchema = new Schema<IUserDocument>(
     unlockedEpisodes: { type: [String], default: [] },
     adFreeTickets: { type: Number, default: 0, min: 0 },
     offlineTickets: { type: Number, default: 0, min: 0 },
+    vipEpisodeTickets: { type: Number, default: 0, min: 0 },
+    renameTickets: { type: Number, default: 0, min: 0 },
+    ownedStickerPacks: { type: [String], default: [] },
     adFreePassUntil: { type: String, default: '' },
     offlinePassUntil: { type: String, default: '' },
     profileTheme: { type: String, default: 'default' },

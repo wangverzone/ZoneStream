@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export type NinnaColor =
@@ -524,9 +525,9 @@ export function NinnaModal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -566,6 +567,7 @@ export function NinnaModal({
         )}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -244,6 +244,28 @@ html.theme-transitioning::after {
   background-position: 0 0, 12px 12px;
 }
 
+@keyframes rainbowNeonFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.text-rainbow-neon {
+  background: linear-gradient(90deg, #ff6ec7, #ffd166, #06d6a0, #38bdf8, #a78bfa, #ff6ec7);
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rainbowNeonFlow 3.5s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.55));
+}
+
 @keyframes streakSpin {
   from {
     transform: translate3d(0, 0, 0) rotate(0deg);
@@ -535,6 +557,70 @@ html.theme-transitioning::after {
 
 .animate-ninna-enter {
   animation: ninnaEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes coinFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.85, 0.85, 1);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1.06, 1.06, 1);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, -18px, 0) scale3d(1, 1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -30px, 0) scale3d(0.95, 0.95, 1);
+  }
+}
+
+@keyframes coinSuccessPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale3d(0.82, 0.82, 1);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale3d(1.05, 1.05, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes coinParticleFly {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale3d(0.5, 0.5, 1) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--coin-tx, 0px), var(--coin-ty, -42px), 0)
+      scale3d(1.05, 1.05, 1) rotate(var(--coin-rot, 18deg));
+  }
+}
+
+.animate-coin-float-up {
+  animation: coinFloatUp 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-coin-success-pop {
+  animation: coinSuccessPop 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-coin-particle {
+  animation: coinParticleFly 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 /* ============================================================================

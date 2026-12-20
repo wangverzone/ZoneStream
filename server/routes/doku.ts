@@ -33,7 +33,8 @@ export interface CheckoutPackageSpec {
   grantFrameId?: string;
   grantTitle?: string;
   grantNameColorId?: string;
-  ticketKind?: 'adfree' | 'offline';
+  grantStickerPackId?: string;
+  ticketKind?: 'adfree' | 'offline' | 'vip_ep' | 'rename';
   ticketCount?: number;
 }
 
@@ -144,26 +145,130 @@ export const CHECKOUT_PACKAGES: CheckoutPackageSpec[] = [
     grantFrameId: 'frame-kultivator',
   },
   {
-    id: 'title-sultan',
-    itemName: 'Title Sultan ZonaStream',
+    id: 'frame-iblis-surgawi',
+    itemName: 'Frame Iblis Surgawi',
     amount: 30000,
     kind: 'cosmetic',
     durationDays: 0,
     bonusExp: 150,
     coinAmount: 0,
-    grantTitle: 'Sultan ZonaStream',
-    grantNameColorId: 'gold-glow',
+    grantFrameId: 'frame-iblis-surgawi',
   },
   {
-    id: 'title-top-supporter',
-    itemName: 'Title Top Supporter',
+    id: 'frame-pedang-dewa',
+    itemName: 'Frame Pedang Dewa',
+    amount: 27000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 120,
+    coinAmount: 0,
+    grantFrameId: 'frame-pedang-dewa',
+  },
+  {
+    id: 'frame-mecha-overdrive',
+    itemName: 'Frame Mecha Overdrive',
+    amount: 24000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 100,
+    coinAmount: 0,
+    grantFrameId: 'frame-mecha-overdrive',
+  },
+  {
+    id: 'frame-sakura-mistik',
+    itemName: 'Frame Sakura Mistik',
+    amount: 18000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 80,
+    coinAmount: 0,
+    grantFrameId: 'frame-sakura-mistik',
+  },
+  {
+    id: 'frame-petir-ungu',
+    itemName: 'Frame Petir Ungu',
+    amount: 26000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 120,
+    coinAmount: 0,
+    grantFrameId: 'frame-petir-ungu',
+  },
+  {
+    id: 'frame-raja-iblis',
+    itemName: 'Frame Raja Iblis',
+    amount: 35000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 200,
+    coinAmount: 0,
+    grantFrameId: 'frame-raja-iblis',
+  },
+  {
+    id: 'title-kaisar-langit',
+    itemName: 'Title Kaisar Langit',
     amount: 20000,
     kind: 'cosmetic',
     durationDays: 0,
     bonusExp: 100,
     coinAmount: 0,
+    grantTitle: 'Kaisar Langit',
+    grantNameColorId: 'gold-glow',
+  },
+  {
+    id: 'title-sultan',
+    itemName: 'Title Sultan ZonaStream',
+    amount: 40000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 200,
+    coinAmount: 0,
+    grantTitle: 'Sultan ZonaStream',
+    grantNameColorId: 'rainbow-neon',
+  },
+  {
+    id: 'title-pendekar-abadi',
+    itemName: 'Title Pendekar Abadi',
+    amount: 15000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 80,
+    coinAmount: 0,
+    grantTitle: 'Pendekar Abadi',
+    grantNameColorId: 'jade-glow',
+  },
+  {
+    id: 'title-wibu-sepuh',
+    itemName: 'Title Wibu Sepuh',
+    amount: 12000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 60,
+    coinAmount: 0,
+    grantTitle: 'Wibu Sepuh',
+    grantNameColorId: 'electric-blue',
+  },
+  {
+    id: 'title-top-supporter',
+    itemName: 'Title Top Supporter',
+    amount: 30000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 150,
+    coinAmount: 0,
     grantTitle: 'Top Supporter',
-    grantNameColorId: 'violet-glow',
+    grantNameColorId: 'diamond-glow',
+  },
+  {
+    id: 'title-pemburu-donghua',
+    itemName: 'Title Pemburu Donghua',
+    amount: 15000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 80,
+    coinAmount: 0,
+    grantTitle: 'Pemburu Donghua',
+    grantNameColorId: 'fire-red',
   },
   {
     id: 'color-aurora',
@@ -178,13 +283,45 @@ export const CHECKOUT_PACKAGES: CheckoutPackageSpec[] = [
   {
     id: 'ticket-adfree-24h',
     itemName: 'Tiket Bebas Iklan 24 Jam',
-    amount: 4000,
+    amount: 5000,
     kind: 'ticket',
     durationDays: 0,
     bonusExp: 0,
     coinAmount: 0,
     ticketKind: 'adfree',
     ticketCount: 1,
+  },
+  {
+    id: 'ticket-vip-ep',
+    itemName: 'Tiket Buka 1 Episode VIP Gratis',
+    amount: 3000,
+    kind: 'ticket',
+    durationDays: 0,
+    bonusExp: 0,
+    coinAmount: 0,
+    ticketKind: 'vip_ep',
+    ticketCount: 1,
+  },
+  {
+    id: 'ticket-rename',
+    itemName: 'Tiket Ganti Username / Nama Tampilan',
+    amount: 10000,
+    kind: 'ticket',
+    durationDays: 0,
+    bonusExp: 0,
+    coinAmount: 0,
+    ticketKind: 'rename',
+    ticketCount: 1,
+  },
+  {
+    id: 'card-sticker-zonechat',
+    itemName: 'Kartu Stiker Chat Eksklusif ZoneChat',
+    amount: 15000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 100,
+    coinAmount: 0,
+    grantStickerPackId: 'zonechat-vip-pack',
   },
   {
     id: 'ticket-offline-24h',
@@ -680,15 +817,20 @@ export async function fulfillCheckoutTransaction(
           const nextFrames = new Set(Array.isArray(current.ownedFrames) ? current.ownedFrames : []);
           const nextTitles = new Set(Array.isArray(current.ownedTitles) ? current.ownedTitles : []);
           const nextColors = new Set(Array.isArray(current.ownedNameColors) ? current.ownedNameColors : []);
+          const nextStickerPacks = new Set(
+            Array.isArray(current.ownedStickerPacks) ? current.ownedStickerPacks : []
+          );
           if (pkg.grantFrameId) nextFrames.add(pkg.grantFrameId);
           if (pkg.grantTitle) nextTitles.add(pkg.grantTitle);
           if (pkg.grantNameColorId) nextColors.add(pkg.grantNameColorId);
+          if (pkg.grantStickerPackId) nextStickerPacks.add(pkg.grantStickerPackId);
           const expRes = applyExpAndLevelRewards(current, bonusExp);
           return {
             ...current,
             ownedFrames: Array.from(nextFrames),
             ownedTitles: Array.from(nextTitles),
             ownedNameColors: Array.from(nextColors),
+            ownedStickerPacks: Array.from(nextStickerPacks),
             ...(pkg.grantFrameId ? { activeBorder: pkg.grantFrameId } : {}),
             ...(pkg.grantTitle ? { activeTitle: pkg.grantTitle } : {}),
             ...(pkg.grantNameColorId ? { activeNameColor: pkg.grantNameColorId } : {}),
@@ -703,7 +845,7 @@ export async function fulfillCheckoutTransaction(
           uid: activeTx.uid,
           type: 'system',
           title: `${pkg.itemName} Masuk ke Inventaris!`,
-          message: `Pembayaran ${activeTx.orderId} berhasil. Item langsung dipasang dan dapat diatur kapan saja di Inventaris Saya.`,
+          message: `Pembayaran ${activeTx.orderId} berhasil. Item langsung aktif dan dapat diatur kapan saja di Inventaris Saya.`,
           link: '/profile?tab=inventory',
         }).catch(() => {});
       } else if (pkg?.kind === 'ticket') {
@@ -712,6 +854,10 @@ export async function fulfillCheckoutTransaction(
           ...current,
           ...(pkg.ticketKind === 'offline'
             ? { offlineTickets: Math.max(0, Number(current.offlineTickets ?? 0)) + addCount }
+            : pkg.ticketKind === 'vip_ep'
+            ? { vipEpisodeTickets: Math.max(0, Number(current.vipEpisodeTickets ?? 0)) + addCount }
+            : pkg.ticketKind === 'rename'
+            ? { renameTickets: Math.max(0, Number(current.renameTickets ?? 0)) + addCount }
             : { adFreeTickets: Math.max(0, Number(current.adFreeTickets ?? 0)) + addCount }),
         }));
 

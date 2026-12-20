@@ -3096,7 +3096,7 @@ export function WatchPage() {
                   src={activeUrl}
                   title={stream?.title || 'ZoneStream Player'}
                   allowFullScreen
-                  referrerPolicy="no-referrer"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
                   onLoad={handleNativeVideoReady}
                   onError={() =>

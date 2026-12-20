@@ -782,7 +782,7 @@ export function ChatPage() {
               </div>
               <h1 className="text-xl font-bold text-white">ZonaStream VIP &amp; Store</h1>
               <p className="text-sm text-[#b6bac3]">
-                Unlock Ad-Free streaming, Full HD/4K Early Access, VIP Crown badge, custom Avatar Frames, and Coin bundles via DOKU Checkout.
+                Unlock Ad-Free streaming, Full HD/4K Early Access, VIP Crown badge, custom Avatar Frames, and Coin bundles with instant secure checkout.
               </p>
               <Link
                 to="/store"

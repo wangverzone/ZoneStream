@@ -218,6 +218,11 @@ export function sanitizeUser(user: IUser): PublicUser {
   pub.activeNameColor = typeof pub.activeNameColor === 'string' ? pub.activeNameColor.trim() : '';
   pub.adFreeTickets = Math.max(0, Math.floor(Number(pub.adFreeTickets ?? 0)));
   pub.offlineTickets = Math.max(0, Math.floor(Number(pub.offlineTickets ?? 0)));
+  pub.vipEpisodeTickets = Math.max(0, Math.floor(Number(pub.vipEpisodeTickets ?? 0)));
+  pub.renameTickets = Math.max(0, Math.floor(Number(pub.renameTickets ?? 0)));
+  pub.ownedStickerPacks = Array.isArray(pub.ownedStickerPacks)
+    ? Array.from(new Set(pub.ownedStickerPacks.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
+    : [];
   pub.adFreePassUntil =
     typeof pub.adFreePassUntil === 'string' && pub.adFreePassUntil.trim() ? pub.adFreePassUntil.trim() : '';
   pub.offlinePassUntil =
@@ -225,14 +230,44 @@ export function sanitizeUser(user: IUser): PublicUser {
 
   if (isFounderUser) {
     pub.ownedFrames = Array.from(
-      new Set([...pub.ownedFrames, 'frame-naga-emas', 'frame-cyberpunk', 'frame-kultivator'])
+      new Set([
+        ...pub.ownedFrames,
+        'frame-naga-emas',
+        'frame-cyberpunk',
+        'frame-kultivator',
+        'frame-iblis-surgawi',
+        'frame-pedang-dewa',
+        'frame-mecha-overdrive',
+        'frame-sakura-mistik',
+        'frame-petir-ungu',
+        'frame-raja-iblis',
+      ])
     );
     pub.ownedTitles = Array.from(
-      new Set([...pub.ownedTitles, 'Sultan ZonaStream', 'Top Supporter'])
+      new Set([
+        ...pub.ownedTitles,
+        'Sultan ZonaStream',
+        'Top Supporter',
+        'Kaisar Langit',
+        'Pendekar Abadi',
+        'Wibu Sepuh',
+        'Pemburu Donghua',
+      ])
     );
     pub.ownedNameColors = Array.from(
-      new Set([...pub.ownedNameColors, 'gold-glow', 'violet-glow', 'aurora-glow'])
+      new Set([
+        ...pub.ownedNameColors,
+        'gold-glow',
+        'rainbow-neon',
+        'jade-glow',
+        'electric-blue',
+        'diamond-glow',
+        'fire-red',
+        'violet-glow',
+        'aurora-glow',
+      ])
     );
+    pub.ownedStickerPacks = Array.from(new Set([...pub.ownedStickerPacks, 'zonechat-vip-pack']));
   }
 
   // Normalize Daily Check-in Streak (valid if claimed within the last 48h, 24h cooldown + 24h grace window)

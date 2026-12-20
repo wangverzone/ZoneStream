@@ -5,10 +5,13 @@ import {
   CheckCircle2,
   Coins,
   Crown,
+  Diamond,
   Download,
   Loader2,
   Palette,
+  PenLine,
   ShieldOff,
+  SmilePlus,
   Sparkles,
   Store,
   Ticket,
@@ -56,10 +59,14 @@ export function InventorySection() {
   const ownedFrames = user.ownedFrames || [];
   const ownedTitles = user.ownedTitles || [];
   const ownedColors = user.ownedNameColors || [];
+  const ownedStickerPacks = user.ownedStickerPacks || [];
   const unlockedEpCount = user.unlockedEpisodes?.length || 0;
   const coins = Math.max(0, Math.floor(Number(user.coins ?? 0)));
   const adFreeTickets = Math.max(0, Math.floor(Number(user.adFreeTickets ?? 0)));
   const offlineTickets = Math.max(0, Math.floor(Number(user.offlineTickets ?? 0)));
+  const vipEpisodeTickets = Math.max(0, Math.floor(Number(user.vipEpisodeTickets ?? 0)));
+  const renameTickets = Math.max(0, Math.floor(Number(user.renameTickets ?? 0)));
+  const hasZoneChatStickers = ownedStickerPacks.includes('zonechat-vip-pack');
   const adFreeActiveLeft = formatRemaining(user.adFreePassUntil);
   const offlineActiveLeft = formatRemaining(user.offlinePassUntil);
   const vipRemaining = formatRemaining(user.premiumExpiryDate);
@@ -134,7 +141,7 @@ export function InventorySection() {
           <Link to="/store">
             <NinnaButton variant="solid" color="primary" size="sm">
               <Store className="w-4 h-4" />
-              <span>Buka Toko VIP</span>
+              <span>Buka Toko</span>
             </NinnaButton>
           </Link>
         </NinnaCard.Body>
@@ -169,7 +176,7 @@ export function InventorySection() {
               <Ticket className="w-3.5 h-3.5 text-success" /> Tiket Tersedia
             </span>
             <p className="text-sm font-extrabold font-mono-tabular text-base-content mt-1">
-              {adFreeTickets + offlineTickets}
+              {adFreeTickets + offlineTickets + vipEpisodeTickets + renameTickets}
             </p>
           </div>
         </div>
@@ -199,7 +206,7 @@ export function InventorySection() {
           <div>
             <NinnaCard.Title className="text-sm">Bingkai Avatar</NinnaCard.Title>
             <NinnaCard.Description>
-              Efek bingkai animasi eksklusif dari Toko VIP &amp; Item
+              Efek bingkai animasi eksklusif dari Toko ZonaStream
             </NinnaCard.Description>
           </div>
           <NinnaBadge variant="soft" color="primary" size="xs">
@@ -295,10 +302,13 @@ export function InventorySection() {
                     className="rounded-xl border border-border bg-base-50 p-2.5 flex items-center justify-between gap-2"
                   >
                     <span
-                      className={`px-2 py-0.5 rounded-md text-xs font-extrabold ${getTitleBadgeClasses(
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-extrabold ${getTitleBadgeClasses(
                         title
                       )}`}
                     >
+                      {title.toLowerCase().includes('supporter') && (
+                        <Diamond className="w-3 h-3 text-cyan-300" />
+                      )}
                       {title}
                     </span>
                     <NinnaButton
@@ -363,12 +373,12 @@ export function InventorySection() {
         </NinnaCard>
       </div>
 
-      {/* Tiket 24 Jam */}
+      {/* Tiket & Efek Fungsional */}
       <NinnaCard variant="outline">
         <NinnaCard.Header className="pb-2">
-          <NinnaCard.Title className="text-sm">Tiket Sekali Pakai (24 Jam)</NinnaCard.Title>
+          <NinnaCard.Title className="text-sm">Tiket &amp; Efek Fungsional</NinnaCard.Title>
           <NinnaCard.Description>
-            Aktifkan tiketmu kapan saja untuk menikmati fitur bebas iklan atau simpan offline 24 jam.
+            Aktifkan tiket 24 jam, buka episode VIP, ganti username, dan lihat paket stiker ZoneChat milikmu.
           </NinnaCard.Description>
         </NinnaCard.Header>
         <NinnaCard.Body className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -424,6 +434,79 @@ export function InventorySection() {
             >
               <span>Pakai</span>
             </NinnaButton>
+          </div>
+
+          <div className="rounded-xl border border-border bg-base-50 p-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-warning/15 text-warning flex items-center justify-center shrink-0">
+                <Unlock className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-base-content truncate">
+                  Tiket Buka 1 Episode VIP
+                </p>
+                <p className="text-[11px] text-base-content/60">
+                  Stok: {vipEpisodeTickets} tiket
+                </p>
+              </div>
+            </div>
+            <Link to="/catalog">
+              <NinnaButton variant="soft" color="warning" size="xs">
+                <span>Pilih Ep</span>
+              </NinnaButton>
+            </Link>
+          </div>
+
+          <div className="rounded-xl border border-border bg-base-50 p-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-info/15 text-info flex items-center justify-center shrink-0">
+                <PenLine className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-base-content truncate">
+                  Tiket Ganti Nama
+                </p>
+                <p className="text-[11px] text-base-content/60">
+                  Stok: {renameTickets} tiket
+                </p>
+              </div>
+            </div>
+            <Link to="/settings">
+              <NinnaButton variant="soft" color="info" size="xs">
+                <span>Ganti</span>
+              </NinnaButton>
+            </Link>
+          </div>
+
+          <div className="sm:col-span-2 rounded-xl border border-border bg-base-50 p-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                <SmilePlus className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-base-content truncate">
+                  Kartu Stiker Eksklusif ZoneChat
+                </p>
+                <p className="text-[11px] text-base-content/60">
+                  {hasZoneChatStickers
+                    ? 'Aktif permanen — siap dipakai di ruang obrolan'
+                    : 'Belum dimiliki — tersedia di Toko Kosmetik'}
+                </p>
+              </div>
+            </div>
+            {hasZoneChatStickers ? (
+              <Link to="/chat">
+                <NinnaButton variant="solid" color="primary" size="xs">
+                  <span>Buka Chat</span>
+                </NinnaButton>
+              </Link>
+            ) : (
+              <Link to="/store?tab=cosmetic">
+                <NinnaButton variant="outline" color="primary" size="xs">
+                  <span>Lihat Toko</span>
+                </NinnaButton>
+              </Link>
+            )}
           </div>
         </NinnaCard.Body>
       </NinnaCard>

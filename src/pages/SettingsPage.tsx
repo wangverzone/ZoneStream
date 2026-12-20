@@ -87,6 +87,37 @@ function formatDateTime(iso: string): string {
   }
 }
 
+function formatPaymentChannel(raw?: string): string {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  const upper = clean.toUpperCase();
+  if (upper.includes('QRIS')) return 'QRIS';
+  if (upper.includes('GOPAY')) return 'E-Wallet GoPay';
+  if (upper.includes('DANA')) return 'E-Wallet DANA';
+  if (upper.includes('OVO')) return 'E-Wallet OVO';
+  if (upper.includes('SHOPEEPAY')) return 'E-Wallet ShopeePay';
+  if (upper.includes('LINKAJA')) return 'E-Wallet LinkAja';
+  if (upper.includes('BCA')) return 'Transfer Bank BCA';
+  if (upper.includes('MANDIRI')) return 'Transfer Bank Mandiri';
+  if (upper.includes('BRI')) return 'Transfer Bank BRI';
+  if (upper.includes('BNI')) return 'Transfer Bank BNI';
+  if (upper.includes('PERMATA')) return 'Transfer Bank Permata';
+  if (upper.includes('CIMB')) return 'Transfer Bank CIMB';
+  if (upper.includes('ALFA')) return 'Alfamart';
+  if (upper.includes('INDOMARET')) return 'Indomaret';
+  if (upper.includes('CREDIT_CARD') || upper.includes('CARD')) return 'Kartu Kredit / Debit';
+  if (upper.includes('VIRTUAL_ACCOUNT') || upper.includes('_VA')) return 'Transfer Bank (VA)';
+  if (upper.includes('EMONEY') || upper.includes('EWALLET')) return 'E-Wallet';
+  if (
+    upper.includes('CHECKOUT') ||
+    upper.includes('ONLINE_CHECKOUT') ||
+    upper.includes('DOKU')
+  ) {
+    return 'Pembayaran Instan';
+  }
+  return clean.replace(/DOKU/gi, '').replace(/_/g, ' ').trim() || 'Pembayaran Instan';
+}
+
 function getCoinTxLabel(type: CoinLedgerEntry['type']): string {
   switch (type) {
     case 'store_purchase':
@@ -494,7 +525,7 @@ export function SettingsPage() {
     },
     {
       id: 'transactions',
-      label: 'Transaksi DOKU & Koin',
+      label: 'Riwayat Pembelian & Top Up',
       description: 'Invoice pembelian dan riwayat koin',
       icon: Receipt,
     },
@@ -539,7 +570,7 @@ export function SettingsPage() {
             <div className="space-y-1">
               <h1 className="text-xl font-extrabold text-base-content">Masuk ke ZonaStream</h1>
               <p className="text-sm text-base-content/65 max-w-md mx-auto">
-                Pengaturan akun, keamanan, preferensi pemutar, dan riwayat transaksi DOKU tersedia setelah kamu masuk.
+                Pengaturan akun, keamanan, preferensi pemutar, dan riwayat pembelian &amp; top up tersedia setelah kamu masuk.
               </p>
             </div>
             <div className="flex items-center justify-center gap-3 pt-2">
@@ -579,7 +610,7 @@ export function SettingsPage() {
               Pengaturan Akun &amp; Pemutar
             </h1>
             <p className="text-sm text-base-content/65">
-              Kelola profil, keamanan akun, preferensi pemutar video, riwayat DOKU, dan notifikasi dalam satu dashboard.
+              Kelola profil, keamanan akun, preferensi pemutar video, riwayat pembelian &amp; top up, dan notifikasi dalam satu dashboard.
             </p>
           </div>
 
@@ -1136,7 +1167,7 @@ export function SettingsPage() {
               </NinnaCard>
             )}
 
-            {/* TAB 3: RIWAYAT TRANSAKSI DOKU & KOIN */}
+            {/* TAB 3: RIWAYAT PEMBELIAN & TOP UP */}
             {activeTab === 'transactions' && (
               <div className="space-y-5">
                 {/* Summary KPI Strip */}
@@ -1164,7 +1195,7 @@ export function SettingsPage() {
 
                   <NinnaCard variant="outline" className="p-4">
                     <div className="flex items-center justify-between text-base-content/60">
-                      <span className="text-xs font-semibold">Transaksi DOKU</span>
+                      <span className="text-xs font-semibold">Pembelian &amp; Top Up</span>
                       <CreditCard className="w-4 h-4 text-primary" />
                     </div>
                     <p className="mt-1.5 text-xl font-extrabold text-base-content font-mono tabular-nums">
@@ -1187,10 +1218,10 @@ export function SettingsPage() {
                   <NinnaCard.Header className="border-b border-border/70 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <NinnaCard.Title className="text-lg">
-                        Riwayat Transaksi DOKU &amp; Koin
+                        Riwayat Pembelian &amp; Top Up
                       </NinnaCard.Title>
                       <NinnaCard.Description>
-                        Semua pembelian paket VIP, Top Up Koin melalui DOKU Checkout, dan penggunaan koin tercatat otomatis.
+                        Semua pembelian paket VIP, Top Up Koin, item kosmetik, dan penggunaan koin tercatat otomatis.
                       </NinnaCard.Description>
                     </div>
 
@@ -1228,7 +1259,7 @@ export function SettingsPage() {
                       }`}
                     >
                       <CreditCard className="w-4 h-4" />
-                      <span>Pembayaran DOKU ({orders.length})</span>
+                      <span>Pembayaran ({orders.length})</span>
                     </button>
                     <button
                       type="button"
@@ -1262,10 +1293,10 @@ export function SettingsPage() {
                         <div className="py-10 text-center space-y-2.5">
                           <Receipt className="w-9 h-9 text-base-content/35 mx-auto" />
                           <p className="text-sm font-bold text-base-content">
-                            Belum ada transaksi DOKU Checkout
+                            Belum ada transaksi pembelian
                           </p>
                           <p className="text-xs text-base-content/60 max-w-sm mx-auto">
-                            Pembelian paket VIP atau Top Up Koin melalui DOKU akan muncul lengkap dengan nomor invoice di sini.
+                            Pembelian paket VIP, Top Up Koin, atau item kosmetik akan muncul lengkap dengan nomor invoice dan metode pembayaran di sini.
                           </p>
                           <Link to="/store" className="inline-block pt-1">
                             <NinnaButton variant="solid" color="primary" size="sm">
@@ -1300,7 +1331,7 @@ export function SettingsPage() {
                                     <p className="font-bold text-base-content">{order.itemName}</p>
                                     {order.paymentMethod && (
                                       <p className="text-[11px] text-base-content/55">
-                                        {order.paymentMethod}
+                                        {formatPaymentChannel(order.paymentMethod)}
                                       </p>
                                     )}
                                   </td>
