@@ -15,6 +15,8 @@ export interface IComment {
   authorBorder: string;
   authorTitle?: string;
   authorNameColor?: string;
+  authorProfileEffect?: string;
+  authorNameplate?: string;
   authorTheme?: string;
   authorStatusEmoji?: string;
   authorCountry?: string;
@@ -45,6 +47,8 @@ const CommentSchema = new Schema<ICommentDocument>(
     authorBorder: { type: String, default: 'classic' },
     authorTitle: { type: String, default: '' },
     authorNameColor: { type: String, default: '' },
+    authorProfileEffect: { type: String, default: '' },
+    authorNameplate: { type: String, default: '' },
     authorTheme: { type: String, default: 'default' },
     authorStatusEmoji: { type: String, default: '' },
     authorCountry: { type: String, default: 'ID' },

@@ -128,7 +128,7 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
     <Link
       to={targetHref}
       state={{ backTo, poster: item.poster, seriesTitle: item.title }}
-      className={`group relative block rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#161820] aspect-[3/4] border border-slate-200/80 dark:border-white/[0.07] shadow-sm transition-transform duration-150 active:scale-[0.98] lg:hover:-translate-y-0.5 hover:border-[#2E90FA]/50 ${
+      className={`group relative block rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#161820] aspect-[3/4] border border-slate-200/80 dark:border-white/[0.07] shadow-sm transition-all duration-150 active:scale-[0.96] lg:hover:-translate-y-0.5 hover:border-[#2E90FA]/50 ${
         showShimmer ? 'skeleton-shimmer' : ''
       }`}
     >
@@ -162,19 +162,19 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
       )}
 
       {/* Subtle Top Scrim */}
-      <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/75 via-black/25 to-transparent pointer-events-none z-[2]" />
+      <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/80 via-black/30 to-transparent pointer-events-none z-[2]" />
 
-      {/* Top Left "New" Sky-Blue Badge */}
-      <div className="absolute top-2 left-2 z-[2]">
-        <span className="inline-flex items-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-[#2E90FA] text-white text-[10px] sm:text-[11px] font-extrabold leading-none shadow-sm">
+      {/* Top Left "New" / Episode Badge (safe max-width to avoid colliding with rating) */}
+      <div className="absolute top-2 left-2 z-[2] max-w-[58%]">
+        <span className="inline-flex items-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl bg-[#2E90FA] text-white text-[10px] sm:text-[11px] font-extrabold leading-none shadow-sm truncate">
           {item.isNew === false && item.episodeLabel
             ? item.episodeLabel.replace(/Episode\s*/i, 'Ep ')
             : 'New'}
         </span>
       </div>
 
-      {/* Top Right Star Rating (opaque scrim instead of heavy per-card backdrop-blur) */}
-      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-lg bg-black/75 text-white text-[10px] sm:text-[11px] font-extrabold flex items-center gap-0.5 font-mono-tabular z-[2]">
+      {/* Top Right Star Rating */}
+      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-lg bg-black/80 backdrop-blur-xs text-white text-[10px] sm:text-[11px] font-extrabold flex items-center gap-0.5 font-mono-tabular z-[2]">
         <Star className="w-2.5 h-2.5 text-amber-400 fill-amber-400 shrink-0" />
         <span>{item.rating || '7.48'}</span>
       </span>
@@ -187,13 +187,13 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
       </div>
 
       {/* Clean Bottom Title & Episode Scrim */}
-      <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 pt-9 bg-gradient-to-t from-black/95 via-black/70 to-transparent z-[2]">
+      <div className="absolute inset-x-0 bottom-0 p-2 min-[400px]:p-2.5 pt-8 min-[400px]:pt-10 bg-gradient-to-t from-black/95 via-black/70 to-transparent z-[2]">
         {item.episodeLabel && (
-          <p className="text-[10px] font-bold text-sky-300 truncate mb-0.5">
+          <p className="text-[10px] min-[400px]:text-[11px] font-bold text-sky-300 truncate mb-0.5">
             {item.episodeLabel}
           </p>
         )}
-        <h3 className="text-[11px] sm:text-xs font-bold text-white line-clamp-2 leading-snug">
+        <h3 className="text-[11px] min-[400px]:text-xs sm:text-[13px] font-bold text-white line-clamp-2 leading-snug group-hover:text-sky-300 transition-colors">
           {item.title}
         </h3>
       </div>

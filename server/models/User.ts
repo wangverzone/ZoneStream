@@ -42,9 +42,15 @@ export interface IUser {
   activeBorder: string;
   activeTitle?: string;
   activeNameColor?: string;
+  activeProfileEffect?: string;
+  activeNameplate?: string;
   ownedFrames?: string[];
   ownedTitles?: string[];
   ownedNameColors?: string[];
+  ownedProfileEffects?: string[];
+  ownedNameplates?: string[];
+  ownedBadges?: string[];
+  ownedCollectibles?: string[];
   unlockedEpisodes?: string[];
   adFreeTickets?: number;
   offlineTickets?: number;
@@ -171,9 +177,15 @@ const UserSchema = new Schema<IUserDocument>(
     activeBorder: { type: String, default: 'classic' },
     activeTitle: { type: String, default: '' },
     activeNameColor: { type: String, default: '' },
+    activeProfileEffect: { type: String, default: '' },
+    activeNameplate: { type: String, default: '' },
     ownedFrames: { type: [String], default: [] },
     ownedTitles: { type: [String], default: [] },
     ownedNameColors: { type: [String], default: [] },
+    ownedProfileEffects: { type: [String], default: [] },
+    ownedNameplates: { type: [String], default: [] },
+    ownedBadges: { type: [String], default: [] },
+    ownedCollectibles: { type: [String], default: [] },
     unlockedEpisodes: { type: [String], default: [] },
     adFreeTickets: { type: Number, default: 0, min: 0 },
     offlineTickets: { type: Number, default: 0, min: 0 },

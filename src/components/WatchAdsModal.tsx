@@ -8,6 +8,7 @@ import {
   Pause,
   Play,
   ShieldCheck,
+  Ticket,
   Timer,
   Volume2,
   VolumeX,
@@ -77,7 +78,7 @@ export function WatchAdsModal({
     onUnlock();
   };
 
-  const handleUnlockWithCoins = async () => {
+  const handleUnlockEpisode = async (useTicket = false) => {
     if (!user) {
       onClose();
       navigate('/profile');
@@ -97,11 +98,16 @@ export function WatchAdsModal({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ episodeId, episodeTitle }),
+        body: JSON.stringify({ episodeId, episodeTitle, useTicket }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setCoinError(json?.error || 'Koin tidak cukup untuk membuka episode ini.');
+        setCoinError(
+          json?.error ||
+            (useTicket
+              ? 'Gagal menggunakan Tiket VIP untuk episode ini.'
+              : 'Koin tidak cukup untuk membuka episode ini.')
+        );
       } else {
         if (json?.user) applyUserSnapshot(json.user);
         onUnlock();
@@ -220,13 +226,30 @@ export function WatchAdsModal({
           </span>
         </button>
 
-        {/* Optional: Permanently unlock this single episode with Coins */}
+        {/* Optional: Permanently unlock this single episode with VIP Ticket or Coins */}
         {episodeId && (
-          <div className="mt-2.5 space-y-1.5">
+          <div className="mt-2.5 space-y-2">
+            {Math.max(0, Number(user?.vipEpisodeTickets ?? 0)) > 0 && (
+              <button
+                type="button"
+                disabled={unlockingCoin}
+                onClick={() => void handleUnlockEpisode(true)}
+                className="w-full min-h-[42px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                {unlockingCoin ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Ticket className="w-4 h-4" />
+                )}
+                <span>
+                  Buka Gratis Pakai Tiket VIP (Stok: {Math.max(0, Number(user?.vipEpisodeTickets ?? 0))})
+                </span>
+              </button>
+            )}
             <button
               type="button"
               disabled={unlockingCoin}
-              onClick={() => void handleUnlockWithCoins()}
+              onClick={() => void handleUnlockEpisode(false)}
               className="w-full min-h-[42px] px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
             >
               {unlockingCoin ? (

@@ -51,14 +51,16 @@ export function MediaCardSkeleton({ index = 0 }: { index?: number }) {
 export function MediaGridSkeleton({
   count = 12,
   label = 'Memuat daftar konten...',
+  gridClassName = 'grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-4',
 }: {
   count?: number;
   label?: string;
+  gridClassName?: string;
 }) {
   return (
     <div role="status" aria-busy="true" aria-label={label}>
       <span className="sr-only">{label}</span>
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-4">
+      <div className={`grid ${gridClassName}`}>
         {Array.from({ length: count }).map((_, idx) => (
           <MediaCardSkeleton key={`skel-card-${idx}`} index={idx} />
         ))}

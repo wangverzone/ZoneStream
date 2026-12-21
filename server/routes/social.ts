@@ -933,8 +933,15 @@ router.post('/messages/:peerUid', requireAuth, async (req: AuthenticatedRequest,
       return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
     }
 
-    const canUseVipSticker = Boolean(sender.isPremium || sender.role === 'founder');
-    const cleanSticker = sticker && canUseVipSticker ? sticker : '';
+    const canUseVipSticker = Boolean(
+      sender.isPremium ||
+        sender.role === 'founder' ||
+        (sender.ownedStickerPacks || []).includes('zonechat-vip-pack')
+    );
+    const cleanedGif = sticker.startsWith('gif:') ? sticker.slice(4).trim() : sticker;
+    const isFreeGif = /^https:\/\/[^\s"'<>]+$/i.test(cleanedGif);
+    const cleanSticker =
+      sticker && (isFreeGif || canUseVipSticker) ? sticker.slice(0, 500) : '';
     const conversationId = makePairKey(meUid, peerUid);
     void touchUserLastActive(meUid);
 
@@ -1254,6 +1261,10 @@ router.get('/groups/:groupId/messages', requireAuth, async (req: AuthenticatedRe
         senderIsPremium: Boolean(s?.isPremium || s?.role === 'founder'),
         senderBadge: s?.activeBadge || 'Member',
         senderBorder: s?.activeBorder || 'classic',
+        senderTitle: s?.activeTitle || '',
+        senderNameColor: s?.activeNameColor || '',
+        senderProfileEffect: s?.activeProfileEffect || '',
+        senderNameplate: s?.activeNameplate || '',
         senderStatusEmoji: s?.statusEmoji || '',
         senderLevel: s?.level || 1,
       };
@@ -1294,8 +1305,15 @@ router.post('/groups/:groupId/messages', requireAuth, async (req: AuthenticatedR
     }
 
     const senderSummary = toCommunityUserSummary(sender);
-    const canUseVipSticker = Boolean(senderSummary.isPremium || senderSummary.role === 'founder');
-    const cleanSticker = sticker && canUseVipSticker ? sticker : '';
+    const canUseVipSticker = Boolean(
+      senderSummary.isPremium ||
+        senderSummary.role === 'founder' ||
+        (sender.ownedStickerPacks || []).includes('zonechat-vip-pack')
+    );
+    const cleanedGif = sticker.startsWith('gif:') ? sticker.slice(4).trim() : sticker;
+    const isFreeGif = /^https:\/\/[^\s"'<>]+$/i.test(cleanedGif);
+    const cleanSticker =
+      sticker && (isFreeGif || canUseVipSticker) ? sticker.slice(0, 500) : '';
     void touchUserLastActive(meUid);
     await connectDB();
 
@@ -1370,6 +1388,10 @@ router.post('/groups/:groupId/messages', requireAuth, async (req: AuthenticatedR
       senderIsPremium: senderSummary.isPremium,
       senderBadge: senderSummary.activeBadge,
       senderBorder: senderSummary.activeBorder,
+      senderTitle: senderSummary.activeTitle || '',
+      senderNameColor: senderSummary.activeNameColor || '',
+      senderProfileEffect: senderSummary.activeProfileEffect || '',
+      senderNameplate: senderSummary.activeNameplate || '',
       senderStatusEmoji: senderSummary.statusEmoji,
       senderLevel: senderSummary.level,
     };
@@ -1499,6 +1521,10 @@ router.get('/global-messages', async (req: AuthenticatedRequest, res) => {
         senderIsPremium: isSenderPremium,
         senderBadge: safeSenderBadge,
         senderBorder: sender?.activeBorder || 'classic',
+        senderTitle: sender?.activeTitle || '',
+        senderNameColor: sender?.activeNameColor || '',
+        senderProfileEffect: sender?.activeProfileEffect || '',
+        senderNameplate: sender?.activeNameplate || '',
         senderStatusEmoji: sender?.statusEmoji || '',
         senderLevel: sender?.level || 1,
         senderCharisma: sender?.charisma ?? 0,
@@ -1548,8 +1574,15 @@ router.post('/global-messages', requireAuth, async (req: AuthenticatedRequest, r
     const senderClan = clanMetaMap.get(meUid) || null;
     const senderRank = rankMetaMap.get(meUid);
 
-    const canUseVipSticker = Boolean(senderSummary.isPremium || senderSummary.role === 'founder');
-    const cleanSticker = sticker && canUseVipSticker ? sticker : '';
+    const canUseVipSticker = Boolean(
+      senderSummary.isPremium ||
+        senderSummary.role === 'founder' ||
+        (sender.ownedStickerPacks || []).includes('zonechat-vip-pack')
+    );
+    const cleanedGif = sticker.startsWith('gif:') ? sticker.slice(4).trim() : sticker;
+    const isFreeGif = /^https:\/\/[^\s"'<>]+$/i.test(cleanedGif);
+    const cleanSticker =
+      sticker && (isFreeGif || canUseVipSticker) ? sticker.slice(0, 500) : '';
     void touchUserLastActive(meUid);
     await connectDB();
 
@@ -1602,6 +1635,10 @@ router.post('/global-messages', requireAuth, async (req: AuthenticatedRequest, r
       senderIsPremium: senderSummary.isPremium,
       senderBadge: senderSummary.activeBadge,
       senderBorder: senderSummary.activeBorder,
+      senderTitle: senderSummary.activeTitle || '',
+      senderNameColor: senderSummary.activeNameColor || '',
+      senderProfileEffect: senderSummary.activeProfileEffect || '',
+      senderNameplate: senderSummary.activeNameplate || '',
       senderStatusEmoji: senderSummary.statusEmoji,
       senderLevel: senderSummary.level,
       senderCharisma: senderSummary.charisma ?? 0,

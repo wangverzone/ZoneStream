@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   Crown,
+  Diamond,
   Flame,
   Gift,
   Heart,
@@ -26,7 +27,9 @@ import { LevelUpCard } from '../components/LevelUpCard';
 import { GiftPremiumModal } from '../components/GiftPremiumModal';
 import { PremiumTierIndicator } from '../components/PremiumTierIndicator';
 import { BannerMedia } from '../components/BannerMedia';
+import { NameplateBar, ProfileEffectOverlay } from '../components/ProfileEffectOverlay';
 import { PROFILE_THEMES, useAuth } from '../context/AuthContext';
+import { getNameColorClass, getTitleBadgeClasses } from '../data/storeCatalog';
 import { resolveApiUrl } from '../utils/apiBase';
 import type { PublicProfileDetail, RelationshipStatus } from '../types';
 import defaultBannerImg from '../assets/images/default_profile_banner_1794755346957.jpg';
@@ -251,6 +254,7 @@ export function PublicProfilePage() {
   const safeBadge = resolveDisplayBadgeLabel(profile.activeBadge, isTargetFounder, hasVip);
   const BadgeIcon = TELEGRAM_BADGE_MAP.get(safeBadge)?.icon || Sparkles;
   const rankTier = getLevelRankTier(profile.level, isTargetFounder);
+  const profileNameColorCls = getNameColorClass(profile.activeNameColor);
 
   return (
     <Layout>
@@ -278,6 +282,7 @@ export function PublicProfilePage() {
               className={`pointer-events-none absolute inset-0 ${themeDef.shellClass}`}
             />
           )}
+          <ProfileEffectOverlay effectId={profile.activeProfileEffect} mode="banner" />
 
           {/* Banner */}
           <div className="relative h-48 sm:h-64 w-full overflow-hidden bg-slate-900 dark:bg-[#0D0F16]">
@@ -350,9 +355,16 @@ export function PublicProfilePage() {
 
               <div className="min-w-0 flex-1 sm:pb-1">
                 <div className="flex items-center flex-wrap gap-1.5">
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-                    {profile.name}
-                  </h1>
+                  <NameplateBar nameplateId={profile.activeNameplate} compact>
+                    <h1
+                      className={`text-xl sm:text-2xl font-extrabold tracking-tight truncate ${
+                        profileNameColorCls ||
+                        (profile.activeNameplate ? '' : 'text-slate-900 dark:text-white')
+                      }`}
+                    >
+                      {profile.name}
+                    </h1>
+                  </NameplateBar>
                   <CountryFlagBadge countryCode={profile.countryCode} size="sm" />
                   {hasVip && (
                     <VerifiedBadge
@@ -363,6 +375,18 @@ export function PublicProfilePage() {
                   )}
                   {hasVip && profile.statusEmoji && (
                     <StatusEmojiBadge statusEmoji={profile.statusEmoji} size="md" />
+                  )}
+                  {profile.activeTitle && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold tracking-wide ${getTitleBadgeClasses(
+                        profile.activeTitle
+                      )}`}
+                    >
+                      {profile.activeTitle.toLowerCase().includes('supporter') && (
+                        <Diamond className="w-3 h-3 shrink-0" />
+                      )}
+                      <span>{profile.activeTitle}</span>
+                    </span>
                   )}
                 </div>
 

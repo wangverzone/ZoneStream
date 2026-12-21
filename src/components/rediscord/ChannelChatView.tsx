@@ -17,7 +17,19 @@ import {
 } from 'react-icons/bs';
 import { CgSmileMouthOpen } from 'react-icons/cg';
 import { MdCall } from 'react-icons/md';
-import { clsx, type RdMessage, type RdUser } from './types';
+import { Diamond, Lock, Sparkles } from 'lucide-react';
+import { AvatarDecoration } from '../AvatarDecoration';
+import { AnimeGifStickerPicker } from '../AnimeGifStickerPicker';
+import { NameplateBar } from '../ProfileEffectOverlay';
+import {
+  VIP_EMOJIS,
+  VIP_EMOJI_MAP,
+  VipStickerCard,
+  renderCommentRichText,
+} from '../VipEmojis';
+import { extractGifStickerUrl, isGifStickerValue } from '../../data/animeGifStickers';
+import { getNameColorClass, getTitleBadgeClasses } from '../../data/storeCatalog';
+import { clsx, StaticUserStatuses, type RdMessage, type RdUser } from './types';
 import { DMChannelPopover } from './ChannelSidebar';
 import {
   RdAvatar,
@@ -27,6 +39,7 @@ import {
   RdPopover,
   RdPopoverContent,
   RdPopoverTrigger,
+  RdStatusBadge,
   RdTextSkeleton,
   RdTooltip,
   RdTooltipContent,
@@ -46,7 +59,7 @@ interface ChannelChatViewProps {
   messages: RdMessage[];
   friends: RdUser[];
   sending: boolean;
-  onSendMessage: (text: string) => Promise<void>;
+  onSendMessage: (text: string, sticker?: string) => Promise<void>;
   onUploadImage?: (file: File) => Promise<void>;
   onDeleteMessage?: (messageId: string) => void;
   onToggleFriend?: () => void;
@@ -54,6 +67,52 @@ interface ChannelChatViewProps {
   onStartDM: (friend: RdUser) => void;
   onOpenRequests: () => void;
   onToggleMobileMenu: () => void;
+}
+
+function ZoneChatAvatar({
+  src,
+  alt,
+  status,
+  borderId,
+  size = 'sm',
+  className = '',
+}: {
+  src?: string | null;
+  alt: string;
+  status?: StaticUserStatuses;
+  borderId?: string;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  className?: string;
+}) {
+  const hasCustomBorder = Boolean(borderId && borderId !== 'classic');
+  if (!hasCustomBorder) {
+    return (
+      <RdAvatar
+        src={src}
+        alt={alt}
+        status={status}
+        size={size === 'xs' ? 'sm' : size}
+        className={className}
+      />
+    );
+  }
+  return (
+    <div className={clsx('relative inline-flex shrink-0 items-center justify-center', className)}>
+      <AvatarDecoration
+        src={src || undefined}
+        alt={alt}
+        decorationId={borderId}
+        size={size}
+      />
+      {status && (
+        <RdStatusBadge
+          status={status}
+          className="z-30"
+          customBackgroundColor="bg-[#313338] border-[#313338]"
+        />
+      )}
+    </div>
+  );
 }
 
 const QUICK_EMOJIS = ['😀', '😂', '🔥', '❤️', '👍', '🎉', '😎', '🙏', '✨', '💯', '🍿', '⚔️'];
@@ -84,8 +143,17 @@ export function ChannelChatView({
   const [callEndedNotice, setCallEndedNotice] = useState<string | null>(null);
   const [dmPopoverOpen, setDmPopoverOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [stickerOpen, setStickerOpen] = useState(false);
+  const [stickerDrawerTab, setStickerDrawerTab] = useState<'gif' | 'vip'>('gif');
   const endRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const canSendVipStickers = Boolean(
+    currentUser?.isPremium ||
+      currentUser?.role === 'founder' ||
+      currentUser?.ownedStickerPacks?.includes('zonechat-vip-pack')
+  );
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -101,6 +169,14 @@ export function ChannelChatView({
     if (!clean || sending) return;
     setDraft('');
     await onSendMessage(clean);
+  };
+
+  const handleSendSticker = async (stickerId: string) => {
+    const isFreeGif = isGifStickerValue(stickerId);
+    if ((!isFreeGif && !canSendVipStickers) || sending) return;
+    setStickerOpen(false);
+    setGifOpen(false);
+    await onSendMessage('', stickerId);
   };
 
   return (
@@ -126,11 +202,12 @@ export function ChannelChatView({
             {isServer ? (
               <BsHash className="text-[#8e95a2] shrink-0" fontSize={24} />
             ) : (
-              <RdAvatar
-                size="sm"
+              <ZoneChatAvatar
+                size="xs"
                 src={recipient?.avatar}
                 alt={title}
                 status={recipient?.status}
+                borderId={recipient?.activeBorder}
               />
             )}
             <span className="truncate">{title}</span>
@@ -260,16 +337,52 @@ export function ChannelChatView({
                   <BsHash fontSize={40} />
                 </div>
               ) : (
-                <RdAvatar
-                  className="mb-4 !h-16 !w-16"
+                <ZoneChatAvatar
+                  className="mb-4"
                   size="lg"
                   src={recipient?.avatar}
                   alt={title}
+                  borderId={recipient?.activeBorder}
                 />
               )}
-              <p className="text-2xl sm:text-3xl font-bold text-white">
-                {isServer ? `Welcome to #${title}!` : title}
-              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {!isServer && recipient?.activeNameplate ? (
+                  <NameplateBar nameplateId={recipient.activeNameplate}>
+                    <p
+                      className={clsx(
+                        'text-2xl sm:text-3xl font-bold',
+                        recipient?.activeNameColor
+                          ? getNameColorClass(recipient.activeNameColor) || ''
+                          : ''
+                      )}
+                    >
+                      {title}
+                    </p>
+                  </NameplateBar>
+                ) : (
+                  <p
+                    className={clsx(
+                      'text-2xl sm:text-3xl font-bold',
+                      !isServer && recipient?.activeNameColor
+                        ? getNameColorClass(recipient.activeNameColor) || 'text-white'
+                        : 'text-white'
+                    )}
+                  >
+                    {isServer ? `Welcome to #${title}!` : title}
+                  </p>
+                )}
+                {!isServer && recipient?.activeTitle && (
+                  <span
+                    className={clsx(
+                      'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold tracking-wide',
+                      getTitleBadgeClasses(recipient.activeTitle)
+                    )}
+                  >
+                    <Diamond className="w-3 h-3 shrink-0" />
+                    <span>{recipient.activeTitle}</span>
+                  </span>
+                )}
+              </div>
               {!isServer && recipient?.username && (
                 <p className="my-1.5 text-lg sm:text-xl font-semibold text-[#d8dbdf]">
                   @{recipient.username}
@@ -347,6 +460,19 @@ export function ChannelChatView({
                   msg.senderAvatar ??
                   (isFromMe ? currentUser?.avatar : recipient?.avatar);
                 const status = isFromMe ? currentUser?.status : recipient?.status;
+                const nameColorId =
+                  msg.senderNameColor ||
+                  (isFromMe ? currentUser?.activeNameColor : recipient?.activeNameColor);
+                const activeTitle =
+                  msg.senderTitle ||
+                  (isFromMe ? currentUser?.activeTitle : recipient?.activeTitle);
+                const borderId =
+                  msg.senderBorder ||
+                  (isFromMe ? currentUser?.activeBorder : recipient?.activeBorder);
+                const nameplateId =
+                  msg.senderNameplate ||
+                  (isFromMe ? currentUser?.activeNameplate : recipient?.activeNameplate);
+                const nameColorCls = getNameColorClass(nameColorId);
 
                 if (msg.bot === 'endCall') {
                   return (
@@ -367,15 +493,16 @@ export function ChannelChatView({
                     )}
                   >
                     {isFirstInGroup ? (
-                      <RdAvatar
-                        size="md"
+                      <ZoneChatAvatar
+                        size="sm"
                         src={avatarSrc}
                         alt={displayName}
                         status={isServer ? undefined : status}
+                        borderId={borderId}
                         className="mt-0.5"
                       />
                     ) : (
-                      <div className="w-8 shrink-0 text-right text-[10px] leading-5 text-[#6b7280] opacity-0 group-hover/message:opacity-100 select-none">
+                      <div className="w-9 shrink-0 text-right text-[10px] leading-5 text-[#6b7280] opacity-0 group-hover/message:opacity-100 select-none">
                         {new Date(msg.timestamp).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -385,10 +512,30 @@ export function ChannelChatView({
 
                     <div className="min-w-0 flex-1">
                       {isFirstInGroup && (
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-sm font-semibold text-white">
-                            {displayName}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <NameplateBar nameplateId={nameplateId} compact>
+                            <span
+                              className={clsx(
+                                'text-sm font-semibold',
+                                nameColorCls || (nameplateId ? '' : 'text-white')
+                              )}
+                            >
+                              {displayName}
+                            </span>
+                          </NameplateBar>
+                          {activeTitle && (
+                            <span
+                              className={clsx(
+                                'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold leading-none',
+                                getTitleBadgeClasses(activeTitle)
+                              )}
+                            >
+                              {activeTitle.toLowerCase().includes('supporter') && (
+                                <Diamond className="w-2.5 h-2.5 shrink-0" />
+                              )}
+                              <span>{activeTitle}</span>
+                            </span>
+                          )}
                           <span className="text-[11px] text-[#8e95a2]">
                             {new Date(msg.timestamp).toLocaleTimeString([], {
                               hour: '2-digit',
@@ -400,7 +547,7 @@ export function ChannelChatView({
 
                       {msg.text && (
                         <div className="break-words pr-10 text-[15px] leading-[1.375rem] text-[#dbdee1]">
-                          {msg.text}
+                          {renderCommentRichText(msg.text)}
                         </div>
                       )}
 
@@ -422,11 +569,24 @@ export function ChannelChatView({
                         <audio src={msg.mediaUrl} controls className="mt-1.5 max-w-xs" />
                       )}
                       {msg.sticker && (
-                        <img
-                          src={msg.sticker}
-                          alt="sticker"
-                          className="mt-1 h-24 w-24 object-contain"
-                        />
+                        isGifStickerValue(msg.sticker) ? (
+                          <img
+                            src={extractGifStickerUrl(msg.sticker)}
+                            alt="Stiker Anime"
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="mt-1.5 w-[120px] h-[120px] rounded-xl object-cover select-none"
+                          />
+                        ) : VIP_EMOJI_MAP.has(msg.sticker) ? (
+                          <VipStickerCard stickerId={msg.sticker} />
+                        ) : (
+                          <img
+                            src={msg.sticker}
+                            alt="sticker"
+                            referrerPolicy="no-referrer"
+                            className="mt-1.5 w-[120px] h-[120px] rounded-xl object-cover select-none"
+                          />
+                        )
                       )}
                     </div>
 
@@ -493,12 +653,132 @@ export function ChannelChatView({
                 <Link to="/store" title="ZonaStream VIP & Store" className="hover:text-[#edeef1]">
                   <AiFillGift size={21} />
                 </Link>
-                <span title="GIF" className="hidden sm:inline cursor-default hover:text-[#edeef1]">
-                  <AiOutlineGif size={21} />
-                </span>
-                <span title="Sticker" className="hidden sm:inline cursor-default hover:text-[#edeef1]">
-                  <AiOutlineFileText size={20} />
-                </span>
+                <RdPopover open={gifOpen} onOpenChange={setGifOpen}>
+                  <RdPopoverTrigger asChild>
+                    <button
+                      type="button"
+                      title="Stiker GIF Anime Gratis"
+                      aria-label="Kirim Stiker GIF Anime Gratis"
+                      className="hover:text-[#edeef1] cursor-pointer"
+                    >
+                      <AiOutlineGif size={21} />
+                    </button>
+                  </RdPopoverTrigger>
+                  <RdPopoverContent
+                    align="end"
+                    side="top"
+                    className="w-80 sm:w-96 !p-3 bg-[#2b2d31] border border-[#40444c]"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
+                      <span className="text-xs font-bold text-white">
+                        Stiker GIF Anime (Gratis)
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-400">
+                        1-Klik Kirim
+                      </span>
+                    </div>
+                    <AnimeGifStickerPicker
+                      onSelectGif={(gifValue) => void handleSendSticker(gifValue)}
+                      disabled={sending}
+                      theme="dark"
+                    />
+                  </RdPopoverContent>
+                </RdPopover>
+                <RdPopover open={stickerOpen} onOpenChange={setStickerOpen}>
+                  <RdPopoverTrigger asChild>
+                    <button
+                      type="button"
+                      title="Stiker ZoneChat"
+                      aria-label="Kirim Stiker ZoneChat"
+                      className="hover:text-[#edeef1] cursor-pointer"
+                    >
+                      <AiOutlineFileText size={20} />
+                    </button>
+                  </RdPopoverTrigger>
+                  <RdPopoverContent
+                    align="end"
+                    side="top"
+                    className="w-80 sm:w-96 !p-3 bg-[#2b2d31] border border-[#40444c]"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setStickerDrawerTab('gif')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                            stickerDrawerTab === 'gif'
+                              ? 'bg-[#5865f2] text-white'
+                              : 'bg-[#1e1f22] text-[#b6bac3] hover:text-white'
+                          }`}
+                        >
+                          GIF Anime Gratis
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStickerDrawerTab('vip')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            stickerDrawerTab === 'vip'
+                              ? 'bg-amber-500 text-white'
+                              : 'bg-[#1e1f22] text-[#b6bac3] hover:text-white'
+                          }`}
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>Stiker VIP</span>
+                        </button>
+                      </div>
+                      {stickerDrawerTab === 'vip' && !canSendVipStickers && (
+                        <Link
+                          to="/store?tab=cosmetic"
+                          onClick={() => setStickerOpen(false)}
+                          className="text-[10px] font-bold text-[#5865f2] hover:underline"
+                        >
+                          Buka di Toko
+                        </Link>
+                      )}
+                    </div>
+                    {stickerDrawerTab === 'gif' ? (
+                      <AnimeGifStickerPicker
+                        onSelectGif={(gifValue) => void handleSendSticker(gifValue)}
+                        disabled={sending}
+                        theme="dark"
+                      />
+                    ) : canSendVipStickers ? (
+                      <div className="grid grid-cols-3 gap-1.5 max-h-60 overflow-y-auto pr-0.5">
+                        {VIP_EMOJIS.map((st) => {
+                          const Icon = st.icon;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              disabled={sending}
+                              onClick={() => void handleSendSticker(st.id)}
+                              className={`flex flex-col items-center justify-center gap-1 rounded-xl border p-2 transition-transform hover:scale-[1.03] cursor-pointer ${st.bgClass} ${st.borderClass}`}
+                            >
+                              <Icon className="w-7 h-7" />
+                              <span className="text-[10px] font-bold text-white truncate max-w-full">
+                                {st.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="rounded-lg bg-[#1e1f22] p-3 text-center space-y-2.5">
+                        <Lock className="w-6 h-6 text-amber-400 mx-auto" />
+                        <p className="text-[11px] text-[#b6bac3] leading-relaxed">
+                          Kirim stiker 3D animasi eksklusif dengan akun <strong className="text-white">VIP</strong> atau <strong className="text-white">Kartu Stiker ZoneChat</strong>.
+                        </p>
+                        <Link
+                          to="/store?tab=cosmetic"
+                          onClick={() => setStickerOpen(false)}
+                          className="inline-flex w-full items-center justify-center rounded-md bg-[#5865f2] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4751be]"
+                        >
+                          Dapatkan Kartu Stiker
+                        </Link>
+                      </div>
+                    )}
+                  </RdPopoverContent>
+                </RdPopover>
                 <RdPopover open={emojiOpen} onOpenChange={setEmojiOpen}>
                   <RdPopoverTrigger asChild>
                     <button

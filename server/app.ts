@@ -10,6 +10,7 @@ import featuresRoutes from './routes/features.ts';
 import transcribeRoutes from './routes/transcribe.ts';
 import dokuRoutes from './routes/doku.ts';
 import storeRoutes from './routes/store.ts';
+import stickersRoutes from './routes/stickers.ts';
 import { connectDB } from './db.ts';
 
 export function createApp() {
@@ -66,6 +67,7 @@ export function createApp() {
   app.use('/api/transcribe', transcribeRoutes);
   app.use('/api/doku', ensureDb, dokuRoutes);
   app.use('/api/store', ensureDb, storeRoutes);
+  app.use('/api/stickers', stickersRoutes);
 
   app.use('/api', (req, res) => {
     res.status(404).json({

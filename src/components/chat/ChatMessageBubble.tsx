@@ -476,7 +476,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
                     >
                       {m.senderName || 'User'}
                     </span>
-                    {isSenderVip && (
+                    {(isSenderVip || (Boolean(m.senderBadge) && m.senderBadge !== 'Member')) && (
                       <VerifiedBadge
                         size="sm"
                         isFounder={isSenderFounder}
@@ -663,7 +663,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = ({
               >
                 {m.senderName || 'User'}
               </span>
-              {isSenderVip && (
+              {(isSenderVip || (Boolean(m.senderBadge) && m.senderBadge !== 'Member')) && (
                 <VerifiedBadge
                   size="sm"
                   isFounder={isSenderFounder}

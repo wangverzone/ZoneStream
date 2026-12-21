@@ -55,6 +55,10 @@ export interface RdUser {
   role?: 'member' | 'founder';
   activeTitle?: string;
   activeNameColor?: string;
+  activeBorder?: string;
+  activeProfileEffect?: string;
+  activeNameplate?: string;
+  ownedStickerPacks?: string[];
   level?: number;
   lastActiveAt?: string;
 }
@@ -71,6 +75,11 @@ export interface RdChannel {
   isGlobal?: boolean;
   channelKey?: 'ch1' | 'ch2' | 'ch3' | 'rekrut';
   lastMessageText?: string;
+  activeTitle?: string;
+  activeNameColor?: string;
+  activeBorder?: string;
+  activeProfileEffect?: string;
+  activeNameplate?: string;
 }
 
 export interface RdServer {
@@ -89,6 +98,11 @@ export interface RdMessage {
   senderName?: string;
   senderAvatar?: string | null;
   senderStatus?: StaticUserStatuses;
+  senderTitle?: string;
+  senderNameColor?: string;
+  senderBorder?: string;
+  senderProfileEffect?: string;
+  senderNameplate?: string;
   text: string;
   mediaUrl?: string;
   mediaType?: 'image' | 'video' | 'audio' | '';

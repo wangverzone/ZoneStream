@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import defaultAvatarImg from '../assets/images/default_avatar_ink_1794755346613.jpg';
+import { getCollectibleDecorationById } from '../data/discordCollectibles';
 
 export interface DiscordDecorationPreset {
   id: string;
@@ -269,8 +270,19 @@ export function normalizeDecorationId(
     id === 'frame-mecha-overdrive' ||
     id === 'frame-sakura-mistik' ||
     id === 'frame-petir-ungu' ||
-    id === 'frame-raja-iblis'
+    id === 'frame-raja-iblis' ||
+    id === 'deco-sakura-hanami' ||
+    id === 'deco-sakura-moonlight' ||
+    id === 'deco-inferno-phoenix' ||
+    id === 'deco-inferno-abyss' ||
+    id === 'deco-cyberpunk-glitch' ||
+    id === 'deco-cyberpunk-synth' ||
+    id === 'deco-galaxy-nebula' ||
+    id === 'deco-fantasy-arcane'
   ) {
+    return id;
+  }
+  if (id.startsWith('dc-frame-') || getCollectibleDecorationById(id)) {
     return id;
   }
   if (LEVEL_RANK_BORDERS.some((r) => r.id === id)) return id;
@@ -321,7 +333,9 @@ export function AvatarDecoration({
 }: AvatarDecorationProps) {
   const hdSrc = upgradeAvatarUrlToHd(src);
   const [imgSrc, setImgSrc] = useState<string>(hdSrc);
+  const [collectibleFailed, setCollectibleFailed] = useState(false);
   const resolvedId = normalizeDecorationId(decorationId, level ?? 1, isFounder);
+  const collectibleSpec = getCollectibleDecorationById(resolvedId);
   const dims = SIZE_MAP[size] || SIZE_MAP.md;
   const svgUid = useId().replace(/:/g, '');
   const cleanBg =
@@ -332,6 +346,10 @@ export function AvatarDecoration({
   useEffect(() => {
     setImgSrc(upgradeAvatarUrlToHd(src));
   }, [src]);
+
+  useEffect(() => {
+    setCollectibleFailed(false);
+  }, [resolvedId]);
 
   return (
     <div
@@ -373,7 +391,17 @@ export function AvatarDecoration({
         <div
           className={`absolute ${dims.svgInset} pointer-events-none z-20 flex items-center justify-center [contain:layout_style]`}
         >
-          {render3DDecorationSvg(resolvedId, svgUid)}
+          {collectibleSpec && !collectibleFailed ? (
+            <img
+              src={collectibleSpec.cdnAssetUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setCollectibleFailed(true)}
+              className="w-full h-full object-contain scale-[1.08] pointer-events-none select-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]"
+            />
+          ) : (
+            render3DDecorationSvg(resolvedId, svgUid)
+          )}
         </div>
       )}
 
@@ -1310,6 +1338,271 @@ function render3DDecorationSvg(id: string, uid = 'g') {
               <path d="M36 22 L42 6 L53 16 L60 2 L67 16 L78 6 L84 22 Z" fill="#18181B" stroke="#EF4444" strokeWidth="1.5" />
               <circle cx="60" cy="14" r="2.8" fill="#EF4444" />
               <polygon points="60,96 68,108 60,117 52,108" fill="#991B1B" stroke="#FCA5A5" strokeWidth="1.2" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'deco-sakura-hanami':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-slow">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_14px_rgba(244,114,182,0.8)]">
+              <defs>
+                <linearGradient id={`sh-branch-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FBCFE8" />
+                  <stop offset="50%" stopColor="#F472B6" />
+                  <stop offset="100%" stopColor="#BE185D" />
+                </linearGradient>
+                <radialGradient id={`sh-petal-${uid}`} cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stopColor="#FFF1F2" />
+                  <stop offset="55%" stopColor="#F9A8D4" />
+                  <stop offset="100%" stopColor="#EC4899" />
+                </radialGradient>
+              </defs>
+              <circle cx="60" cy="60" r="43.5" fill="none" stroke={`url(#sh-branch-${uid})`} strokeWidth="3.2" />
+              <circle cx="60" cy="60" r="47.5" fill="none" stroke="#FBCFE8" strokeWidth="1.1" strokeDasharray="8 12" opacity="0.7" />
+              <circle cx="22" cy="30" r="2.2" fill="#FDF2F8" />
+              <circle cx="99" cy="40" r="2.4" fill="#F9A8D4" />
+              <circle cx="92" cy="96" r="2" fill="#FDF2F8" />
+              <circle cx="28" cy="92" r="2.2" fill="#F472B6" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-shimmer">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              {/* Top-left sakura blossom cluster */}
+              <g transform="translate(26 24)">
+                <circle cx="0" cy="-6" r="4.8" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="6" cy="-2" r="4.8" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="4" cy="5" r="4.8" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="-4" cy="5" r="4.8" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="-6" cy="-2" r="4.8" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="0" cy="0" r="2.4" fill="#FDE047" />
+              </g>
+              {/* Bottom-right sakura blossom cluster */}
+              <g transform="translate(94 94) scale(0.95)">
+                <circle cx="0" cy="-6" r="4.6" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="6" cy="-2" r="4.6" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="4" cy="5" r="4.6" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="-4" cy="5" r="4.6" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="-6" cy="-2" r="4.6" fill={`url(#sh-petal-${uid})`} />
+                <circle cx="0" cy="0" r="2.3" fill="#FDE047" />
+              </g>
+              {/* Floating petals */}
+              <path d="M88 18 C95 16, 98 22, 92 26 C87 24, 86 20, 88 18 Z" fill="#FBCFE8" opacity="0.95" />
+              <path d="M20 82 C14 84, 15 92, 22 90 C25 87, 23 83, 20 82 Z" fill="#F472B6" opacity="0.9" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'deco-sakura-moonlight':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-rev">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_15px_rgba(232,121,249,0.75)]">
+              <defs>
+                <linearGradient id={`sm-ring-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FDF4FF" />
+                  <stop offset="45%" stopColor="#E879F9" />
+                  <stop offset="100%" stopColor="#7C3AED" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="43.5" fill="none" stroke={`url(#sm-ring-${uid})`} strokeWidth="3.2" strokeDasharray="34 7 12 7" />
+              <circle cx="60" cy="60" r="47.5" fill="none" stroke="#F5D0FE" strokeWidth="1" strokeDasharray="4 10" opacity="0.7" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              {/* Crescent Moon Crest */}
+              <path d="M51 5 C45 10, 47 20, 56 22 C63 23, 69 20, 72 15 C64 17, 57 12, 57 5 Z" fill="#FEF08A" stroke="#FFFBEB" strokeWidth="1" />
+              {/* Kitsune Blossom Ears */}
+              <polygon points="24,33 14,12 36,21" fill="#4C1D95" stroke="#F0ABFC" strokeWidth="1.4" />
+              <polygon points="96,33 106,12 84,21" fill="#4C1D95" stroke="#F0ABFC" strokeWidth="1.4" />
+              <circle cx="60" cy="104" r="4" fill="#F0ABFC" stroke="#FFFFFF" strokeWidth="1.1" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'deco-inferno-phoenix':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_18px_rgba(249,115,22,0.9)]">
+              <defs>
+                <linearGradient id={`ip-fire-${uid}`} x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#991B1B" />
+                  <stop offset="45%" stopColor="#F97316" />
+                  <stop offset="85%" stopColor="#FACC15" />
+                  <stop offset="100%" stopColor="#FEF9C3" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke={`url(#ip-fire-${uid})`} strokeWidth="4.2" strokeDasharray="28 6 10 6" />
+              <circle cx="60" cy="60" r="48.5" fill="none" stroke="#FDBA74" strokeWidth="1.2" strokeDasharray="6 14" opacity="0.75" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              {/* Phoenix Crown Plume */}
+              <path d="M51 20 C54 6, 58 2, 60 1 C62 2, 66 6, 69 20 L60 14 Z" fill={`url(#ip-fire-${uid})`} stroke="#FEF08A" strokeWidth="1.2" />
+              {/* Flame Wing Left & Right */}
+              <path d="M18 46 C4 34, 7 18, 22 25 C17 31, 20 37, 26 42 Z" fill="#FB923C" stroke="#FEF08A" strokeWidth="1.1" />
+              <path d="M102 46 C116 34, 113 18, 98 25 C103 31, 100 37, 94 42 Z" fill="#FB923C" stroke="#FEF08A" strokeWidth="1.1" />
+              <path d="M16 74 C6 82, 11 94, 23 89 C19 84, 20 79, 25 75 Z" fill="#EA580C" />
+              <path d="M104 74 C114 82, 109 94, 97 89 C101 84, 100 79, 95 75 Z" fill="#EA580C" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'deco-inferno-abyss':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-rev">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_16px_rgba(239,68,68,0.9)]">
+              <defs>
+                <linearGradient id={`ia-lava-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#1C1917" />
+                  <stop offset="45%" stopColor="#DC2626" />
+                  <stop offset="80%" stopColor="#F97316" />
+                  <stop offset="100%" stopColor="#FDE047" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="43.5" fill="none" stroke={`url(#ia-lava-${uid})`} strokeWidth="4.5" strokeDasharray="18 5 6 5" />
+              <circle cx="60" cy="60" r="40" fill="none" stroke="#F87171" strokeWidth="1.2" opacity="0.85" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              {/* Obsidian Magma Spikes */}
+              <polygon points="60,2 67,18 60,24 53,18" fill="#EF4444" stroke="#FDE047" strokeWidth="1.2" />
+              <polygon points="20,24 31,32 25,37 16,32" fill="#DC2626" stroke="#FCA5A5" strokeWidth="1" />
+              <polygon points="100,24 89,32 95,37 104,32" fill="#DC2626" stroke="#FCA5A5" strokeWidth="1" />
+              <polygon points="60,96 67,108 60,117 53,108" fill="#B91C1C" stroke="#FDBA74" strokeWidth="1.2" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'deco-cyberpunk-glitch':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_15px_rgba(34,211,238,0.85)]">
+              <defs>
+                <linearGradient id={`cg-neon-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#22D3EE" />
+                  <stop offset="50%" stopColor="#F43F5E" />
+                  <stop offset="100%" stopColor="#FACC15" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke={`url(#cg-neon-${uid})`} strokeWidth="3.6" strokeDasharray="20 4 6 4 12 4" />
+              <circle cx="60" cy="60" r="48.5" fill="none" stroke="#22D3EE" strokeWidth="1.2" strokeDasharray="10 18" opacity="0.85" />
+            </svg>
+          </div>
+          <svg viewBox="0 0 120 120" className="absolute inset-0 w-full h-full overflow-visible">
+            {/* Glitch scanline bars & corner brackets */}
+            <rect x="6" y="42" width="14" height="3.2" rx="1" fill="#F43F5E" />
+            <rect x="10" y="49" width="10" height="2.4" rx="1" fill="#22D3EE" />
+            <rect x="100" y="68" width="14" height="3.2" rx="1" fill="#22D3EE" />
+            <rect x="102" y="75" width="9" height="2.4" rx="1" fill="#FACC15" />
+            <path d="M38 14 L82 14 L76 20 L44 20 Z" fill="#FACC15" stroke="#0F172A" strokeWidth="1" />
+            <rect x="46" y="100" width="28" height="4.5" rx="2" fill="#22D3EE" />
+          </svg>
+        </div>
+      );
+
+    case 'deco-cyberpunk-synth':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-rev">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_16px_rgba(236,72,153,0.85)]">
+              <defs>
+                <linearGradient id={`cs-grad-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#EC4899" />
+                  <stop offset="50%" stopColor="#8B5CF6" />
+                  <stop offset="100%" stopColor="#06B6D4" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="43.5" fill="none" stroke={`url(#cs-grad-${uid})`} strokeWidth="4" />
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#F472B6" strokeWidth="1.3" strokeDasharray="12 8" opacity="0.8" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-shimmer">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              {/* Synthwave Cat/Cyber Headset Fin */}
+              <polygon points="22,42 12,18 36,27" fill="#0F172A" stroke="#22D3EE" strokeWidth="1.6" />
+              <polygon points="98,42 108,18 84,27" fill="#0F172A" stroke="#EC4899" strokeWidth="1.6" />
+              <path d="M40 16 L80 16" stroke="#F472B6" strokeWidth="2.5" strokeLinecap="round" />
+              <circle cx="60" cy="104" r="3.5" fill="#22D3EE" stroke="#FFFFFF" strokeWidth="1" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'deco-galaxy-nebula':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-slow">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_18px_rgba(168,85,247,0.85)]">
+              <defs>
+                <linearGradient id={`gn-cosmic-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#38BDF8" />
+                  <stop offset="45%" stopColor="#A855F7" />
+                  <stop offset="80%" stopColor="#EC4899" />
+                  <stop offset="100%" stopColor="#FDE047" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="43.5" fill="none" stroke={`url(#gn-cosmic-${uid})`} strokeWidth="3.8" />
+              <ellipse
+                cx="60"
+                cy="60"
+                rx="53"
+                ry="16"
+                transform="rotate(-22 60 60)"
+                fill="none"
+                stroke={`url(#gn-cosmic-${uid})`}
+                strokeWidth="2.4"
+                opacity="0.9"
+              />
+              <circle cx="14" cy="48" r="3.8" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1" />
+              <circle cx="106" cy="72" r="4.2" fill="#FDE047" stroke="#FFFFFF" strokeWidth="1" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-pulse">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              <path d="M60 2 L63 11 L72 14 L63 17 L60 26 L57 17 L48 14 L57 11 Z" fill="#FEF08A" stroke="#FFFFFF" strokeWidth="1" />
+              <path d="M26 92 L28 97 L33 99 L28 101 L26 106 L24 101 L19 99 L24 97 Z" fill="#C084FC" />
+              <path d="M95 19 L97 23 L101 25 L97 27 L95 31 L93 27 L89 25 L93 23 Z" fill="#38BDF8" />
+            </svg>
+          </div>
+        </div>
+      );
+
+    case 'deco-fantasy-arcane':
+      return (
+        <div className="relative w-full h-full">
+          <div className="absolute inset-0 animate-streak-spin-rev">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible drop-shadow-[0_0_16px_rgba(99,102,241,0.85)]">
+              <defs>
+                <linearGradient id={`fa-rune-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FEF08A" />
+                  <stop offset="50%" stopColor="#38BDF8" />
+                  <stop offset="100%" stopColor="#818CF8" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="44" fill="none" stroke={`url(#fa-rune-${uid})`} strokeWidth="3.4" strokeDasharray="16 6 4 6" />
+              <circle cx="60" cy="60" r="49" fill="none" stroke="#BAE6FD" strokeWidth="1.2" strokeDasharray="3 9" opacity="0.85" />
+            </svg>
+          </div>
+          <div className="absolute inset-0 animate-streak-shimmer">
+            <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
+              {/* Angelic Arcane Wings & Top Crest */}
+              <path d="M24 62 C8 54, 4 36, 16 28 C16 40, 22 48, 29 52 Z" fill="#E0E7FF" stroke="#818CF8" strokeWidth="1.2" />
+              <path d="M96 62 C112 54, 116 36, 104 28 C104 40, 98 48, 91 52 Z" fill="#E0E7FF" stroke="#818CF8" strokeWidth="1.2" />
+              <polygon points="60,2 66,14 60,24 54,14" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.2" />
+              <polygon points="60,96 66,105 60,114 54,105" fill="#FDE047" stroke="#FFFFFF" strokeWidth="1.1" />
             </svg>
           </div>
         </div>

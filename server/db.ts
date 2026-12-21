@@ -211,11 +211,21 @@ export function sanitizeUser(user: IUser): PublicUser {
   pub.ownedNameColors = Array.isArray(pub.ownedNameColors)
     ? Array.from(new Set(pub.ownedNameColors.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
     : [];
+  pub.ownedProfileEffects = Array.isArray(pub.ownedProfileEffects)
+    ? Array.from(new Set(pub.ownedProfileEffects.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
+    : [];
+  pub.ownedNameplates = Array.isArray(pub.ownedNameplates)
+    ? Array.from(new Set(pub.ownedNameplates.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
+    : [];
   pub.unlockedEpisodes = Array.isArray(pub.unlockedEpisodes)
     ? Array.from(new Set(pub.unlockedEpisodes.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)))
     : [];
   pub.activeTitle = typeof pub.activeTitle === 'string' ? pub.activeTitle.trim() : '';
   pub.activeNameColor = typeof pub.activeNameColor === 'string' ? pub.activeNameColor.trim() : '';
+  pub.activeProfileEffect =
+    typeof pub.activeProfileEffect === 'string' ? pub.activeProfileEffect.trim() : '';
+  pub.activeNameplate =
+    typeof pub.activeNameplate === 'string' ? pub.activeNameplate.trim() : '';
   pub.adFreeTickets = Math.max(0, Math.floor(Number(pub.adFreeTickets ?? 0)));
   pub.offlineTickets = Math.max(0, Math.floor(Number(pub.offlineTickets ?? 0)));
   pub.vipEpisodeTickets = Math.max(0, Math.floor(Number(pub.vipEpisodeTickets ?? 0)));
@@ -1143,6 +1153,8 @@ export function toCommunityUserSummary(user: IUser) {
     activeBorder: pub.activeBorder || 'classic',
     activeTitle: pub.activeTitle || '',
     activeNameColor: pub.activeNameColor || '',
+    activeProfileEffect: pub.activeProfileEffect || '',
+    activeNameplate: pub.activeNameplate || '',
     profileTheme: pub.profileTheme || 'default',
     profileBgColor: pub.profileBgColor || '',
     statusEmoji: pub.statusEmoji || '',

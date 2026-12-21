@@ -7,6 +7,8 @@ import {
   Filter,
   Flame,
   Globe,
+  Grid2X2,
+  Grid3X3,
   RotateCcw,
   Search,
   Shuffle,
@@ -107,6 +109,27 @@ export function CatalogPage() {
   );
   const [studioFilter, setStudioFilter] = useState<string>(initialStudio);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => getRecentSearches());
+  const [mobileDensity, setMobileDensity] = useState<'2' | '3'>(() => {
+    try {
+      const saved = localStorage.getItem('zonastream_catalog_density');
+      if (saved === '2' || saved === '3') return saved;
+    } catch {
+      // ignore
+    }
+    return '2';
+  });
+
+  const toggleMobileDensity = () => {
+    setMobileDensity((prev) => {
+      const next = prev === '2' ? '3' : '2';
+      try {
+        localStorage.setItem('zonastream_catalog_density', next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const [items, setItems] = useState<MediaCardItem[]>([]);
   const [page, setPage] = useState(1);
@@ -415,18 +438,31 @@ export function CatalogPage() {
         {/* Search Input */}
         <form onSubmit={handleSearch} className="flex gap-2 mb-4">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 dark:text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari Anime, Donghua, atau Film (contoh: Dune, One Piece, BTTH, Spider-Man)..."
-              className="w-full h-11 pl-10 pr-4 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:border-[#E84A18]"
+              placeholder="Cari anime, donghua, atau film..."
+              className="w-full h-11 pl-10 pr-9 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:border-[#E84A18]"
             />
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  syncUrlParams({ q: '' });
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-rose-500 rounded-lg"
+                aria-label="Bersihkan pencarian"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
           <button
             type="submit"
-            className="px-5 h-11 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-bold transition-colors shrink-0"
+            className="px-4 sm:px-5 h-11 rounded-xl bg-[#E84A18] hover:bg-[#F35B2B] text-white text-xs font-bold transition-colors shrink-0"
           >
             Cari
           </button>
@@ -515,9 +551,9 @@ export function CatalogPage() {
           </div>
         </div>
 
-        {/* Type Filter Row + Sort & Genre Grid Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {/* Type Filter Row + Sort, Genre Grid & Mobile Density Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 touch-pan-x">
             {TYPE_TABS.map((t) => {
               const active = type === t.id;
               return (
@@ -528,7 +564,7 @@ export function CatalogPage() {
                     setType(t.id);
                     syncUrlParams({ type: t.id });
                   }}
-                  className={`min-h-[38px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-[40px] px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'bg-[#E84A18] text-white shadow-sm shadow-[#E84A18]/25'
                       : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-[#15171F] dark:text-gray-300 dark:hover:bg-[#1E212B] dark:border-white/5'
@@ -540,9 +576,9 @@ export function CatalogPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             {/* Sort Selector */}
-            <div className="relative inline-flex items-center">
+            <div className="relative inline-flex items-center flex-1 sm:flex-initial">
               <ArrowUpDown className="w-3.5 h-3.5 text-[#E84A18] absolute left-3 pointer-events-none" />
               <select
                 value={sortBy}
@@ -552,11 +588,11 @@ export function CatalogPage() {
                   syncUrlParams({ sort: nextSort });
                 }}
                 aria-label="Urutkan Katalog"
-                className="h-[38px] pl-8 pr-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
+                className="w-full sm:w-auto h-10 pl-8 pr-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
               >
-                <option value="popular">Urutkan: Terpopuler</option>
-                <option value="rating">Urutkan: Rating Tertinggi</option>
-                <option value="title">Urutkan: Judul A–Z</option>
+                <option value="popular">Terpopuler</option>
+                <option value="rating">Rating Tertinggi</option>
+                <option value="title">Judul A–Z</option>
               </select>
             </div>
 
@@ -564,14 +600,14 @@ export function CatalogPage() {
             <button
               type="button"
               onClick={() => setShowGenreGrid((prev) => !prev)}
-              className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors ${
+              className={`h-10 px-3.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-colors flex-1 sm:flex-initial shrink-0 ${
                 showGenreGrid || selectedGenres.length > 0
                   ? 'bg-[#E84A18]/15 text-[#E84A18] border-[#E84A18]/50'
                   : 'bg-white dark:bg-[#15171F] text-slate-700 dark:text-gray-200 border-slate-200 dark:border-white/10 hover:border-[#E84A18]/40'
               }`}
             >
               <Filter className="w-3.5 h-3.5" />
-              <span>Filter Genre</span>
+              <span className="truncate">Genre</span>
               {selectedGenres.length > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-[#E84A18] text-white text-[10px] font-extrabold">
                   {selectedGenres.length}
@@ -581,6 +617,27 @@ export function CatalogPage() {
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
                 <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+
+            {/* Mobile / Tablet Density Toggle (2 Kolom / 3 Kolom) */}
+            <button
+              type="button"
+              onClick={toggleMobileDensity}
+              aria-label={`Ganti tampilan ke mode ${mobileDensity === '2' ? '3 Kolom' : '2 Kolom'}`}
+              title={`Tampilan Mobile: ${mobileDensity === '2' ? '2 Kolom (Spacious)' : '3 Kolom (Dense)'}`}
+              className="h-10 px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 inline-flex items-center justify-center gap-1.5 transition-colors shrink-0 hover:border-[#E84A18]/40"
+            >
+              {mobileDensity === '2' ? (
+                <>
+                  <Grid2X2 className="w-4 h-4 text-[#E84A18]" />
+                  <span className="text-[11px] font-bold">2 Kolom</span>
+                </>
+              ) : (
+                <>
+                  <Grid3X3 className="w-4 h-4 text-[#E84A18]" />
+                  <span className="text-[11px] font-bold">3 Kolom</span>
+                </>
               )}
             </button>
           </div>
@@ -654,9 +711,9 @@ export function CatalogPage() {
           })}
         </div>
 
-        {/* Secondary Status, Year & Studio Quick Filter Row */}
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <div className="inline-flex items-center gap-1 bg-white dark:bg-[#14161D] p-1 rounded-xl border border-slate-200 dark:border-white/10">
+        {/* Secondary Status, Year, Musim & Studio Quick Filter Row */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 mb-3">
+          <div className="flex items-center justify-between bg-white dark:bg-[#14161D] p-1 rounded-xl border border-slate-200 dark:border-white/10 shrink-0">
             {(
               [
                 { id: 'all', label: 'Semua Status' },
@@ -671,9 +728,9 @@ export function CatalogPage() {
                   setStatusFilter(opt.id);
                   syncUrlParams({ status: opt.id });
                 }}
-                className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold transition-colors ${
+                className={`flex-1 sm:flex-initial min-h-[34px] px-3 rounded-lg text-[11px] font-bold transition-colors text-center ${
                   statusFilter === opt.id
-                    ? 'bg-[#E84A18] text-white'
+                    ? 'bg-[#E84A18] text-white shadow-xs'
                     : 'text-slate-600 dark:text-gray-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -682,63 +739,80 @@ export function CatalogPage() {
             ))}
           </div>
 
-          <select
-            value={yearFilter}
-            onChange={(e) => {
-              const nextYear = e.target.value;
-              setYearFilter(nextYear);
-              syncUrlParams({ year: nextYear });
-            }}
-            aria-label="Filter Tahun Rilis"
-            className="h-[38px] px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
-          >
-            <option value="all">Semua Tahun</option>
-            {availableYears.map((y) => (
-              <option key={y} value={y}>
-                Tahun {y}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={seasonFilter}
-            onChange={(e) => {
-              const nextSeason = e.target.value;
-              setSeasonFilter(nextSeason);
-              syncUrlParams({ season: nextSeason });
-            }}
-            aria-label="Filter Musim Rilis"
-            className="h-[38px] px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
-          >
-            {SEASON_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="text"
-            value={studioFilter}
-            onChange={(e) => {
-              const nextStudio = e.target.value;
-              setStudioFilter(nextStudio);
-              syncUrlParams({ studio: nextStudio });
-            }}
-            placeholder="Filter studio / kata kunci..."
-            className="h-[38px] w-44 sm:w-52 px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#E84A18]"
-          />
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleClearFilters}
-              className="h-[38px] px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-bold inline-flex items-center gap-1 transition-colors"
+          <div className="flex items-center gap-2 flex-1 flex-wrap">
+            <select
+              value={yearFilter}
+              onChange={(e) => {
+                const nextYear = e.target.value;
+                setYearFilter(nextYear);
+                syncUrlParams({ year: nextYear });
+              }}
+              aria-label="Filter Tahun Rilis"
+              className="flex-1 min-w-[110px] h-10 px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Filter</span>
-            </button>
-          )}
+              <option value="all">Semua Tahun</option>
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  Tahun {y}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={seasonFilter}
+              onChange={(e) => {
+                const nextSeason = e.target.value;
+                setSeasonFilter(nextSeason);
+                syncUrlParams({ season: nextSeason });
+              }}
+              aria-label="Filter Musim Rilis"
+              className="flex-1 min-w-[110px] h-10 px-3 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 focus:outline-none focus:border-[#E84A18]"
+            >
+              {SEASON_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative w-full sm:w-52 shrink-0">
+              <input
+                type="text"
+                value={studioFilter}
+                onChange={(e) => {
+                  const nextStudio = e.target.value;
+                  setStudioFilter(nextStudio);
+                  syncUrlParams({ studio: nextStudio });
+                }}
+                placeholder="Filter studio / kata kunci..."
+                className="w-full h-10 px-3 pr-8 rounded-xl bg-white dark:bg-[#15171F] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#E84A18]"
+              />
+              {studioFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudioFilter('');
+                    syncUrlParams({ studio: '' });
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-500"
+                  aria-label="Hapus filter studio"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="h-10 px-3.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors w-full sm:w-auto shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Filter</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Expandable Full Genre Filter Drawer / Grid */}
@@ -899,7 +973,15 @@ export function CatalogPage() {
 
         {/* Catalog Grid */}
         {loading ? (
-          <MediaGridSkeleton count={18} label="Memuat katalog anime & donghua..." />
+          <MediaGridSkeleton
+            count={18}
+            label="Memuat katalog anime & donghua..."
+            gridClassName={
+              mobileDensity === '2'
+                ? 'grid-cols-2 min-[500px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4'
+                : 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3.5'
+            }
+          />
         ) : displayedItems.length === 0 ? (
           <div className="rounded-2xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/5 p-8 text-center">
             <p className="text-sm font-bold text-slate-700 dark:text-gray-200 mb-1">
@@ -931,7 +1013,13 @@ export function CatalogPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-4">
+            <div
+              className={`grid ${
+                mobileDensity === '2'
+                  ? 'grid-cols-2 min-[500px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4'
+                  : 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3.5'
+              }`}
+            >
               {displayedItems.map((item, idx) => (
                 <MediaCard key={`${item.type}-${item.id}-${idx}`} item={item} />
               ))}

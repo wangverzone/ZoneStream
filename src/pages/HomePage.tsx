@@ -1557,7 +1557,7 @@ export function HomePage() {
                 <MediaGridSkeleton count={9} label="Memuat update terbaru..." />
               ) : (
                 <>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+                  <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
                     {displayedEpisodes
                       .slice(0, isExpandedLatest ? 24 : 9)
                       .map((item, idx) => (
@@ -1745,7 +1745,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
               {donghuaList.map((item, idx) => (
                 <MediaCard key={`donghua-tab-${item.id}-${idx}`} item={item} />
               ))}
@@ -1774,7 +1774,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
               {animeList.map((item, idx) => (
                 <MediaCard key={`anime-tab-${item.id}-${idx}`} item={item} />
               ))}
@@ -1803,7 +1803,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
               {moviesList.map((item, idx) => (
                 <MediaCard key={`movie-tab-${item.id}-${idx}`} item={item} />
               ))}
@@ -1846,7 +1846,7 @@ export function HomePage() {
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+              <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
                 {todaySchedule.map((item, idx) => (
                   <MediaCard key={`sched-tab-${item.id}-${idx}`} item={item} />
                 ))}

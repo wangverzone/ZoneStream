@@ -22,6 +22,7 @@ import { NinnaBadge, NinnaButton, NinnaCard } from '../components/ui/ninna';
 import { useAuth } from '../context/AuthContext';
 import type { StoreCategory } from '../data/storeCatalog';
 import { useStoreSoundMute } from '../utils/soundEffects';
+import { GachaSimulatorModal } from '../components/store/GachaSimulatorModal';
 
 export function StorePage() {
   const { user, isPremium } = useAuth();
@@ -33,11 +34,18 @@ export function StorePage() {
       ? 'all'
       : rawTab === 'coins'
       ? 'coins'
+      : rawTab === 'badges' || rawTab === 'badge'
+      ? 'badges'
+      : rawTab === 'collectibles' || rawTab === 'collectible' || rawTab === 'gacha'
+      ? 'collectibles'
+      : rawTab === 'utility' || rawTab === 'gift'
+      ? 'utility'
       : rawTab === 'cosmetic' || rawTab === 'item'
       ? 'cosmetic'
-      : 'vip';
+      : 'all';
 
   const [checkoutTarget, setCheckoutTarget] = useState<DokuPurchaseTarget | null>(null);
+  const [gachaOpen, setGachaOpen] = useState(false);
   const [rewardEvent, setRewardEvent] = useState<StoreRewardEvent | null>(null);
   const [coinDeltaPop, setCoinDeltaPop] = useState<{ id: number; delta: number } | null>(null);
   const [soundMuted, setSoundMuted] = useStoreSoundMute();
@@ -67,7 +75,9 @@ export function StorePage() {
     (user?.ownedFrames?.length || 0) +
     (user?.ownedTitles?.length || 0) +
     (user?.ownedNameColors?.length || 0) +
-    (user?.ownedStickerPacks?.length || 0);
+    (user?.ownedStickerPacks?.length || 0) +
+    (user?.ownedBadges?.length || 0) +
+    (user?.ownedCollectibles?.length || 0);
   const ticketCount =
     (user?.adFreeTickets || 0) +
     (user?.offlineTickets || 0) +
@@ -115,6 +125,15 @@ export function StorePage() {
                 <Volume2 className="w-4 h-4 text-warning" />
               )}
               <span className="hidden sm:inline">{soundMuted ? 'Suara Mati' : 'Efek Suara'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGachaOpen(true)}
+              className="min-h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:opacity-95 text-xs font-extrabold text-white inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-cyan-200" />
+              <span>Gacha Astral</span>
             </button>
 
             <Link to="/profile?tab=inventory">
@@ -214,6 +233,20 @@ export function StorePage() {
         defaultPackageId={checkoutTarget?.packageId || 'vip-30d'}
         initialConfirmMode={Boolean(checkoutTarget)}
         onPaymentSuccess={(event) => setRewardEvent(event)}
+      />
+
+      <GachaSimulatorModal
+        open={gachaOpen}
+        onClose={() => setGachaOpen(false)}
+        onRewardWon={(item) => {
+          setRewardEvent({
+            id: Date.now(),
+            kind: 'cosmetic',
+            itemName: item.title,
+            coinsSpent: item.coinPrice,
+            message: `Selamat! Anda mendapatkan ${item.title} dari Gacha Astral!`,
+          });
+        }}
       />
     </Layout>
   );

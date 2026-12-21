@@ -8,6 +8,7 @@ import {
   normalizeExtractedStreamUrl,
   normalizeSearchQuery,
   parseSeriesAndEpisode,
+  probeEmbedHealth,
   resolveDirectVideoFromEmbed,
   resolveOtakudesuServer,
   scrapeDonghiveCatalog,
@@ -4083,23 +4084,33 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         });
       }
 
-      // Attempt to extract direct .mp4 / .m3u8 from top embed mirrors (e.g. Dailymotion / Pixeldrain / Filedon)
-      const directExtracted = await Promise.allSettled(
-        rawServers.slice(0, 4).map(async (srv: any) => {
-          if (srv.streamType === 'mp4' || srv.streamType === 'hls') return srv.url;
-          return await resolveDirectVideoFromEmbed(srv.url);
+      // Attempt to extract direct .mp4 / .m3u8 and probe embed health across up to 8 mirrors
+      const probeResults = await Promise.allSettled(
+        rawServers.slice(0, 8).map(async (srv: any) => {
+          if (srv.streamType === 'mp4' || srv.streamType === 'hls') {
+            return { ok: true, directUrl: srv.url };
+          }
+          return await probeEmbedHealth(srv.url);
         })
       );
 
       const directStreams: any[] = [];
-      directExtracted.forEach((resItem, idx) => {
-        if (resItem.status === 'fulfilled' && resItem.value) {
-          const dUrl = resItem.value;
-          const dType = detectStreamType(dUrl);
-          if ((dType === 'mp4' || dType === 'hls') && !seenServerUrls.has(dUrl)) {
+      const unhealthyUrls = new Set<string>();
+      probeResults.forEach((resItem, idx) => {
+        const origSrv = rawServers[idx];
+        if (!origSrv) return;
+        if (resItem.status === 'fulfilled') {
+          const health = resItem.value;
+          if (!health.ok) {
+            unhealthyUrls.add(String(origSrv.url || '').toLowerCase());
+            return;
+          }
+          const dUrl = health.directUrl || '';
+          const dType = dUrl ? detectStreamType(dUrl) : 'embed';
+          if (dUrl && (dType === 'mp4' || dType === 'hls') && !seenServerUrls.has(dUrl)) {
             seenServerUrls.add(dUrl);
             directStreams.push({
-              name: `${rawServers[idx]?.name || 'Server HD'} (Direct Player)`,
+              name: `${origSrv.name || 'Server HD'} (Direct Player)`,
               url: dUrl,
               quality: '1080p Direct',
               streamType: dType,
@@ -4116,22 +4127,26 @@ router.get('/episode/:type/:episodeId', async (req, res) => {
         if (srv.streamType === 'mp4') return 120 + qBonus;
         if (srv.streamType === 'hls') return 118 + qBonus;
         if (u.includes('odysee.com') || n.includes('odysee') || n.includes('oddsey')) return 98 + qBonus;
-        if (u.includes('dailymotion.com') || n.includes('dailymotion')) return 96 + qBonus;
-        if (u.includes('ok.ru') || n.includes('ok.ru') || n.includes('okru')) return 94 + qBonus;
-        if (u.includes('morencius') || u.includes('vidhide') || n.includes('vidhide')) return 92 + qBonus;
+        if (u.includes('ok.ru') || n.includes('ok.ru') || n.includes('okru')) return 95 + qBonus;
+        if (u.includes('mega.nz/embed')) return 93 + qBonus;
+        if (u.includes('dailymotion.com') || n.includes('dailymotion')) return 91 + qBonus;
+        if (u.includes('morencius') || u.includes('vidhide') || n.includes('vidhide')) return 90 + qBonus;
         if (u.includes('play.d.tube') || n.includes('d-tube') || n.includes('dtube')) return 88;
         if (u.includes('filedon') || u.includes('pixeldrain') || u.includes('mp4upload'))
           return 86 + qBonus;
-        if (u.includes('mega.nz')) return 80;
         if (n.includes('rumble') || u.includes('rumble.com')) return 35;
         return 75 + qBonus;
       };
 
-      const servers = [...directStreams, ...rawServers]
-        .filter((s) => s.url && !isFrameBlockedHost(s.url))
-        .sort((a, b) => donghuaScore(b) - donghuaScore(a));
+      const healthyRawServers = rawServers.filter(
+        (s: { name: string; url: string; quality?: string; streamType?: string }) =>
+          Boolean(s.url) && !isFrameBlockedHost(s.url) && !unhealthyUrls.has(String(s.url).toLowerCase())
+      );
+      const servers = [...directStreams, ...healthyRawServers].sort(
+        (a, b) => donghuaScore(b) - donghuaScore(a)
+      );
 
-      // Route-level safety net: if primary & secondary mirrors still yielded 0 streams (e.g. cached empty upstream),
+      // Route-level safety net: if primary & secondary mirrors yielded 0 healthy streams (or all embeds were dead/blocked),
       // fetch live Alternative CDN mirrors immediately
       if (servers.length === 0) {
         const epNumHint = explicitEpNumMatch?.[1];
@@ -4581,10 +4596,10 @@ router.get('/server/:serverId', async (req, res) => {
       );
       rawUrl = normalizeExtractedStreamUrl(String(data?.data?.url || ''));
     }
-    const directUrl = rawUrl ? await resolveDirectVideoFromEmbed(rawUrl) : '';
-    const url = directUrl || rawUrl;
-    if (!url || isFrameBlockedHost(url)) {
-      return res.status(404).json({ ok: false, error: 'Server mirror sedang tidak tersedia' });
+    const health = rawUrl ? await probeEmbedHealth(rawUrl) : { ok: false };
+    const url = health.directUrl || rawUrl;
+    if (!url || !health.ok || isFrameBlockedHost(url)) {
+      return res.status(404).json({ ok: false, error: health.reason || 'Server mirror sedang tidak tersedia' });
     }
     return res.json({
       ok: true,
@@ -4594,6 +4609,20 @@ router.get('/server/:serverId', async (req, res) => {
   } catch (err) {
     console.error('[Stream Server Resolve Error]', err);
     return res.status(502).json({ error: 'Gagal memuat server streaming' });
+  }
+});
+
+// GET /api/stream/embed-health — Pre-flight check embed URL for X-Frame-Options/CSP blocks or deleted Dailymotion videos
+router.get('/embed-health', async (req, res) => {
+  const rawUrl = String(req.query.url || '').trim();
+  if (!rawUrl) {
+    return res.status(400).json({ ok: false, reason: 'Parameter url wajib diisi.' });
+  }
+  try {
+    const result = await probeEmbedHealth(rawUrl);
+    return res.json(result);
+  } catch {
+    return res.json({ ok: true });
   }
 });
 

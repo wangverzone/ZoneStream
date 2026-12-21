@@ -235,12 +235,167 @@ export function isBlockedOrInvalidStreamUrl(url: string): boolean {
     lower.includes('instagram.com') ||
     lower.includes('tiktok.com') ||
     lower.includes('discord.com/widget') ||
+    lower.includes('playmogo.com') ||
     lower === 'about:blank'
   );
 }
 
 function isFrameBlocked(url: string): boolean {
   return isBlockedOrInvalidStreamUrl(url);
+}
+
+const embedHealthCache = new Map<
+  string,
+  { expiresAt: number; ok: boolean; reason?: string; directUrl?: string; resolvedUrl?: string }
+>();
+
+export async function probeEmbedHealth(rawUrl: string): Promise<{
+  ok: boolean;
+  reason?: string;
+  directUrl?: string;
+  resolvedUrl?: string;
+}> {
+  const url = normalizeExtractedStreamUrl(rawUrl);
+  if (!url) return { ok: false, reason: 'URL stream kosong atau tidak valid' };
+  if (url.startsWith('/api/stream/hls-proxy')) return { ok: true, directUrl: url };
+  if (isBlockedOrInvalidStreamUrl(url)) {
+    return { ok: false, reason: 'Host embed tidak mengizinkan pemutaran di dalam frame' };
+  }
+
+  const cached = embedHealthCache.get(url);
+  if (cached && cached.expiresAt > Date.now()) {
+    return {
+      ok: cached.ok,
+      reason: cached.reason,
+      directUrl: cached.directUrl,
+      resolvedUrl: cached.resolvedUrl,
+    };
+  }
+
+  const storeCache = (res: {
+    ok: boolean;
+    reason?: string;
+    directUrl?: string;
+    resolvedUrl?: string;
+  }) => {
+    embedHealthCache.set(url, {
+      ...res,
+      expiresAt: Date.now() + (res.ok ? 5 * 60_000 : 2 * 60_000),
+    });
+    return res;
+  };
+
+  if (/\.mp4(\?|$)/i.test(url) || /\.m3u8(\?|$)/i.test(url)) {
+    return storeCache({ ok: true, directUrl: url });
+  }
+
+  const lower = url.toLowerCase();
+
+  // Check Dailymotion embeds (detect 404/deleted or domain-locked xid0t-style private players)
+  const dmMatch =
+    url.match(/video=([a-zA-Z0-9]+)/i) ||
+    url.match(/dailymotion\.com\/(?:embed\/)?video\/([a-zA-Z0-9]+)/i) ||
+    url.match(/dai\.ly\/([a-zA-Z0-9]+)/i);
+  if (dmMatch?.[1]) {
+    const direct = await resolveDirectVideoFromEmbed(url);
+    if (direct) {
+      return storeCache({ ok: true, directUrl: direct });
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2800);
+    try {
+      const resp = await fetch(
+        `https://api.dailymotion.com/video/${dmMatch[1]}?fields=id,private,embed_url`,
+        { signal: ctrl.signal, headers: { 'User-Agent': UA, Accept: 'application/json' } }
+      );
+      if (resp.status === 404) {
+        return storeCache({ ok: false, reason: 'Video Dailymotion sudah dihapus atau tidak tersedia' });
+      }
+      const json = (await resp.json().catch(() => null)) as {
+        error?: { code?: number; message?: string };
+        private?: boolean;
+      } | null;
+      if (json?.error?.code === 404) {
+        return storeCache({ ok: false, reason: 'Video Dailymotion sudah dihapus atau tidak tersedia' });
+      }
+      if (json?.private === true && /geo\.dailymotion\.com\/player\/[a-z0-9]+\.html/i.test(lower)) {
+        return storeCache({
+          ok: false,
+          reason: 'Player Dailymotion membatasi pemutaran hanya di domain asal',
+        });
+      }
+    } catch {
+      // Ignore network timeout and allow fallback check
+    } finally {
+      clearTimeout(timer);
+    }
+    return storeCache({ ok: true });
+  }
+
+  // Known embed hosts that work reliably without probing (or block automated HEAD requests)
+  if (lower.includes('mega.nz/embed') || lower.includes('odysee.com') || lower.includes('ok.ru')) {
+    return storeCache({ ok: true });
+  }
+
+  // Probe HTTP headers & redirects for X-Frame-Options / frame-ancestors blocks
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2800);
+  try {
+    let resp = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: ctrl.signal,
+      headers: { 'User-Agent': UA },
+    });
+    if (resp.status === 405 || resp.status === 501) {
+      resp = await fetch(url, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: ctrl.signal,
+        headers: { 'User-Agent': UA, Range: 'bytes=0-2048' },
+      });
+    }
+    const finalUrl = resp.url || url;
+    if (isBlockedOrInvalidStreamUrl(finalUrl)) {
+      return storeCache({
+        ok: false,
+        resolvedUrl: finalUrl,
+        reason: 'Mirror embed mengarahkan ke host yang diblokir oleh frame browser',
+      });
+    }
+    const xfo = String(resp.headers.get('x-frame-options') || '').toLowerCase();
+    if (xfo.includes('deny') || xfo.includes('sameorigin')) {
+      return storeCache({
+        ok: false,
+        resolvedUrl: finalUrl,
+        reason: `Host mirror memblokir embed (X-Frame-Options: ${xfo.toUpperCase()})`,
+      });
+    }
+    const csp = String(resp.headers.get('content-security-policy') || '').toLowerCase();
+    const faMatch = csp.match(/frame-ancestors\s+([^;]+)/);
+    if (faMatch?.[1]) {
+      const faVal = faMatch[1].trim();
+      if (faVal.includes("'none'") || faVal === "'self'") {
+        return storeCache({
+          ok: false,
+          resolvedUrl: finalUrl,
+          reason: 'Host mirror membatasi embed lewat CSP frame-ancestors',
+        });
+      }
+    }
+    if (resp.status === 404 || resp.status === 410) {
+      return storeCache({
+        ok: false,
+        resolvedUrl: finalUrl,
+        reason: `Sumber mirror mengembalikan HTTP ${resp.status}`,
+      });
+    }
+    return storeCache({ ok: true, resolvedUrl: finalUrl });
+  } catch {
+    return storeCache({ ok: true });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchHtmlWithReferer(
@@ -2107,8 +2262,12 @@ export async function searchDailymotionMirrorStreams(
     if (items.length === 0) return [];
 
     // Filter out trailers/teasers/clips/parodies/wrong episode numbers so full episodes are never polluted
-    const queryWords = cleanQ
-      .toLowerCase()
+    const normalizeMatchStr = (s: string) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[’'`]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ');
+    const queryWords = normalizeMatchStr(cleanQ)
       .split(/\s+/)
       .filter((w) => w.length >= 3 && w !== 'episode' && w !== 'season');
     const minDuration = opts?.isPvOrMovie ? 30 : 240;
@@ -2140,8 +2299,13 @@ export async function searchDailymotionMirrorStreams(
       })
       .map((it) => {
         const titleLower = String(it.title || '').toLowerCase();
+        const titleNorm = normalizeMatchStr(titleLower);
         const dur = Number(it.duration) || 0;
-        const wordHits = queryWords.filter((w) => titleLower.includes(w)).length;
+        const wordHits = queryWords.filter(
+          (w) =>
+            titleNorm.includes(w) ||
+            (w.endsWith('s') && w.length >= 4 && titleNorm.includes(w.slice(0, -1)))
+        ).length;
         const epMatchBonus =
           requestedEpNum &&
           new RegExp(`(?:episode|ep|eps|#)\\s*0*${requestedEpNum}\\b`, 'i').test(titleLower)

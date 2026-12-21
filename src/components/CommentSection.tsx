@@ -24,6 +24,9 @@ import {
   VipStickerCard,
   renderCommentRichText,
 } from './VipEmojis';
+import { AnimeGifStickerPicker } from './AnimeGifStickerPicker';
+import { NameplateBar, ProfileEffectOverlay } from './ProfileEffectOverlay';
+import { extractGifStickerUrl, isGifStickerValue } from '../data/animeGifStickers';
 import type { CommentItem } from '../types';
 import { getNameColorClass, getTitleBadgeClasses } from '../data/storeCatalog';
 import defaultAvatarImg from '../assets/images/default_avatar_ink_1794755346613.jpg';
@@ -95,6 +98,24 @@ function getVipBannerUrl(c: CommentItem): string {
   return defaultBannerImg;
 }
 
+function renderCommentSticker(sticker?: string) {
+  if (!sticker) return null;
+  if (isGifStickerValue(sticker)) {
+    const url = extractGifStickerUrl(sticker);
+    if (!url) return null;
+    return (
+      <img
+        src={url}
+        alt="Stiker Anime"
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className="mt-1.5 w-[120px] h-[120px] rounded-xl object-cover select-none"
+      />
+    );
+  }
+  return <VipStickerCard stickerId={sticker} />;
+}
+
 export function CommentSection({
   mediaKey,
   mediaTitle,
@@ -116,7 +137,7 @@ export function CommentSection({
   const [text, setText] = useState('');
   const [selectedSticker, setSelectedSticker] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [emojiTab, setEmojiTab] = useState<'free' | 'vip'>('free');
+  const [emojiTab, setEmojiTab] = useState<'free' | 'gif' | 'vip'>('gif');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [commentExpNotice, setCommentExpNotice] = useState<{
@@ -133,6 +154,7 @@ export function CommentSection({
   const [replyText, setReplyText] = useState<string>('');
   const [replySticker, setReplySticker] = useState<string>('');
   const [showReplyEmojiPicker, setShowReplyEmojiPicker] = useState(false);
+  const [replyPickerTab, setReplyPickerTab] = useState<'gif' | 'emoji'>('gif');
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [replyErrorMsg, setReplyErrorMsg] = useState<string | null>(null);
 
@@ -173,11 +195,11 @@ export function CommentSection({
     localStorage.getItem('donghive_session_token_v1') ||
     '';
 
-  // Submit root comment
-  const handleSubmitRoot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    if (!text.trim() && !selectedSticker) return;
+  // Submit root comment (supports immediate 1-click GIF sticker override)
+  const submitRootComment = async (stickerOverride?: string) => {
+    if (!user || submitting) return;
+    const stickerToSend = stickerOverride ?? selectedSticker;
+    if (!text.trim() && !stickerToSend) return;
 
     setSubmitting(true);
     setErrorMsg(null);
@@ -197,7 +219,7 @@ export function CommentSection({
           episodeTitle,
           parentId: '',
           text: text.trim(),
-          sticker: selectedSticker,
+          sticker: stickerToSend,
           countryCode,
         }),
       });
@@ -226,6 +248,11 @@ export function CommentSection({
     }
   };
 
+  const handleSubmitRoot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitRootComment();
+  };
+
   // Open inline reply input directly inside a comment card
   const handleStartInlineReply = (rootComment: CommentItem, mentionTarget?: CommentItem) => {
     if (!user) return;
@@ -242,11 +269,11 @@ export function CommentSection({
     setOpenMenuId(null);
   };
 
-  // Submit inline reply inside the comment card
-  const handleSubmitInlineReply = async (e: React.FormEvent, parentCommentId: string) => {
-    e.preventDefault();
-    if (!user) return;
-    if (!replyText.trim() && !replySticker) return;
+  // Submit inline reply inside the comment card (supports immediate 1-click GIF sticker)
+  const submitInlineReply = async (parentCommentId: string, stickerOverride?: string) => {
+    if (!user || replySubmitting) return;
+    const stickerToSend = stickerOverride ?? replySticker;
+    if (!replyText.trim() && !stickerToSend) return;
 
     setReplySubmitting(true);
     setReplyErrorMsg(null);
@@ -266,7 +293,7 @@ export function CommentSection({
           episodeTitle,
           parentId: parentCommentId,
           text: replyText.trim(),
-          sticker: replySticker,
+          sticker: stickerToSend,
           countryCode,
         }),
       });
@@ -295,6 +322,11 @@ export function CommentSection({
     } finally {
       setReplySubmitting(false);
     }
+  };
+
+  const handleSubmitInlineReply = async (e: React.FormEvent, parentCommentId: string) => {
+    e.preventDefault();
+    await submitInlineReply(parentCommentId);
   };
 
   const handleLike = async (commentId: string) => {
@@ -421,7 +453,7 @@ export function CommentSection({
 
         {replySticker && (
           <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between">
-            <VipStickerCard stickerId={replySticker} />
+            {renderCommentSticker(replySticker)}
             <button
               type="button"
               onClick={() => setReplySticker('')}
@@ -433,17 +465,56 @@ export function CommentSection({
         )}
 
         {showReplyEmojiPicker && (
-          <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-wrap gap-1.5">
-            {FREE_EMOJIS.map((em) => (
+          <div className="mt-2.5 pt-2.5 border-t border-white/10 space-y-2.5">
+            <div className="flex items-center gap-1.5">
               <button
-                key={em}
                 type="button"
-                onClick={() => setReplyText((p) => `${p}${em}`)}
-                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-base flex items-center justify-center"
+                onClick={() => setReplyPickerTab('gif')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                  replyPickerTab === 'gif'
+                    ? 'bg-[#E84A18] text-white'
+                    : isDarkVipCard
+                    ? 'bg-white/10 text-gray-300'
+                    : 'bg-slate-100 dark:bg-[#1E222E] text-slate-600 dark:text-gray-300'
+                }`}
               >
-                {em}
+                GIF Anime (Gratis)
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setReplyPickerTab('emoji')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                  replyPickerTab === 'emoji'
+                    ? 'bg-[#E84A18] text-white'
+                    : isDarkVipCard
+                    ? 'bg-white/10 text-gray-300'
+                    : 'bg-slate-100 dark:bg-[#1E222E] text-slate-600 dark:text-gray-300'
+                }`}
+              >
+                Emoji
+              </button>
+            </div>
+            {replyPickerTab === 'gif' ? (
+              <AnimeGifStickerPicker
+                compact
+                theme={isDarkVipCard ? 'dark' : 'auto'}
+                disabled={replySubmitting}
+                onSelectGif={(gifValue) => void submitInlineReply(parentComment._id, gifValue)}
+              />
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {FREE_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => setReplyText((p) => `${p}${em}`)}
+                    className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-base flex items-center justify-center"
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -498,7 +569,7 @@ export function CommentSection({
                   <button
                     type="button"
                     onClick={() => setShowEmojiPicker((s) => !s)}
-                    title="Emoji & Stiker VIP"
+                    title="Stiker GIF Anime Gratis & Emoji"
                     className={`p-1.5 rounded-xl transition-colors shrink-0 ${
                       showEmojiPicker
                         ? 'bg-[#E84A18]/20 text-[#E84A18]'
@@ -522,7 +593,7 @@ export function CommentSection({
 
                 {selectedSticker && (
                   <div className="flex items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-200 dark:border-white/10">
-                    <VipStickerCard stickerId={selectedSticker} />
+                    {renderCommentSticker(selectedSticker)}
                     <button
                       type="button"
                       onClick={() => setSelectedSticker('')}
@@ -553,10 +624,21 @@ export function CommentSection({
                 )}
               </div>
 
-              {/* Emoji & VIP Picker Drawer */}
+              {/* Emoji, Free GIF Stickers & VIP Picker Drawer */}
               {showEmojiPicker && (
                 <div className="mt-2.5 p-3 rounded-2xl bg-white dark:bg-[#161820] border border-slate-200 dark:border-white/10 shadow-xl">
-                  <div className="flex items-center gap-2 mb-3">
+                  <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setEmojiTab('gif')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
+                        emojiTab === 'gif'
+                          ? 'bg-[#E84A18] text-white'
+                          : 'bg-slate-100 dark:bg-[#1E222E] text-slate-600 dark:text-gray-300'
+                      }`}
+                    >
+                      Stiker GIF Anime (Gratis)
+                    </button>
                     <button
                       type="button"
                       onClick={() => setEmojiTab('free')}
@@ -582,7 +664,13 @@ export function CommentSection({
                     </button>
                   </div>
 
-                  {emojiTab === 'free' ? (
+                  {emojiTab === 'gif' ? (
+                    <AnimeGifStickerPicker
+                      theme="auto"
+                      disabled={submitting}
+                      onSelectGif={(gifValue) => void submitRootComment(gifValue)}
+                    />
+                  ) : emojiTab === 'free' ? (
                     <div className="flex flex-wrap gap-2">
                       {FREE_EMOJIS.map((em) => (
                         <button
@@ -723,6 +811,7 @@ export function CommentSection({
                   {/* Dark Atmospheric Gradient Overlay */}
                   <div className="absolute inset-0 bg-gradient-to-r from-[#160608]/85 via-[#180A10]/65 to-[#0D0F16]/85 pointer-events-none" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/35 pointer-events-none" />
+                  <ProfileEffectOverlay effectId={c.authorProfileEffect} mode="card" />
 
                   <div className="relative z-10 p-3.5 sm:p-4">
                     {c.pinned && (
@@ -750,14 +839,17 @@ export function CommentSection({
                         {/* Row 1: Colored Username + Verified Badge + Country Flag + • Time + Right Menu */}
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                            <Link
-                              to={`/u/${c.uid}`}
-                              className={`text-sm sm:text-[15px] font-extrabold tracking-wide transition-colors truncate ${
-                                getNameColorClass(c.authorNameColor) || nameColorCls
-                              }`}
-                            >
-                              {c.authorName}
-                            </Link>
+                            <NameplateBar nameplateId={c.authorNameplate} compact>
+                              <Link
+                                to={`/u/${c.uid}`}
+                                className={`text-sm sm:text-[15px] font-extrabold tracking-wide transition-colors truncate ${
+                                  getNameColorClass(c.authorNameColor) ||
+                                  (c.authorNameplate ? '' : nameColorCls)
+                                }`}
+                              >
+                                {c.authorName}
+                              </Link>
+                            </NameplateBar>
                             {(c.authorIsPremium || isCommentFounder) && (
                               <Crown
                                 className="w-3.5 h-3.5 text-amber-400 shrink-0"
@@ -861,7 +953,7 @@ export function CommentSection({
                                 {renderCommentRichText(c.text)}
                               </p>
                             )}
-                            {c.sticker && <VipStickerCard stickerId={c.sticker} />}
+                            {renderCommentSticker(c.sticker)}
                           </div>
 
                           {/* Right Vertical Like Button */}
@@ -990,7 +1082,7 @@ export function CommentSection({
                                       {renderCommentRichText(r.text)}
                                     </p>
                                   )}
-                                  {r.sticker && <VipStickerCard stickerId={r.sticker} />}
+                                  {renderCommentSticker(r.sticker)}
 
                                   <div className="mt-1.5 flex items-center gap-3">
                                     {user && (
@@ -1057,15 +1149,19 @@ export function CommentSection({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                        <Link
-                          to={`/u/${c.uid}`}
-                          className={`text-sm font-bold transition-colors truncate ${
-                            getNameColorClass(c.authorNameColor) ||
-                            'text-slate-900 dark:text-gray-200 hover:text-[#E84A18]'
-                          }`}
-                        >
-                          {c.authorName}
-                        </Link>
+                        <NameplateBar nameplateId={c.authorNameplate} compact>
+                          <Link
+                            to={`/u/${c.uid}`}
+                            className={`text-sm font-bold transition-colors truncate ${
+                              getNameColorClass(c.authorNameColor) ||
+                              (c.authorNameplate
+                                ? ''
+                                : 'text-slate-900 dark:text-gray-200 hover:text-[#E84A18]')
+                            }`}
+                          >
+                            {c.authorName}
+                          </Link>
+                        </NameplateBar>
                         {c.authorTitle && (
                           <span
                             className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold whitespace-nowrap ${getTitleBadgeClasses(
@@ -1095,9 +1191,14 @@ export function CommentSection({
                     </div>
 
                     <div className="mt-1.5 flex items-start justify-between gap-3">
-                      <p className="text-sm text-slate-700 dark:text-gray-300 leading-relaxed break-words">
-                        {c.text}
-                      </p>
+                      <div className="flex-1 min-w-0">
+                        {c.text && (
+                          <p className="text-sm text-slate-700 dark:text-gray-300 leading-relaxed break-words">
+                            {c.text}
+                          </p>
+                        )}
+                        {renderCommentSticker(c.sticker)}
+                      </div>
 
                       <button
                         type="button"
@@ -1198,10 +1299,12 @@ export function CommentSection({
                                     • {timeAgo(r.createdAt)}
                                   </span>
                                 </div>
-                                <p className="mt-1 text-xs text-slate-700 dark:text-gray-300 break-words">
-                                  {renderCommentRichText(r.text)}
-                                </p>
-                                {r.sticker && <VipStickerCard stickerId={r.sticker} />}
+                                {r.text && (
+                                  <p className="mt-1 text-xs text-slate-700 dark:text-gray-300 break-words">
+                                    {renderCommentRichText(r.text)}
+                                  </p>
+                                )}
+                                {renderCommentSticker(r.sticker)}
                                 <div className="mt-1.5 flex items-center gap-3">
                                   {user && (
                                     <button

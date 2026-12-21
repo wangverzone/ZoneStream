@@ -10,6 +10,7 @@ import {
   Download,
   ExternalLink,
   Loader2,
+  Lock,
   PenLine,
   ShieldCheck,
   SmilePlus,
@@ -17,9 +18,44 @@ import {
   Tag,
   Ticket,
   Unlock,
+  X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+
+function loadJokulCheckoutPopup(paymentUrl: string) {
+  if (typeof window === 'undefined' || !paymentUrl) return;
+  const isProd =
+    paymentUrl.includes('jokul.doku.com') ||
+    paymentUrl.includes('api.doku.com') ||
+    paymentUrl.includes('checkout.doku.com') ||
+    (!paymentUrl.includes('sandbox') && !paymentUrl.includes('staging'));
+  const scriptUrl = isProd
+    ? 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js'
+    : 'https://sandbox.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
+
+  const trigger = () => {
+    const win = window as unknown as { loadJokulCheckout?: (url: string) => void };
+    if (typeof win.loadJokulCheckout === 'function') {
+      try {
+        win.loadJokulCheckout(paymentUrl);
+      } catch (err) {
+        console.warn('[Jokul Pop-up fallback to in-app iframe]', err);
+      }
+    }
+  };
+
+  const existing = document.querySelector(`script[src="${scriptUrl}"]`);
+  if (existing) {
+    trigger();
+  } else {
+    const script = document.createElement('script');
+    script.src = scriptUrl;
+    script.async = true;
+    script.onload = trigger;
+    document.body.appendChild(script);
+  }
+}
 import {
   formatIdr,
   generateDokuOrderId,
@@ -52,6 +88,95 @@ interface ResolvedOrderMeta extends DokuPurchaseTarget {
   categoryLabel: string;
   detailLabel: string;
   iconKind: 'vip' | 'coins' | CosmeticItemKind;
+}
+
+const PAYMENT_CHANNEL_OPTIONS: Array<{
+  id: 'all' | 'ewallet' | 'qris' | 'va' | 'retail';
+  label: string;
+  hint: string;
+}> = [
+  { id: 'all', label: 'Otomatis (Semua Aktif)', hint: 'Pilih otomatis saluran yang aktif' },
+  { id: 'ewallet', label: 'E-Wallet', hint: 'Dompet Digital / OVO / DANA / ShopeePay' },
+  { id: 'qris', label: 'QRIS Instan', hint: 'Scan QR semua bank & e-wallet' },
+  { id: 'va', label: 'Transfer Bank (VA)', hint: 'BCA, Mandiri, BRI, BNI' },
+  { id: 'retail', label: 'Alfamart / Minimarket', hint: 'Bayar tunai di gerai Alfa Group' },
+];
+
+const QUICK_PROMO_CODES = [
+  { code: 'ZONA10', label: 'ZONA10 (10%)' },
+  { code: 'WELCOME5K', label: 'WELCOME5K (-5rb)' },
+  { code: 'VIPHEMAT', label: 'VIPHEMAT (15% VIP)' },
+  { code: 'DONGHUA20', label: 'DONGHUA20 (20%)' },
+];
+
+function evaluatePromoCode(
+  rawCode: string,
+  priceIdr: number,
+  categoryLabel: string
+): { ok: boolean; code: string; discount: number; finalPrice: number; message: string } {
+  const code = rawCode.trim().toUpperCase();
+  if (!code) {
+    return { ok: false, code: '', discount: 0, finalPrice: priceIdr, message: 'Masukkan kode promo terlebih dahulu.' };
+  }
+  if (code === 'ZONA10') {
+    if (priceIdr < 5000) {
+      return { ok: false, code, discount: 0, finalPrice: priceIdr, message: 'Minimal transaksi Rp 5.000 untuk kode ZONA10.' };
+    }
+    const discount = Math.round(priceIdr * 0.1);
+    return {
+      ok: true,
+      code,
+      discount,
+      finalPrice: Math.max(1000, priceIdr - discount),
+      message: `Promo ZONA10 aktif! Hemat ${formatIdr(discount)}.`,
+    };
+  }
+  if (code === 'VIPHEMAT') {
+    if (!categoryLabel.toLowerCase().includes('vip')) {
+      return { ok: false, code, discount: 0, finalPrice: priceIdr, message: 'Kode VIPHEMAT hanya berlaku untuk paket VIP.' };
+    }
+    const discount = Math.round(priceIdr * 0.15);
+    return {
+      ok: true,
+      code,
+      discount,
+      finalPrice: Math.max(1000, priceIdr - discount),
+      message: `Promo VIPHEMAT aktif! Hemat ${formatIdr(discount)}.`,
+    };
+  }
+  if (code === 'DONGHUA20') {
+    if (priceIdr < 20000) {
+      return { ok: false, code, discount: 0, finalPrice: priceIdr, message: 'Minimal transaksi Rp 20.000 untuk kode DONGHUA20.' };
+    }
+    const discount = Math.round(priceIdr * 0.2);
+    return {
+      ok: true,
+      code,
+      discount,
+      finalPrice: Math.max(1000, priceIdr - discount),
+      message: `Promo DONGHUA20 aktif! Hemat ${formatIdr(discount)}.`,
+    };
+  }
+  if (code === 'WELCOME5K') {
+    if (priceIdr < 15000) {
+      return { ok: false, code, discount: 0, finalPrice: priceIdr, message: 'Minimal transaksi Rp 15.000 untuk kode WELCOME5K.' };
+    }
+    const discount = 5000;
+    return {
+      ok: true,
+      code,
+      discount,
+      finalPrice: Math.max(1000, priceIdr - discount),
+      message: `Voucher WELCOME5K aktif! Potongan langsung ${formatIdr(discount)}.`,
+    };
+  }
+  return {
+    ok: false,
+    code,
+    discount: 0,
+    finalPrice: priceIdr,
+    message: 'Kode promo tidak ditemukan atau sudah berakhir.',
+  };
 }
 
 const PAYMENT_METHOD_BADGES = [
@@ -103,6 +228,12 @@ function resolveItemById(id?: string): ResolvedOrderMeta {
       categoryLabel:
         cos.subCategory === 'frame'
           ? 'Bingkai Avatar'
+          : cos.subCategory === 'deco'
+          ? 'Dekorasi Spesial'
+          : cos.subCategory === 'profile-effect'
+          ? 'Efek Profil'
+          : cos.subCategory === 'nameplate'
+          ? 'Nameplate'
           : cos.subCategory === 'title'
           ? 'Title & Warna Nama'
           : 'Tiket & Efek',
@@ -132,6 +263,8 @@ function renderOrderIcon(iconKind: ResolvedOrderMeta['iconKind']) {
     case 'coins':
       return <Coins className="w-6 h-6 text-warning" />;
     case 'frame':
+    case 'profile-effect':
+    case 'nameplate':
       return <Sparkles className="w-6 h-6 text-primary" />;
     case 'title':
       return <Diamond className="w-6 h-6 text-cyan-300" />;
@@ -167,7 +300,15 @@ export function DokuCheckoutModal({
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [promoCode, setPromoCode] = useState('');
-  const [promoFeedback, setPromoFeedback] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discount: number;
+    finalPrice: number;
+  } | null>(null);
+  const [promoFeedback, setPromoFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [preferredChannel, setPreferredChannel] = useState<
+    'all' | 'ewallet' | 'qris' | 'va' | 'retail'
+  >('all');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
@@ -179,6 +320,8 @@ export function DokuCheckoutModal({
     if (id.startsWith('coins')) return 'coins' as const;
     if (
       id.startsWith('frame') ||
+      id.startsWith('deco') ||
+      id.startsWith('effect') ||
       id.startsWith('title') ||
       id.startsWith('color') ||
       id.startsWith('ticket') ||
@@ -196,7 +339,9 @@ export function DokuCheckoutModal({
     setCustomerName((prev) => prev || user?.name || user?.username || '');
     setCustomerEmail((prev) => prev || user?.email || '');
     setPromoCode('');
+    setAppliedPromo(null);
     setPromoFeedback(null);
+    setPreferredChannel('all');
     setErrorMsg(null);
     setPaymentUrl(null);
     setActiveOrderId(null);
@@ -248,10 +393,22 @@ export function DokuCheckoutModal({
 
     const intervalId = window.setInterval(() => {
       void pollStatus();
-    }, 3500);
+    }, 2500);
+
+    const onMessage = (e: MessageEvent) => {
+      if (
+        (typeof e.data === 'string' && (e.data.includes('success') || e.data.includes('paid'))) ||
+        (typeof e.data === 'object' && e.data && (e.data.status === 'success' || e.data.status === 'paid'))
+      ) {
+        void pollStatus();
+      }
+    };
+    window.addEventListener('message', onMessage);
+
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
+      window.removeEventListener('message', onMessage);
     };
   }, [
     open,
@@ -268,19 +425,37 @@ export function DokuCheckoutModal({
   const configuredBackendUrl = String(import.meta.env.VITE_BACKEND_PAYMENT_URL || '').trim();
   const backendUrl = configuredBackendUrl || '/api/doku/create-payment';
 
-  const handleApplyPromo = () => {
-    const code = promoCode.trim();
-    if (!code) {
-      setPromoFeedback('Masukkan kode promo terlebih dahulu.');
+  const payableAmount = appliedPromo ? appliedPromo.finalPrice : selected.priceIdr;
+
+  const handleApplyPromo = (overrideCode?: string) => {
+    const targetCode = typeof overrideCode === 'string' ? overrideCode : promoCode;
+    if (typeof overrideCode === 'string') {
+      setPromoCode(overrideCode);
+    }
+    const evaluated = evaluatePromoCode(targetCode, selected.priceIdr, selected.categoryLabel);
+    if (!evaluated.ok) {
+      setAppliedPromo(null);
+      setPromoFeedback({ ok: false, text: evaluated.message });
       return;
     }
-    setPromoFeedback('Kode promo tidak ditemukan atau sudah berakhir.');
+    setAppliedPromo({
+      code: evaluated.code,
+      discount: evaluated.discount,
+      finalPrice: evaluated.finalPrice,
+    });
+    setPromoFeedback({ ok: true, text: evaluated.message });
   };
 
   const handlePayNow = async () => {
     setErrorMsg(null);
-    const cleanName = customerName.trim();
-    const cleanEmail = customerEmail.trim();
+
+    if (!user || !user.uid) {
+      setErrorMsg('Silakan Login atau Daftar akun terlebih dahulu agar paket VIP / Koin otomatis masuk ke akun Anda.');
+      return;
+    }
+
+    const cleanName = (user.name || user.username || customerName).trim();
+    const cleanEmail = (user.email || customerEmail).trim();
 
     if (!cleanName || !cleanEmail || !cleanEmail.includes('@')) {
       setErrorMsg('Mohon lengkapi nama dan alamat email yang valid terlebih dahulu.');
@@ -291,10 +466,13 @@ export function DokuCheckoutModal({
     const payload = {
       orderId,
       packageId: selected.packageId,
-      amount: selected.priceIdr,
+      amount: payableAmount,
       customerName: cleanName,
       customerEmail: cleanEmail,
+      userId: user.uid,
       itemName: selected.itemName,
+      ...(appliedPromo?.code ? { promoCode: appliedPromo.code } : {}),
+      preferredChannel,
     };
 
     const token =
@@ -336,7 +514,7 @@ export function DokuCheckoutModal({
 
       saveLastDokuOrder({
         orderId,
-        amount: selected.priceIdr,
+        amount: payableAmount,
         itemName: selected.itemName,
         customerName: cleanName,
         customerEmail: cleanEmail,
@@ -348,16 +526,8 @@ export function DokuCheckoutModal({
       setActiveOrderId(orderId);
       setPaymentUrl(resolvedUrl);
 
-      const inIframe = (() => {
-        try {
-          return window.self !== window.top;
-        } catch {
-          return true;
-        }
-      })();
-      if (!inIframe) {
-        window.location.assign(resolvedUrl);
-      }
+      // Buka Pop-up resmi DOKU jika didukung browser tanpa redirect
+      loadJokulCheckoutPopup(resolvedUrl);
     } catch {
       setErrorMsg(
         'Gagal terhubung ke layanan pembayaran. Periksa koneksi internet Anda lalu coba lagi.'
@@ -367,11 +537,63 @@ export function DokuCheckoutModal({
     }
   };
 
+  // 1. Popup Peringatan jika Pengunjung Belum Login
+  if (open && !user) {
+    return (
+      <NinnaModal
+        open={open}
+        onClose={onClose}
+        size="md"
+        eyebrow={
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-500">
+            <AlertCircle className="w-3.5 h-3.5" />
+            <span>Verifikasi Akun</span>
+          </div>
+        }
+        title="Login Diperlukan"
+        subtitle="Masuk ke akun ZonaStream kamu untuk melanjutkan pembelian."
+      >
+        <div className="space-y-5 py-2 text-center">
+          <div className="w-16 h-16 rounded-3xl bg-amber-500/15 border border-amber-500/30 text-amber-400 mx-auto flex items-center justify-center shadow-lg shadow-amber-500/10">
+            <Crown className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Belum Masuk ke Akun
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-gray-300 leading-relaxed px-2">
+              Silakan Login atau Daftar akun terlebih dahulu agar paket VIP / Koin otomatis masuk ke akun Anda
+            </p>
+          </div>
+          <div className="pt-2 flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate('/login');
+              }}
+              className="w-full min-h-[46px] px-5 rounded-xl bg-gradient-to-r from-[#E84A18] to-[#FF6B3D] hover:opacity-95 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-[#E84A18]/25 transition-all active:scale-[0.98]"
+            >
+              <span>Masuk / Daftar Akun</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full min-h-[42px] px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-gray-300 text-xs font-bold transition-colors"
+            >
+              Nanti Saja
+            </button>
+          </div>
+        </div>
+      </NinnaModal>
+    );
+  }
+
   return (
     <NinnaModal
       open={open}
       onClose={onClose}
-      size={confirmMode || paymentUrl ? 'lg' : '3xl'}
+      size={paymentUrl ? '2xl' : confirmMode ? 'lg' : '3xl'}
       eyebrow={
         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
           <ShieldCheck className="w-3.5 h-3.5 text-success" />
@@ -382,7 +604,7 @@ export function DokuCheckoutModal({
         paidRewardEvent
           ? 'Pembayaran Berhasil'
           : paymentUrl
-          ? 'Tautan Pembayaran Siap'
+          ? 'Selesaikan Pembayaran'
           : confirmMode
           ? 'Ringkasan Pesanan'
           : 'Toko'
@@ -391,7 +613,7 @@ export function DokuCheckoutModal({
         paidRewardEvent
           ? 'Pesananmu sudah terverifikasi otomatis dan masuk ke akun.'
           : paymentUrl
-          ? 'Pilih metode pembayaran favoritmu dan selesaikan transaksi dengan aman.'
+          ? 'Pilih metode pembayaran (QRIS / E-Wallet / Virtual Account) langsung di bawah ini.'
           : confirmMode
           ? 'Periksa detail pesananmu. Item otomatis aktif setelah pembayaran terverifikasi.'
           : 'Pilih paket VIP, Top Up Koin, Bingkai Avatar, Title, atau Tiket fungsional.'
@@ -405,44 +627,68 @@ export function DokuCheckoutModal({
           </NinnaButton>
         </div>
       ) : paymentUrl ? (
-        <div className="rounded-2xl border border-success/35 bg-success/10 p-5 space-y-4 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-success text-success-content mx-auto flex items-center justify-center">
-            <Check className="w-6 h-6" />
+        <div className="space-y-3">
+          {/* Header Bar inside Payment View */}
+          <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-100 dark:bg-[#161822] border border-slate-200 dark:border-white/10">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                  {selected.itemName}
+                </p>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-gray-400 font-mono-tabular mt-0.5">
+                Total: <span className="font-bold text-[#E84A18]">{formatIdr(payableAmount)}</span> · Order: #{activeOrderId?.slice(-8)}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => loadJokulCheckoutPopup(paymentUrl)}
+                title="Buka Pop-up Pembayaran Resmi"
+                className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1F2230] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-gray-200 hover:text-[#E84A18] transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#E84A18]" />
+                <span>Mode Pop-up</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/15 text-slate-600 dark:text-gray-300 transition-colors"
+                title="Tutup (Batalkan)"
+                aria-label="Tutup pembayaran"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          <div className="space-y-1">
-            <p className="text-sm font-extrabold text-base-content">{selected.itemName}</p>
-            <p className="text-xs text-base-content/65">{selected.detailLabel}</p>
-            <p className="text-lg font-black font-mono-tabular text-base-content pt-1">
-              {formatIdr(selected.priceIdr)}
-            </p>
-            <p className="text-xs text-base-content/60 font-mono-tabular">
-              Nomor Pesanan: {activeOrderId}
-            </p>
+
+          {/* Clean In-App Embedded Iframe */}
+          <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E1016] shadow-xl">
+            <iframe
+              src={paymentUrl}
+              title="ZonaStream Secure Checkout"
+              className="w-full h-[520px] sm:h-[600px] border-0"
+              allow="payment; camera; microphone; geolocation"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-top-navigation-by-user-activation"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
           </div>
-          <a
-            href={paymentUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full min-h-[46px] px-4 rounded-xl bg-primary hover:opacity-90 text-primary-content text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-opacity"
-          >
-            <ExternalLink className="w-4 h-4" />
-            <span>Lanjutkan ke Halaman Pembayaran</span>
-          </a>
-          <NinnaButton
-            variant="outline"
-            color="neutral"
-            fullWidth
-            onClick={() => {
-              onClose();
-              navigate(
-                `/payment/status?status=pending&orderId=${encodeURIComponent(
-                  activeOrderId || ''
-                )}&amount=${selected.priceIdr}&item=${encodeURIComponent(selected.itemName)}`
-              );
-            }}
-          >
-            Lihat Status Pembayaran
-          </NinnaButton>
+
+          {/* Real-time Status Indicator */}
+          <div className="flex items-center justify-between text-xs px-1 text-slate-500 dark:text-gray-400">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[11px]">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E84A18]" />
+              <span>Menunggu konfirmasi pembayaran otomatis...</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-[11px] font-bold text-slate-600 dark:text-gray-400 hover:text-rose-500 underline"
+            >
+              Batalkan
+            </button>
+          </div>
         </div>
       ) : confirmMode ? (
         <div className="space-y-4">
@@ -482,6 +728,14 @@ export function DokuCheckoutModal({
                 <span>Harga Item</span>
                 <span className="font-mono-tabular">{formatIdr(selected.priceIdr)}</span>
               </div>
+              {appliedPromo && (
+                <div className="flex items-center justify-between text-success">
+                  <span>Diskon Voucher ({appliedPromo.code})</span>
+                  <span className="font-mono-tabular font-bold">
+                    -{formatIdr(appliedPromo.discount)}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-base-content/65">
                 <span>Biaya Layanan</span>
                 <span className="font-semibold text-success">Gratis</span>
@@ -489,7 +743,7 @@ export function DokuCheckoutModal({
               <div className="flex items-center justify-between pt-2 mt-1 border-t border-border/60">
                 <span className="font-bold text-base-content">Total Pembayaran</span>
                 <span className="text-lg font-black font-mono-tabular text-primary">
-                  {formatIdr(selected.priceIdr)}
+                  {formatIdr(payableAmount)}
                 </span>
               </div>
             </div>
@@ -523,6 +777,34 @@ export function DokuCheckoutModal({
             </div>
           </div>
 
+          {/* Payment Method Selector */}
+          <div>
+            <label className="block text-xs font-semibold text-base-content/80 mb-1.5">
+              Pilih Metode Pembayaran
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {PAYMENT_CHANNEL_OPTIONS.map((ch) => {
+                const active = preferredChannel === ch.id;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setPreferredChannel(ch.id)}
+                    title={ch.hint}
+                    className={`px-3 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                      active
+                        ? 'border-primary bg-primary/12 text-base-content shadow-sm'
+                        : 'border-border bg-base-50 text-base-content/75 hover:border-border-hover hover:text-base-content'
+                    }`}
+                  >
+                    <p className="text-[11px] font-bold leading-tight">{ch.label}</p>
+                    <p className="text-[10px] text-base-content/50 truncate mt-0.5">{ch.hint}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Optional Promo Code */}
           <div>
             <label className="block text-xs font-semibold text-base-content/80 mb-1.5">
@@ -542,18 +824,57 @@ export function DokuCheckoutModal({
                   className="w-full h-10 pl-8 pr-3 rounded-xl bg-base-50 border border-border text-xs font-semibold uppercase tracking-wide text-base-content focus:outline-none focus:border-primary"
                 />
               </div>
-              <NinnaButton
-                type="button"
-                variant="outline"
-                color="neutral"
-                size="md"
-                onClick={handleApplyPromo}
-              >
-                Pakai
-              </NinnaButton>
+              {appliedPromo ? (
+                <NinnaButton
+                  type="button"
+                  variant="outline"
+                  color="neutral"
+                  size="md"
+                  onClick={() => {
+                    setPromoCode('');
+                    setAppliedPromo(null);
+                    setPromoFeedback(null);
+                  }}
+                >
+                  Hapus
+                </NinnaButton>
+              ) : (
+                <NinnaButton
+                  type="button"
+                  variant="outline"
+                  color="neutral"
+                  size="md"
+                  onClick={() => handleApplyPromo()}
+                >
+                  Pakai
+                </NinnaButton>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <span className="text-[10px] text-base-content/50 mr-0.5">Voucher tersedia:</span>
+              {QUICK_PROMO_CODES.map((v) => (
+                <button
+                  key={v.code}
+                  type="button"
+                  onClick={() => handleApplyPromo(v.code)}
+                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold transition-colors cursor-pointer ${
+                    appliedPromo?.code === v.code
+                      ? 'border-success/60 bg-success/15 text-success'
+                      : 'border-border bg-base-50 text-base-content/70 hover:text-base-content hover:border-primary/50'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
             </div>
             {promoFeedback && (
-              <p className="text-[11px] text-warning mt-1.5 font-medium">{promoFeedback}</p>
+              <p
+                className={`text-[11px] mt-1.5 font-semibold ${
+                  promoFeedback.ok ? 'text-success' : 'text-warning'
+                }`}
+              >
+                {promoFeedback.text}
+              </p>
             )}
           </div>
 
@@ -581,7 +902,7 @@ export function DokuCheckoutModal({
             ) : (
               <>
                 <CreditCard className="w-4 h-4" />
-                <span>Bayar Sekarang — {formatIdr(selected.priceIdr)}</span>
+                <span>Bayar Sekarang — {formatIdr(payableAmount)}</span>
               </>
             )}
           </NinnaButton>
@@ -612,7 +933,9 @@ export function DokuCheckoutModal({
             setSelected(resolveItemById(target.packageId));
             setConfirmMode(true);
             setPromoCode('');
+            setAppliedPromo(null);
             setPromoFeedback(null);
+            setPreferredChannel('all');
             setErrorMsg(null);
           }}
           onRequireLogin={() => {

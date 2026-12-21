@@ -80,6 +80,8 @@ export function useAudioTranscriber({
   const rafRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const speechRecRef = useRef<any>(null);
+  const speechTranscriptRef = useRef<string>('');
   const onTranscribedRef = useRef(onTranscribed);
   onTranscribedRef.current = onTranscribed;
 
@@ -99,6 +101,14 @@ export function useAudioTranscriber({
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+    }
+    if (speechRecRef.current) {
+      try {
+        speechRecRef.current.stop();
+      } catch {
+        // Ignore stop error
+      }
+      speechRecRef.current = null;
     }
     setAudioLevel(0);
   }, []);
@@ -153,6 +163,12 @@ export function useAudioTranscriber({
 
         const data = await res.json();
         if (!res.ok || !data?.ok || !data?.text) {
+          const browserFallback = speechTranscriptRef.current.trim();
+          if (browserFallback) {
+            setLastTranscript(browserFallback);
+            onTranscribedRef.current?.(browserFallback);
+            return;
+          }
           throw new Error(String(data?.error || 'Gagal mentranskripsi audio.'));
         }
 
@@ -161,6 +177,12 @@ export function useAudioTranscriber({
         onTranscribedRef.current?.(transcript);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
+        const browserFallback = speechTranscriptRef.current.trim();
+        if (browserFallback) {
+          setLastTranscript(browserFallback);
+          onTranscribedRef.current?.(browserFallback);
+          return;
+        }
         setError(
           err instanceof Error && err.message
             ? err.message
@@ -240,6 +262,33 @@ export function useAudioTranscriber({
       streamRef.current = stream;
       cancelledRef.current = false;
       chunksRef.current = [];
+      speechTranscriptRef.current = '';
+
+      // Start browser Web Speech API in parallel as zero-key fallback
+      try {
+        const SpeechRecognitionCtor =
+          (window as unknown as { SpeechRecognition?: any }).SpeechRecognition ||
+          (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
+        if (SpeechRecognitionCtor) {
+          const rec = new SpeechRecognitionCtor();
+          rec.lang = 'id-ID';
+          rec.interimResults = true;
+          rec.continuous = true;
+          rec.onresult = (event: any) => {
+            const pieces: string[] = [];
+            for (let i = 0; i < event.results.length; i++) {
+              pieces.push(event.results[i][0]?.transcript || '');
+            }
+            const joined = pieces.join(' ').trim();
+            if (joined) speechTranscriptRef.current = joined;
+          };
+          rec.onerror = () => {};
+          rec.start();
+          speechRecRef.current = rec;
+        }
+      } catch {
+        // Optional fallback only
+      }
 
       // Real-time amplitude metering for waveform visual feedback
       try {

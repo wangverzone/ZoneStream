@@ -86,14 +86,14 @@ export function MediaShelfSection({
           {sliced.map((item, idx) => (
             <div
               key={`${keyPrefix}-slider-${item.id}-${idx}`}
-              className="w-[116px] sm:w-[140px] lg:w-[168px] shrink-0 snap-start"
+              className="w-[128px] sm:w-[144px] lg:w-[168px] shrink-0 snap-start"
             >
               <MediaCard item={item} />
             </div>
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
           {sliced.map((item, idx) => (
             <MediaCard key={`${keyPrefix}-grid-${item.id}-${idx}`} item={item} />
           ))}

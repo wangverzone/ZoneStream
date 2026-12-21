@@ -107,8 +107,87 @@ export function isFrameBlockedHost(url?: string): boolean {
     u.includes('cinemaos.tech') ||
     u.includes('vidrock.net') ||
     u.includes('vidnest.fun') ||
-    u.includes('autoembed.me')
+    u.includes('autoembed.me') ||
+    u.includes('playmogo.com')
   );
+}
+
+const SERVER_RELIABILITY_KEY = 'zonestream_server_reliability_v1';
+
+interface HostReliabilityEntry {
+  score: number;
+  updatedAt: number;
+}
+
+export function extractServerHostKey(urlOrName?: string): string {
+  const raw = String(urlOrName || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('/api/stream/hls-proxy')) return 'hls-proxy';
+  try {
+    const parsed = new URL(raw);
+    return parsed.hostname.replace(/^www\./i, '').toLowerCase();
+  } catch {
+    return raw.toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 40);
+  }
+}
+
+function readReliabilityMap(): Record<string, HostReliabilityEntry> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(SERVER_RELIABILITY_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeReliabilityMap(map: Record<string, HostReliabilityEntry>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const entries = Object.entries(map)
+      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+      .slice(0, 30);
+    window.localStorage.setItem(SERVER_RELIABILITY_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function recordServerSuccess(urlOrName?: string) {
+  const host = extractServerHostKey(urlOrName);
+  if (!host) return;
+  const map = readReliabilityMap();
+  const prev = map[host]?.score ?? 0;
+  map[host] = {
+    score: Math.min(80, Math.max(0, prev) + 15),
+    updatedAt: Date.now(),
+  };
+  writeReliabilityMap(map);
+}
+
+export function recordServerFailure(urlOrName?: string) {
+  const host = extractServerHostKey(urlOrName);
+  if (!host) return;
+  const map = readReliabilityMap();
+  const prev = map[host]?.score ?? 0;
+  map[host] = {
+    score: Math.max(-180, prev - 45),
+    updatedAt: Date.now(),
+  };
+  writeReliabilityMap(map);
+}
+
+export function getHostReliabilityBoost(srv: Pick<StreamServer, 'name' | 'url'>): number {
+  const host = extractServerHostKey(srv.url || srv.name);
+  if (!host) return 0;
+  const map = readReliabilityMap();
+  const entry = map[host];
+  if (!entry) return 0;
+  // Expire failure penalties after 6 hours so recovered servers get another chance
+  if (Date.now() - entry.updatedAt > 6 * 60 * 60 * 1000) return 0;
+  return entry.score;
 }
 
 export function isHlsStream(url?: string, streamType?: string): boolean {
@@ -163,6 +242,8 @@ export function scoreServerQuality(srv: StreamServer): number {
   else if (u.includes('dailymotion.com')) score += 22;
   else if (u.includes('ok.ru')) score += 20;
   else if (u.includes('filedon') || u.includes('morencius') || u.includes('vidhide')) score += 18;
+
+  score += getHostReliabilityBoost(srv);
 
   return score;
 }

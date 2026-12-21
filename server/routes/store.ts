@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../auth.ts';
 import { recordCoinLedgerEntry } from '../coins.ts';
 import {
+  findUserByIdentifier,
   findUserByUid,
   hasEffectivePremiumAccess,
   isFounderAccount,
@@ -9,6 +10,14 @@ import {
   updateUserByUid,
 } from '../db.ts';
 import { createNotification } from '../notifications.ts';
+import {
+  DISCORD_COLLECTIBLE_DECORATIONS,
+  DISCORD_NAMEPLATES,
+  DISCORD_PROFILE_EFFECTS,
+} from '../../src/data/discordCollectibles.ts';
+import { DISCORD_BADGES } from '../../src/data/discordBadgesData.ts';
+import { STAR_RAIL_ITEMS } from '../../src/data/starRailItems.ts';
+import { GAME_FUNCTIONAL_ITEMS } from '../../src/data/gameIconsData.ts';
 
 const router = Router();
 const userActionLocks = new Set<string>();
@@ -20,18 +29,32 @@ export interface StoreCosmeticSpec {
   itemName: string;
   kind:
     | 'frame'
+    | 'profile-effect'
+    | 'nameplate'
     | 'title'
     | 'name-color'
+    | 'badge'
+    | 'collectible'
     | 'ticket-adfree'
     | 'ticket-offline'
     | 'ticket-vip-ep'
     | 'ticket-rename'
-    | 'sticker-pack';
+    | 'sticker-pack'
+    | 'mystery-box'
+    | 'treasure-chest'
+    | 'potion-exp'
+    | 'gift-sword'
+    | 'gift-crown'
+    | 'gift-elixir';
   coinPrice: number;
   priceIdr: number;
   frameId?: string;
+  profileEffectId?: string;
+  nameplateId?: string;
   titleLabel?: string;
   nameColorId?: string;
+  badgeLabel?: string;
+  collectibleId?: string;
   stickerPackId?: string;
   durationHours?: number;
 }
@@ -214,6 +237,166 @@ export const STORE_COSMETIC_SPECS: Record<string, StoreCosmeticSpec> = {
     priceIdr: 4000,
     durationHours: 24,
   },
+
+  // 4. Koleksi Dekorasi Spesial & Efek Profil (10 item tambahan)
+  'deco-sakura-hanami': {
+    id: 'deco-sakura-hanami',
+    itemName: 'Sakura Hanami Blossom',
+    kind: 'frame',
+    coinPrice: 190,
+    priceIdr: 19000,
+    frameId: 'deco-sakura-hanami',
+  },
+  'deco-sakura-moonlight': {
+    id: 'deco-sakura-moonlight',
+    itemName: 'Sakura Moonlight Kitsune',
+    kind: 'frame',
+    coinPrice: 260,
+    priceIdr: 26000,
+    frameId: 'deco-sakura-moonlight',
+  },
+  'deco-inferno-phoenix': {
+    id: 'deco-inferno-phoenix',
+    itemName: 'Inferno Phoenix Blaze',
+    kind: 'frame',
+    coinPrice: 290,
+    priceIdr: 29000,
+    frameId: 'deco-inferno-phoenix',
+  },
+  'deco-inferno-abyss': {
+    id: 'deco-inferno-abyss',
+    itemName: 'Inferno Magma Abyss',
+    kind: 'frame',
+    coinPrice: 340,
+    priceIdr: 34000,
+    frameId: 'deco-inferno-abyss',
+  },
+  'deco-cyberpunk-glitch': {
+    id: 'deco-cyberpunk-glitch',
+    itemName: 'Cyberpunk Glitch HUD',
+    kind: 'frame',
+    coinPrice: 230,
+    priceIdr: 23000,
+    frameId: 'deco-cyberpunk-glitch',
+  },
+  'deco-cyberpunk-synth': {
+    id: 'deco-cyberpunk-synth',
+    itemName: 'Cyberpunk Synthwave Halo',
+    kind: 'frame',
+    coinPrice: 280,
+    priceIdr: 28000,
+    frameId: 'deco-cyberpunk-synth',
+  },
+  'deco-galaxy-nebula': {
+    id: 'deco-galaxy-nebula',
+    itemName: 'Galaksi Nebula Nova',
+    kind: 'frame',
+    coinPrice: 360,
+    priceIdr: 36000,
+    frameId: 'deco-galaxy-nebula',
+  },
+  'deco-fantasy-arcane': {
+    id: 'deco-fantasy-arcane',
+    itemName: 'Fantasi Arcane Celestial',
+    kind: 'frame',
+    coinPrice: 270,
+    priceIdr: 27000,
+    frameId: 'deco-fantasy-arcane',
+  },
+  'effect-nebula-nova': {
+    id: 'effect-nebula-nova',
+    itemName: 'Efek Profil Nebula Nova',
+    kind: 'name-color',
+    coinPrice: 200,
+    priceIdr: 20000,
+    nameColorId: 'nebula-nova',
+  },
+  'effect-inferno-ember': {
+    id: 'effect-inferno-ember',
+    itemName: 'Efek Profil Inferno Ember',
+    kind: 'name-color',
+    coinPrice: 180,
+    priceIdr: 18000,
+    nameColorId: 'inferno-ember',
+  },
+  ...Object.fromEntries(
+    DISCORD_COLLECTIBLE_DECORATIONS.map((item) => [
+      item.id,
+      {
+        id: item.id,
+        itemName: item.itemName,
+        kind: 'frame' as const,
+        coinPrice: item.coinPrice,
+        priceIdr: item.priceIdr,
+        frameId: item.id,
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    DISCORD_PROFILE_EFFECTS.map((eff) => [
+      eff.id,
+      {
+        id: eff.id,
+        itemName: eff.itemName,
+        kind: 'profile-effect' as const,
+        coinPrice: eff.coinPrice,
+        priceIdr: eff.priceIdr,
+        profileEffectId: eff.id,
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    DISCORD_NAMEPLATES.map((np) => [
+      np.id,
+      {
+        id: np.id,
+        itemName: np.itemName,
+        kind: 'nameplate' as const,
+        coinPrice: np.coinPrice,
+        priceIdr: np.priceIdr,
+        nameplateId: np.id,
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    DISCORD_BADGES.map((b) => [
+      b.id,
+      {
+        id: b.id,
+        itemName: b.itemName,
+        kind: 'badge' as const,
+        coinPrice: b.coinPrice,
+        priceIdr: b.priceIdr,
+        badgeLabel: b.label,
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    STAR_RAIL_ITEMS.map((s) => [
+      s.id,
+      {
+        id: s.id,
+        itemName: s.itemName,
+        kind: 'collectible' as const,
+        coinPrice: s.coinPrice,
+        priceIdr: s.priceIdr,
+        collectibleId: s.id,
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    GAME_FUNCTIONAL_ITEMS.map((g) => [
+      g.id,
+      {
+        id: g.id,
+        itemName: g.itemName,
+        kind: g.kind as any,
+        coinPrice: g.coinPrice,
+        priceIdr: g.priceIdr,
+        collectibleId: g.id,
+      },
+    ])
+  ),
 };
 
 function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> | null {
@@ -239,9 +422,13 @@ router.get('/inventory', requireAuth, async (req: AuthenticatedRequest, res) => 
       ownedFrames: pub.ownedFrames || [],
       ownedTitles: pub.ownedTitles || [],
       ownedNameColors: pub.ownedNameColors || [],
+      ownedProfileEffects: pub.ownedProfileEffects || [],
+      ownedNameplates: pub.ownedNameplates || [],
       activeBorder: pub.activeBorder || 'classic',
       activeTitle: pub.activeTitle || '',
       activeNameColor: pub.activeNameColor || '',
+      activeProfileEffect: pub.activeProfileEffect || '',
+      activeNameplate: pub.activeNameplate || '',
       unlockedEpisodes: pub.unlockedEpisodes || [],
       adFreeTickets: pub.adFreeTickets || 0,
       offlineTickets: pub.offlineTickets || 0,
@@ -292,6 +479,24 @@ router.post('/buy-with-coins', requireAuth, async (req: AuthenticatedRequest, re
       return res.status(409).json({ ok: false, error: 'Paket stiker ini sudah aktif di akun kamu.' });
     }
 
+    if (
+      spec.kind === 'profile-effect' &&
+      spec.profileEffectId &&
+      pub.ownedProfileEffects?.includes(spec.profileEffectId)
+    ) {
+      return res.status(409).json({ ok: false, error: 'Efek profil ini sudah ada di Inventaris kamu.' });
+    }
+    if (
+      spec.kind === 'nameplate' &&
+      spec.nameplateId &&
+      pub.ownedNameplates?.includes(spec.nameplateId)
+    ) {
+      return res.status(409).json({ ok: false, error: 'Nameplate ini sudah ada di Inventaris kamu.' });
+    }
+    if (spec.kind === 'badge' && spec.badgeLabel && pub.ownedBadges?.includes(spec.badgeLabel)) {
+      return res.status(409).json({ ok: false, error: 'Lencana ini sudah kamu miliki.' });
+    }
+
     const currentCoins = Math.max(0, Math.floor(Number(pub.coins ?? 0)));
     if (currentCoins < spec.coinPrice) {
       return res.status(400).json({
@@ -310,14 +515,28 @@ router.post('/buy-with-coins', requireAuth, async (req: AuthenticatedRequest, re
       const frames = new Set(Array.isArray(current.ownedFrames) ? current.ownedFrames : []);
       const titles = new Set(Array.isArray(current.ownedTitles) ? current.ownedTitles : []);
       const colors = new Set(Array.isArray(current.ownedNameColors) ? current.ownedNameColors : []);
+      const profileEffects = new Set(
+        Array.isArray(current.ownedProfileEffects) ? current.ownedProfileEffects : []
+      );
+      const nameplates = new Set(
+        Array.isArray(current.ownedNameplates) ? current.ownedNameplates : []
+      );
       const stickerPacks = new Set(
         Array.isArray(current.ownedStickerPacks) ? current.ownedStickerPacks : []
+      );
+      const badges = new Set(Array.isArray(current.ownedBadges) ? current.ownedBadges : []);
+      const collectibles = new Set(
+        Array.isArray(current.ownedCollectibles) ? current.ownedCollectibles : []
       );
 
       if (spec.frameId) frames.add(spec.frameId);
       if (spec.titleLabel) titles.add(spec.titleLabel);
       if (spec.nameColorId) colors.add(spec.nameColorId);
+      if (spec.profileEffectId) profileEffects.add(spec.profileEffectId);
+      if (spec.nameplateId) nameplates.add(spec.nameplateId);
       if (spec.stickerPackId) stickerPacks.add(spec.stickerPackId);
+      if (spec.badgeLabel) badges.add(spec.badgeLabel);
+      if (spec.collectibleId) collectibles.add(spec.collectibleId);
 
       return {
         ...current,
@@ -326,10 +545,17 @@ router.post('/buy-with-coins', requireAuth, async (req: AuthenticatedRequest, re
         ownedFrames: Array.from(frames),
         ownedTitles: Array.from(titles),
         ownedNameColors: Array.from(colors),
+        ownedProfileEffects: Array.from(profileEffects),
+        ownedNameplates: Array.from(nameplates),
         ownedStickerPacks: Array.from(stickerPacks),
+        ownedBadges: Array.from(badges),
+        ownedCollectibles: Array.from(collectibles),
         ...(spec.frameId ? { activeBorder: spec.frameId } : {}),
         ...(spec.titleLabel ? { activeTitle: spec.titleLabel } : {}),
         ...(spec.nameColorId ? { activeNameColor: spec.nameColorId } : {}),
+        ...(spec.profileEffectId ? { activeProfileEffect: spec.profileEffectId } : {}),
+        ...(spec.nameplateId ? { activeNameplate: spec.nameplateId } : {}),
+        ...(spec.badgeLabel ? { activeBadge: spec.badgeLabel } : {}),
         ...(spec.kind === 'ticket-adfree'
           ? { adFreeTickets: Math.max(0, Number(current.adFreeTickets ?? 0)) + 1 }
           : {}),
@@ -432,6 +658,45 @@ router.post('/equip', requireAuth, async (req: AuthenticatedRequest, res) => {
     return res.json({ ok: true, user: updated ? sanitizeUser(updated) : pub });
   }
 
+  if (kind === 'profile-effect') {
+    if (value && !isFounder && !pub.ownedProfileEffects?.includes(value)) {
+      return res.status(403).json({ ok: false, error: 'Efek profil ini belum kamu miliki.' });
+    }
+    const updated = await updateUserByUid(uid, (current) => ({
+      ...current,
+      activeProfileEffect: value,
+    }));
+    return res.json({ ok: true, user: updated ? sanitizeUser(updated) : pub });
+  }
+
+  if (kind === 'nameplate') {
+    if (value && !isFounder && !pub.ownedNameplates?.includes(value)) {
+      return res.status(403).json({ ok: false, error: 'Nameplate ini belum kamu miliki.' });
+    }
+    const updated = await updateUserByUid(uid, (current) => ({
+      ...current,
+      activeNameplate: value,
+    }));
+    return res.json({ ok: true, user: updated ? sanitizeUser(updated) : pub });
+  }
+
+  if (kind === 'badge') {
+    const isSpecialDefault =
+      value === 'Member' ||
+      value === 'Verified VIP' ||
+      value === 'Verified Founder' ||
+      !value;
+    if (value && !isSpecialDefault && !isFounder && !pub.ownedBadges?.includes(value)) {
+      return res.status(403).json({ ok: false, error: 'Lencana ini belum kamu miliki.' });
+    }
+    const safeBadge = value || (hasVip ? 'Verified VIP' : 'Member');
+    const updated = await updateUserByUid(uid, (current) => ({
+      ...current,
+      activeBadge: safeBadge,
+    }));
+    return res.json({ ok: true, user: updated ? sanitizeUser(updated) : pub });
+  }
+
   return res.status(400).json({ ok: false, error: 'Jenis item tidak valid.' });
 });
 
@@ -488,11 +753,88 @@ router.post('/use-ticket', requireAuth, async (req: AuthenticatedRequest, res) =
   return job;
 });
 
-// POST /api/store/unlock-episode — Spend Coins to permanently unlock a single episode
+// POST /api/store/use-rename-ticket — Redeem 1 rename ticket to change display name and/or username
+router.post('/use-rename-ticket', requireAuth, async (req: AuthenticatedRequest, res) => {
+  const uid = req.authUser!.uid;
+  const rawName = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 40) : '';
+  const rawUsername =
+    typeof req.body?.username === 'string' ? req.body.username.trim().slice(0, 24) : '';
+
+  if (!rawName && !rawUsername) {
+    return res.status(400).json({ ok: false, error: 'Isi nama tampilan atau username baru.' });
+  }
+  if (rawName && rawName.length < 2) {
+    return res.status(400).json({ ok: false, error: 'Nama tampilan minimal 2 karakter.' });
+  }
+  if (rawUsername && !/^[a-zA-Z0-9_.-]{3,24}$/.test(rawUsername)) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Username harus 3–24 karakter (huruf, angka, titik, garis bawah, atau strip).',
+    });
+  }
+
+  const job = withLock(`rename:${uid}`, async () => {
+    const existing = await findUserByUid(uid);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Akun tidak ditemukan.' });
+
+    const isFounder = isFounderAccount(existing);
+    const ticketCount = Math.max(0, Math.floor(Number(existing.renameTickets ?? 0)));
+    if (!isFounder && ticketCount <= 0) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Kamu belum memiliki Tiket Ganti Username / Nama Tampilan. Beli di Toko terlebih dahulu.',
+      });
+    }
+
+    if (
+      !isFounder &&
+      (rawName.toLowerCase() === 'verzonfounder' || rawUsername.toLowerCase() === 'verzonfounder')
+    ) {
+      return res.status(403).json({ ok: false, error: 'Nama ini khusus untuk Founder.' });
+    }
+
+    const nextName = rawName || existing.name;
+    const nextUsername = rawUsername ? rawUsername.toLowerCase() : existing.username;
+
+    if (nextName === existing.name && nextUsername === existing.username) {
+      return res.status(400).json({ ok: false, error: 'Tidak ada perubahan nama atau username.' });
+    }
+
+    if (nextUsername !== existing.username) {
+      const taken = await findUserByIdentifier(nextUsername);
+      if (taken && taken.uid !== uid) {
+        return res.status(409).json({ ok: false, error: 'Username tersebut sudah dipakai akun lain.' });
+      }
+    }
+
+    const updated = await updateUserByUid(uid, (current) => ({
+      ...current,
+      name: nextName,
+      username: nextUsername,
+      renameTickets: isFounder
+        ? Math.max(0, Math.floor(Number(current.renameTickets ?? 0)))
+        : Math.max(0, Math.floor(Number(current.renameTickets ?? 0)) - 1),
+    }));
+
+    return res.json({
+      ok: true,
+      message: `Identitas diperbarui menjadi ${nextName} (@${nextUsername})!`,
+      user: updated ? sanitizeUser(updated) : sanitizeUser(existing),
+    });
+  });
+
+  if (!job) {
+    return res.status(429).json({ ok: false, error: 'Perubahan nama sebelumnya masih diproses.' });
+  }
+  return job;
+});
+
+// POST /api/store/unlock-episode — Spend Coins or 1 VIP Episode Ticket to permanently unlock an episode
 router.post('/unlock-episode', requireAuth, async (req: AuthenticatedRequest, res) => {
   const uid = req.authUser!.uid;
   const episodeId = String(req.body?.episodeId || '').trim().slice(0, 160);
   const episodeTitle = String(req.body?.episodeTitle || 'Episode').trim().slice(0, 100);
+  const useTicket = Boolean(req.body?.useTicket);
   if (!episodeId) {
     return res.status(400).json({ ok: false, error: 'episodeId wajib diisi.' });
   }
@@ -507,6 +849,32 @@ router.post('/unlock-episode', requireAuth, async (req: AuthenticatedRequest, re
     }
     if (pub.unlockedEpisodes?.includes(episodeId)) {
       return res.json({ ok: true, alreadyUnlocked: true, user: pub });
+    }
+
+    const availableTickets = Math.max(0, Math.floor(Number(pub.vipEpisodeTickets ?? 0)));
+    if (useTicket) {
+      if (availableTickets <= 0) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Kamu belum memiliki Tiket Buka 1 Episode VIP Gratis.',
+        });
+      }
+      const updated = await updateUserByUid(uid, (current) => {
+        const unlocked = new Set(Array.isArray(current.unlockedEpisodes) ? current.unlockedEpisodes : []);
+        unlocked.add(episodeId);
+        return {
+          ...current,
+          vipEpisodeTickets: Math.max(0, Math.floor(Number(current.vipEpisodeTickets ?? 0)) - 1),
+          unlockedEpisodes: Array.from(unlocked),
+        };
+      });
+      return res.json({
+        ok: true,
+        usedTicket: true,
+        message: `${episodeTitle} berhasil dibuka permanen menggunakan Tiket VIP!`,
+        cost: 0,
+        user: updated ? sanitizeUser(updated) : pub,
+      });
     }
 
     const curCoins = Math.max(0, Math.floor(Number(pub.coins ?? 0)));

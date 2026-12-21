@@ -1,0 +1,3544 @@
+Directory structure:
+└── lucialv-gifukai-api/
+    ├── README.md
+    ├── Dockerfile
+    ├── FUNDING.yml
+    ├── go.mod
+    ├── go.sum
+    ├── LICENSE
+    ├── .dockerignore
+    ├── .env.example
+    ├── cmd/
+    │   ├── main.go
+    │   └── api/
+    │       ├── admin.go
+    │       ├── api.go
+    │       ├── oauth.go
+    │       ├── public.go
+    │       ├── routes.go
+    │       ├── stats.go
+    │       ├── handlers/
+    │       │   ├── gif.go
+    │       │   ├── handler.go
+    │       │   ├── healthz.go
+    │       │   ├── leaderboard.go
+    │       │   ├── profile.go
+    │       │   ├── reports.go
+    │       │   └── suggestions.go
+    │       └── middlewares/
+    │           ├── auth.go
+    │           ├── deprecation.go
+    │           └── logging.go
+    ├── deploy/
+    │   ├── Caddyfile
+    │   └── docker-compose.yml
+    └── .github/
+        └── workflows/
+            └── ci.yml
+
+================================================
+FILE: README.md
+================================================
+![Banner](./public/logo.svg)
+
+A free-to-use anime reaction GIF API :3
+
+Every GIF is hand-picked and curated for quality: good resolution, nearly 16:9 aspect ratio, no bugged pixels and no annoying text. Each GIF includes the **anime name** in the response so you always know the source, and you can filter by **gender pairing** (girl x girl, boy > girl, etc.) which is something no other anime GIF API offers ^^
+
+GIFs are stored on Cloudflare R2 and served via `cdn.gifukai.com`. The API is built with Go and uses Turso (libSQL) as the database.
+
+Full documentation available at [gifukai.com](https://gifukai.com/docs).
+
+## How to use
+
+```
+GET https://api.gifukai.com/v1/hug
+```
+
+Returns a random GIF for the given action. No API key, no signup, no rate limits ^^
+
+## Versioning
+
+All endpoints live under the `/v1` prefix. The old unprefixed routes
+(`https://api.gifukai.com/hug`) still work but are **deprecated** — they respond
+with `Deprecation`, `Sunset` and `Link` headers pointing at their `/v1`
+successor, and will be removed on **25 October 2026**. Please move to `/v1`.
+
+## Actions
+
+| Action  | Endpoint                         |
+| ------- | -------------------------------- |
+| `pat`   | https://api.gifukai.com/v1/pat   |
+| `hug`   | https://api.gifukai.com/v1/hug   |
+| `kiss`  | https://api.gifukai.com/v1/kiss  |
+| `cry`   | https://api.gifukai.com/v1/cry   |
+| `sleep` | https://api.gifukai.com/v1/sleep |
+
+You can get the full list of actions from `GET /v1/actions`. It returns an
+`actions` object keyed by action name, each carrying `has_types` so clients
+know which actions support the `?type=` filter:
+
+```json
+{
+  "actions": {
+    "hug": { "has_types": false },
+    "kiss": { "has_types": true }
+  }
+}
+```
+
+## Pairing filter
+
+You can filter GIFs by pairing type using the `pairing` query parameter. The first character represents who **does** the action:
+
+| Pairing | Description | Example                                    |
+| ------- | ----------- | ------------------------------------------ |
+| `f`     | Solo girl   | https://api.gifukai.com/v1/sleep?pairing=f |
+| `m`     | Solo boy    | https://api.gifukai.com/v1/sleep?pairing=m |
+| `ff`    | Girl > Girl | https://api.gifukai.com/v1/hug?pairing=ff  |
+| `mm`    | Boy > Boy   | https://api.gifukai.com/v1/hug?pairing=mm  |
+| `fm`    | Girl > Boy  | https://api.gifukai.com/v1/kiss?pairing=fm |
+| `mf`    | Boy > Girl  | https://api.gifukai.com/v1/kiss?pairing=mf |
+
+If no pairing is specified, a random GIF from any pairing will be returned.
+
+## Type filter
+
+You can optionally filter GIFs by a generic `type` query parameter:
+
+| Example                                       | Description             |
+| --------------------------------------------- | ----------------------- |
+| https://api.gifukai.com/v1/kiss?type=mouth    | Only mouth kiss GIFs    |
+| https://api.gifukai.com/v1/kiss?type=cheek    | Only cheek kiss GIFs    |
+| https://api.gifukai.com/v1/kiss?type=forehead | Only forehead kiss GIFs |
+| https://api.gifukai.com/v1/kiss               | All kiss GIFs           |
+
+When `type` is provided, only GIFs with that exact type are returned.
+Type filtering is available only for actions where every GIF is typed.
+Check documentation at [gifukai.com](https://gifukai.com/docs/endpoints/action-types/) for which actions support type filtering.
+
+## Other endpoints
+
+| Endpoint                         | Description                                       |
+| -------------------------------- | ------------------------------------------------- |
+| `GET /v1/actions`                | List all available actions                        |
+| `GET /v1/actions/{action}/types` | Check whether an action supports type filtering   |
+| `GET /v1/stats`                  | Total GIFs, actions, animes and size              |
+| `GET /v1/library`                | Browse GIFs with filters (action, pairing, anime) |
+| `GET /v1/leaderboard`            | Top contributors                                  |
+| `GET /v1/healthz`                | Health check                                      |
+
+`/v1/stats`, `/v1/library` and `/v1/leaderboard` require an `X-Library-Key` header.
+
+## Example response
+
+`GET /v1/kiss?type=cheek&pairing=fm` might return:
+
+```json
+{
+  "action": "kiss",
+  "type": "cheek",
+  "pairing": "fm",
+  "anime": "Tsuredure Children",
+  "url": "https://cdn.gifukai.com/kiss/52e7fa7d-b873-4e78-a6aa-eb1118c5281c.gif",
+  "filename": "52e7fa7d-b873-4e78-a6aa-eb1118c5281c.gif",
+  "content_type": "image/gif",
+  "size_bytes": 4201101
+}
+```
+
+`type` is optional and only appears in the response when that action is fully typed.
+
+Thank you for using the API! If you have any suggestions, please let me know :3
+
+## License
+
+The API is **free to use**. The source code is **all rights reserved** — public
+for reference, but not for copying or reuse. See [`LICENSE`](./LICENSE).
+Copyright (C) 2026 lucialv.
+
+By using the API you agree to the [Terms of Service](https://gifukai.com/legal/terms/).
+See also the [Privacy Policy](https://gifukai.com/legal/privacy/) and
+[DMCA / Takedown Policy](https://gifukai.com/legal/dmca/).
+
+
+
+================================================
+FILE: Dockerfile
+================================================
+FROM golang:1.24-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG SERVICE_VERSION=dev
+RUN CGO_ENABLED=0 GOFLAGS=-trimpath go build \
+    -ldflags="-s -w" -o /out/gifukai-api ./cmd/main.go
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/gifukai-api /gifukai-api
+EXPOSE 8001
+ENV ENV=production PORT=8001
+USER nonroot:nonroot
+ENTRYPOINT ["/gifukai-api"]
+
+
+
+================================================
+FILE: FUNDING.yml
+================================================
+github: lucialv
+
+
+================================================
+FILE: go.mod
+================================================
+module github.com/lucialv/gifukai-api
+
+go 1.24.0
+
+require (
+	github.com/aws/aws-sdk-go v1.55.8
+	github.com/go-chi/chi/v5 v5.2.2
+	github.com/go-chi/cors v1.2.2
+	github.com/go-chi/render v1.0.3
+	github.com/gofrs/uuid v4.4.0+incompatible
+	github.com/tursodatabase/libsql-client-go v0.0.0-20251219100830-236aa1ff8acc
+)
+
+require (
+	github.com/ajg/form v1.5.1 // indirect
+	github.com/antlr4-go/antlr/v4 v4.13.0 // indirect
+	github.com/coder/websocket v1.8.12 // indirect
+	github.com/jmespath/go-jmespath v0.4.0 // indirect
+	golang.org/x/exp v0.0.0-20240325151524-a685a6edb6d8 // indirect
+)
+
+
+
+================================================
+FILE: go.sum
+================================================
+github.com/ajg/form v1.5.1 h1:t9c7v8JUKu/XxOGBU0yjNpaMloxGEJhUkqFRq0ibGeU=
+github.com/ajg/form v1.5.1/go.mod h1:uL1WgH+h2mgNtvBq0339dVnzXdBETtL2LeUXaIv25UY=
+github.com/antlr4-go/antlr/v4 v4.13.0 h1:lxCg3LAv+EUK6t1i0y1V6/SLeUi0eKEKdhQAlS8TVTI=
+github.com/antlr4-go/antlr/v4 v4.13.0/go.mod h1:pfChB/xh/Unjila75QW7+VU4TSnWnnk9UTnmpPaOR2g=
+github.com/aws/aws-sdk-go v1.55.8 h1:JRmEUbU52aJQZ2AjX4q4Wu7t4uZjOu71uyNmaWlUkJQ=
+github.com/aws/aws-sdk-go v1.55.8/go.mod h1:ZkViS9AqA6otK+JBBNH2++sx1sgxrPKcSzPPvQkUtXk=
+github.com/coder/websocket v1.8.12 h1:5bUXkEPPIbewrnkU8LTCLVaxi4N4J8ahufH2vlo4NAo=
+github.com/coder/websocket v1.8.12/go.mod h1:LNVeNrXQZfe5qhS9ALED3uA+l5pPqvwXg3CKoDBB2gs=
+github.com/davecgh/go-spew v1.1.0 h1:ZDRjVQ15GmhC3fiQ8ni8+OwkZQO4DARzQgrnXU1Liz8=
+github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/go-chi/chi/v5 v5.2.2 h1:CMwsvRVTbXVytCk1Wd72Zy1LAsAh9GxMmSNWLHCG618=
+github.com/go-chi/chi/v5 v5.2.2/go.mod h1:L2yAIGWB3H+phAw1NxKwWM+7eUH/lU8pOMm5hHcoops=
+github.com/go-chi/cors v1.2.2 h1:Jmey33TE+b+rB7fT8MUy1u0I4L+NARQlK6LhzKPSyQE=
+github.com/go-chi/cors v1.2.2/go.mod h1:sSbTewc+6wYHBBCW7ytsFSn836hqM7JxpglAy2Vzc58=
+github.com/go-chi/render v1.0.3 h1:AsXqd2a1/INaIfUSKq3G5uA8weYx20FOsM7uSoCyyt4=
+github.com/go-chi/render v1.0.3/go.mod h1:/gr3hVkmYR0YlEy3LxCuVRFzEu9Ruok+gFqbIofjao0=
+github.com/gofrs/uuid v4.4.0+incompatible h1:3qXRTX8/NbyulANqlc0lchS1gqAVxRgsuW1YrTJupqA=
+github.com/gofrs/uuid v4.4.0+incompatible/go.mod h1:b2aQJv3Z4Fp6yNu3cdSllBxTCLRxnplIgP/c0N/04lM=
+github.com/jmespath/go-jmespath v0.4.0 h1:BEgLn5cpjn8UN1mAw4NjwDrS35OdebyEtFe+9YPoQUg=
+github.com/jmespath/go-jmespath v0.4.0/go.mod h1:T8mJZnbsbmF+m6zOOFylbeCJqk5+pHWvzYPziyZiYoo=
+github.com/jmespath/go-jmespath/internal/testify v1.5.1 h1:shLQSRRSCCPj3f2gpwzGwWFoC7ycTf1rcQZHOlsJ6N8=
+github.com/jmespath/go-jmespath/internal/testify v1.5.1/go.mod h1:L3OGu8Wl2/fWfCI6z80xFu9LTZmf1ZRjMHUOPmWr69U=
+github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
+github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
+github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
+github.com/tursodatabase/libsql-client-go v0.0.0-20251219100830-236aa1ff8acc h1:lzi/5fg2EfinRlh3v//YyIhnc4tY7BTqazQGwb1ar+0=
+github.com/tursodatabase/libsql-client-go v0.0.0-20251219100830-236aa1ff8acc/go.mod h1:08inkKyguB6CGGssc/JzhmQWwBgFQBgjlYFjxjRh7nU=
+golang.org/x/exp v0.0.0-20240325151524-a685a6edb6d8 h1:aAcj0Da7eBAtrTp03QXWvm88pSyOt+UgdZw2BFZ+lEw=
+golang.org/x/exp v0.0.0-20240325151524-a685a6edb6d8/go.mod h1:CQ1k9gNrJ50XIzaKCRR2hssIjF07kZFEiieALBM/ARQ=
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+gopkg.in/yaml.v2 v2.2.8 h1:obN1ZagJSUGI0Ek/LBmuj4SNLPfIny3KsKFopxRdj10=
+gopkg.in/yaml.v2 v2.2.8/go.mod h1:hI93XBmqTisBFMUTm0b8Fm+jr3Dg1NNxqwp+5A1VGuI=
+
+
+
+================================================
+FILE: LICENSE
+================================================
+Copyright (C) 2026 lucialv. All rights reserved.
+
+This source code is made publicly available for reference and transparency
+only. It is NOT open-source software.
+
+The public Gifukai API hosted at api.gifukai.com is free to use, for any
+purpose, without an API key, signup, or fee.
+
+That permission applies to the running service only. It does NOT grant any
+rights to the source code in this repository. Without prior written
+permission from the copyright holder, you may not:
+
+  - copy, reproduce, or republish this code, in whole or in part;
+  - modify, adapt, or create derivative works from it;
+  - distribute, sublicense, sell, or host it; or
+  - use it to operate a competing or substantially similar service.
+
+Reading the code and submitting contributions back to this repository is
+welcome. All other uses require explicit written permission.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+
+================================================
+FILE: .dockerignore
+================================================
+.git
+.env
+*.md
+public
+deploy
+.github
+
+
+
+================================================
+FILE: .env.example
+================================================
+# Server
+PORT=8001
+ENV=development
+
+# Turso (SQLite)
+TURSO_DATABASE_URL=libsql://your-db.turso.io
+TURSO_AUTH_TOKEN=your-turso-auth-token
+
+# CDN base URL (public R2 custom domain)
+CDN_BASE_URL=https://cdn.example.com
+
+# Cloudflare R2 (for admin uploads)
+R2_ACCOUNT_ID=your-account-id
+R2_ACCESS_KEY_ID=your-access-key
+R2_ACCESS_KEY_SECRET=your-secret-key
+R2_BUCKET_NAME=anime-gifs
+
+# Admin API key (for programmatic access)
+ADMIN_API_KEY=your-secret-admin-key
+
+# Admin login (for the admin web panel)
+ADMIN_USER=admin
+ADMIN_PASS=your-secret-password
+
+# Library key — gates /library, /library/animes, /stats, /leaderboard.
+LIBRARY_KEY=your-secret-library-key
+
+# CORS (comma-separated for multiple origins)
+CORS_ALLOWED_ORIGIN=https://gifukai.com
+
+# Frontend URL (for OAuth redirects)
+FRONTEND_URL=https://gifukai.com
+
+# Google One Tap (only client ID needed)
+GOOGLE_CLIENT_ID=
+
+# GitHub OAuth
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GITHUB_REDIRECT_URL=https://api.gifukai.com/auth/github/callback
+
+# Logging
+# LOG_LEVEL: debug | info | warn | error (default info)
+LOG_LEVEL=info
+# Version/commit tag attached to every log line
+SERVICE_VERSION=
+# Grafana Cloud Loki push (leave LOKI_URL empty to log only to stdout)
+LOKI_URL=
+# Numeric Grafana Cloud user/instance ID
+LOKI_USERNAME=
+# Grafana Cloud access policy token with logs:write scope
+LOKI_TOKEN=
+
+
+================================================
+FILE: cmd/main.go
+================================================
+package main
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/lucialv/gifukai-api/cmd/api"
+	"github.com/lucialv/gifukai-api/pkg/env"
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	"github.com/lucialv/gifukai-api/pkg/storage"
+	"github.com/lucialv/gifukai-api/pkg/store"
+
+	_ "github.com/tursodatabase/libsql-client-go/libsql"
+)
+
+const (
+	cacheRefreshInterval = 12 * time.Hour
+	statsRefreshInterval = 2 * time.Hour
+)
+
+func main() {
+	if os.Getenv("ENV") != "production" {
+		env.Load()
+	}
+
+	addr := env.GetString("ADDR", ":8001")
+	if p := os.Getenv("PORT"); p != "" {
+		addr = fmt.Sprintf(":%s", p)
+	}
+
+	appEnv := env.GetString("ENV", "development")
+	logger, logCloser := logging.New(logging.Options{
+		Service:   "gifukai-api",
+		Env:       appEnv,
+		Version:   env.GetString("SERVICE_VERSION", ""),
+		Level:     logging.ParseLevel(env.GetString("LOG_LEVEL", "info")),
+		Pretty:    appEnv != "production",
+		LokiURL:   env.GetString("LOKI_URL", ""),
+		LokiUser:  env.GetString("LOKI_USERNAME", ""),
+		LokiToken: env.GetString("LOKI_TOKEN", ""),
+	})
+	slog.SetDefault(logger)
+	defer logCloser.Close()
+
+	cfg := api.Config{
+		Addr:       addr,
+		Env:        appEnv,
+		CDNBaseURL: env.GetString("CDN_BASE_URL", "https://cdn.example.com"),
+		AdminKey:   env.GetString("ADMIN_API_KEY", ""),
+		AdminUser:  env.GetString("ADMIN_USER", ""),
+		AdminPass:  env.GetString("ADMIN_PASS", ""),
+		LibraryKey: env.GetString("LIBRARY_KEY", ""),
+		R2: storage.R2Config{
+			AccountID:       env.GetString("R2_ACCOUNT_ID", ""),
+			AccessKeyID:     env.GetString("R2_ACCESS_KEY_ID", ""),
+			AccessKeySecret: env.GetString("R2_ACCESS_KEY_SECRET", ""),
+			BucketName:      env.GetString("R2_BUCKET_NAME", ""),
+		},
+
+		GoogleClientID:     env.GetString("GOOGLE_CLIENT_ID", ""),
+		GitHubClientID:     env.GetString("GITHUB_CLIENT_ID", ""),
+		GitHubClientSecret: env.GetString("GITHUB_CLIENT_SECRET", ""),
+		GitHubRedirectURL:  env.GetString("GITHUB_REDIRECT_URL", ""),
+		FrontendURL:        env.GetString("FRONTEND_URL", "https://gifukai.com"),
+	}
+
+	boot := logger.With(slog.String("component", "startup"))
+
+	sqlStore, err := store.NewGifStore(
+		env.GetString("TURSO_DATABASE_URL", ""),
+		env.GetString("TURSO_AUTH_TOKEN", ""),
+	)
+	if err != nil {
+		boot.Error("failed to connect to database", slog.Any("error", err))
+		os.Exit(1)
+	}
+	boot.Info("connected to Turso database", slog.String("event", "db_connected"))
+
+	gifStore, err := store.NewCachedGifStore(sqlStore)
+	if err != nil {
+		boot.Error("failed to initialize GIF cache", slog.Any("error", err))
+		os.Exit(1)
+	}
+	gifStore.StartRefreshWorker(cacheRefreshInterval)
+
+	r2Storage, err := storage.NewR2Storage(cfg.R2)
+	if err != nil {
+		boot.Error("failed to initialize R2 storage", slog.Any("error", err))
+		os.Exit(1)
+	}
+	boot.Info("connected to Cloudflare R2", slog.String("event", "r2_connected"))
+
+	server := api.NewAPIServer(cfg, logger, gifStore, r2Storage)
+	server.StartStatsWorker(statsRefreshInterval)
+	if err := server.Run(); err != nil {
+		boot.Error("server failed", slog.Any("error", err))
+		logCloser.Close()
+		os.Exit(1)
+	}
+}
+
+
+
+================================================
+FILE: cmd/api/admin.go
+================================================
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/gofrs/uuid"
+	"github.com/lucialv/gifukai-api/cmd/api/handlers"
+	"github.com/lucialv/gifukai-api/pkg/gifmeta"
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	"github.com/lucialv/gifukai-api/pkg/store"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+type adminGifItem struct {
+	ID            int64    `json:"id"`
+	Action        string   `json:"action"`
+	Actions       []string `json:"actions"`
+	Variant       *string  `json:"type,omitempty"`
+	Pairing       string   `json:"pairing"`
+	Bidirectional bool     `json:"bidirectional"`
+	URL           string   `json:"url"`
+	Filename      string   `json:"filename"`
+	ContentType   string   `json:"content_type"`
+	SizeBytes     int64    `json:"size_bytes"`
+	NSFW          bool     `json:"nsfw"`
+	Tags          string   `json:"tags,omitempty"`
+	AnimeID       *int64   `json:"anime_id,omitempty"`
+	AnimeName     *string  `json:"anime,omitempty"`
+}
+
+func buildAdminGifItems(gifs []store.Gif, cdnBaseURL string) []adminGifItem {
+	items := make([]adminGifItem, 0, len(gifs))
+	for _, g := range gifs {
+		item := adminGifItem{
+			ID:            g.ID,
+			Action:        g.Action,
+			Actions:       store.GifActions(&g),
+			Variant:       g.Variant,
+			Pairing:       g.Pairing,
+			Bidirectional: g.Bidirectional,
+			AnimeName:     g.AnimeName,
+			URL:           fmt.Sprintf("%s/%s", cdnBaseURL, g.R2Key),
+			Filename:      filepath.Base(g.R2Key),
+			ContentType:   g.ContentType,
+			SizeBytes:     g.SizeBytes,
+			NSFW:          g.NSFW,
+			AnimeID:       g.AnimeID,
+		}
+		if g.Tags != nil {
+			item.Tags = *g.Tags
+		}
+		items = append(items, item)
+	}
+	return items
+}
+
+func parseActions(values []string) []string {
+	seen := make(map[string]struct{})
+	var out []string
+	for _, v := range values {
+		for _, part := range strings.Split(v, ",") {
+			a := handlers.NormalizeAction(part)
+			if a == "" {
+				continue
+			}
+			if _, ok := seen[a]; ok {
+				continue
+			}
+			seen[a] = struct{}{}
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+const maxUploadSize = 15 << 20 // 15 MB
+
+func (s *APIServer) uploadGifHandler(w http.ResponseWriter, r *http.Request) error {
+	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid multipart form: "+err.Error())
+		return nil
+	}
+
+	actions := parseActions(r.MultipartForm.Value["action"])
+	if len(actions) == 0 {
+		u.WriteError(w, http.StatusBadRequest, "at least one action is required")
+		return nil
+	}
+
+	// first action drives type policy + R2 folder, the rest just tag along :3
+	policy, badRequest, err := handlers.ResolveActionTypePolicy(s.Store, actions[0], r.FormValue("type"), false)
+	if err != nil {
+		return err
+	}
+	if badRequest != "" {
+		u.WriteError(w, http.StatusBadRequest, badRequest)
+		return nil
+	}
+
+	pairing := handlers.NormalizePairing(r.FormValue("pairing"))
+	tags := r.FormValue("tags")
+	nsfwStr := r.FormValue("nsfw")
+
+	if msg := handlers.RequireTypeForTypedAction(policy); msg != "" {
+		u.WriteError(w, http.StatusBadRequest, msg)
+		return nil
+	}
+	if !handlers.ValidPairings[pairing] {
+		u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid pairing: %s (valid: f, m, ff, mm, fm, mf)", pairing))
+		return nil
+	}
+
+	bidirectionalStr := r.FormValue("bidirectional")
+	bidirectional := bidirectionalStr == "true" || bidirectionalStr == "1"
+	if bidirectional && !handlers.IsDirectionalPairing(pairing) {
+		u.WriteError(w, http.StatusBadRequest, "bidirectional is only allowed for mf or fm pairings")
+		return nil
+	}
+
+	nsfw := nsfwStr == "true" || nsfwStr == "1"
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		u.WriteError(w, http.StatusBadRequest, "file is required: "+err.Error())
+		return nil
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return fmt.Errorf("failed to read uploaded file: %w", err)
+	}
+
+	// Sniff the real type from the bytes instead of trusting the (spoofable)
+	// multipart header. A wrong content-type on R2 (e.g. application/octet-stream)
+	// makes Discord's media proxy refuse the image, so reject anything that isn't
+	// a genuine GIF and always store it as image/gif.
+	if detected := http.DetectContentType(data); detected != "image/gif" {
+		u.WriteError(w, http.StatusBadRequest, "only GIF files are accepted (got "+detected+")")
+		return nil
+	}
+	contentType := "image/gif"
+
+	id, err := uuid.NewV4()
+	if err != nil {
+		return fmt.Errorf("failed to generate UUID: %w", err)
+	}
+	ext := strings.ToLower(path.Ext(header.Filename))
+	if ext == "" {
+		ext = ".gif"
+	}
+	r2Key := fmt.Sprintf("%s/%s%s", policy.Action, id.String(), ext)
+
+	data, err = gifmeta.Stamp(data, id.String())
+	if err != nil {
+		u.WriteError(w, http.StatusBadRequest, err.Error())
+		return nil
+	}
+
+	if err := s.R2Storage.UploadFile(r2Key, data, contentType); err != nil {
+		return fmt.Errorf("failed to upload to R2: %w", err)
+	}
+
+	gif := &store.Gif{
+		Action:        policy.Action,
+		Actions:       actions,
+		Pairing:       pairing,
+		Bidirectional: bidirectional,
+		R2Key:         r2Key,
+		ContentType:   contentType,
+		SizeBytes:     int64(len(data)),
+		NSFW:          nsfw,
+		CreatedAt:     time.Now().UTC(),
+	}
+	if policy.Type != "" {
+		gif.Variant = &policy.Type
+	}
+	if tags != "" {
+		gif.Tags = &tags
+	}
+	if animeIDStr := r.FormValue("anime_id"); animeIDStr != "" {
+		if aid, err := strconv.ParseInt(animeIDStr, 10, 64); err == nil {
+			gif.AnimeID = &aid
+		}
+	}
+
+	if err := s.Store.CreateGif(gif); err != nil {
+		_ = s.R2Storage.DeleteFile(r2Key)
+		return fmt.Errorf("failed to create gif record: %w", err)
+	}
+	resp := handlers.BuildGifResponse(gif, s.Config.CDNBaseURL)
+	handlers.HideVariantIfUntyped(&resp, policy.HasTypes)
+
+	logging.FromContext(r.Context()).Info("gif uploaded",
+		slog.String("component", "gif"),
+		slog.String("event", "gif_uploaded"),
+		slog.Int64("gif_id", gif.ID),
+		slog.String("action", policy.Action),
+		slog.String("pairing", gif.Pairing),
+		slog.Int64("size_bytes", gif.SizeBytes),
+	)
+
+	return u.WriteJSON(w, http.StatusCreated, resp)
+}
+
+func (s *APIServer) deleteGifHandler(w http.ResponseWriter, r *http.Request) error {
+	gif, err := s.requireGif(w, r)
+	if gif == nil || err != nil {
+		return err
+	}
+
+	if err := s.R2Storage.DeleteFile(gif.R2Key); err != nil {
+		return fmt.Errorf("failed to delete from R2: %w", err)
+	}
+
+	if err := s.Store.DeleteGif(gif.ID); err != nil {
+		return fmt.Errorf("failed to delete gif record: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("gif deleted",
+		slog.String("component", "gif"),
+		slog.String("event", "gif_deleted"),
+		slog.Int64("gif_id", gif.ID),
+		slog.String("r2_key", gif.R2Key),
+	)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func (s *APIServer) listGifsHandler(w http.ResponseWriter, r *http.Request) error {
+	policy, badRequest, err := handlers.ResolveActionTypePolicy(s.Store, r.URL.Query().Get("action"), r.URL.Query().Get("type"), false)
+	if err != nil {
+		return err
+	}
+	if badRequest != "" {
+		u.WriteError(w, http.StatusBadRequest, badRequest)
+		return nil
+	}
+	if policy.Action == "" {
+		u.WriteError(w, http.StatusBadRequest, "action query param is required")
+		return nil
+	}
+
+	pairing := handlers.NormalizePairing(r.URL.Query().Get("pairing"))
+	limit, offset := handlers.ParsePagination(r, 50, 200)
+
+	gifs, err := s.Store.GetGifsByActionAndPairing(policy.Action, pairing, policy.Type, limit, offset)
+	if err != nil {
+		return err
+	}
+
+	items := buildAdminGifItems(gifs, s.Config.CDNBaseURL)
+
+	response := map[string]any{
+		"action":    policy.Action,
+		"has_types": policy.HasTypes,
+		"gifs":      items,
+		"count":     len(items),
+	}
+	if policy.Type != "" {
+		response["type"] = policy.Type
+	}
+
+	return u.WriteJSON(w, http.StatusOK, response)
+}
+
+func (s *APIServer) listAllGifsHandler(w http.ResponseWriter, r *http.Request) error {
+	pairing := handlers.NormalizePairing(r.URL.Query().Get("pairing"))
+	limit, offset := handlers.ParsePagination(r, 50, 200)
+
+	gifs, err := s.Store.ListAllGifs(pairing, limit, offset)
+	if err != nil {
+		return err
+	}
+
+	total, err := s.Store.CountAllGifs(pairing)
+	if err != nil {
+		return err
+	}
+
+	items := buildAdminGifItems(gifs, s.Config.CDNBaseURL)
+
+	byPairing, err := s.Store.CountGifsByPairing("", "")
+	if err != nil {
+		return err
+	}
+	byPairing = u.OrEmpty(byPairing)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"gifs":       items,
+		"total":      total,
+		"by_pairing": byPairing,
+	})
+}
+
+func (s *APIServer) requireGif(w http.ResponseWriter, r *http.Request) (*store.Gif, error) {
+	id, ok := handlers.ParseIDParam(w, r, "gifId", "gif ID")
+	if !ok {
+		return nil, nil
+	}
+
+	gif, err := s.Store.GetGifByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if gif == nil {
+		u.WriteError(w, http.StatusNotFound, "gif not found")
+		return nil, nil
+	}
+	return gif, nil
+}
+
+func (s *APIServer) updateGifTagsHandler(w http.ResponseWriter, r *http.Request) error {
+	gif, err := s.requireGif(w, r)
+	if gif == nil || err != nil {
+		return err
+	}
+
+	var body struct {
+		Tags string `json:"tags"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	var tagsPtr *string
+	if body.Tags != "" {
+		tagsPtr = &body.Tags
+	}
+
+	if err := s.Store.UpdateGifTags(gif.ID, tagsPtr); err != nil {
+		return fmt.Errorf("failed to update tags: %w", err)
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *APIServer) updateGifPairingHandler(w http.ResponseWriter, r *http.Request) error {
+	gif, err := s.requireGif(w, r)
+	if gif == nil || err != nil {
+		return err
+	}
+
+	var body struct {
+		Pairing string `json:"pairing"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	if !handlers.ValidPairings[body.Pairing] {
+		u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid pairing: %s (valid: f, m, ff, mm, fm, mf)", body.Pairing))
+		return nil
+	}
+
+	if err := s.Store.UpdateGifPairing(gif.ID, body.Pairing); err != nil {
+		return fmt.Errorf("failed to update pairing: %w", err)
+	}
+
+	// bidirectional only makes sense for mf/fm, so drop it otherwise ^^
+	if gif.Bidirectional && !handlers.IsDirectionalPairing(body.Pairing) {
+		if err := s.Store.UpdateGifBidirectional(gif.ID, false); err != nil {
+			return fmt.Errorf("failed to reset bidirectional: %w", err)
+		}
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *APIServer) updateGifActionsHandler(w http.ResponseWriter, r *http.Request) error {
+	gif, err := s.requireGif(w, r)
+	if gif == nil || err != nil {
+		return err
+	}
+
+	var body struct {
+		Actions []string `json:"actions"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	actions := parseActions(body.Actions)
+	if len(actions) == 0 {
+		u.WriteError(w, http.StatusBadRequest, "at least one action is required")
+		return nil
+	}
+
+	if err := s.Store.SetGifActions(gif.ID, actions); err != nil {
+		return fmt.Errorf("failed to update actions: %w", err)
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{"status": "updated", "actions": actions})
+}
+
+func (s *APIServer) updateGifBidirectionalHandler(w http.ResponseWriter, r *http.Request) error {
+	gif, err := s.requireGif(w, r)
+	if gif == nil || err != nil {
+		return err
+	}
+
+	var body struct {
+		Bidirectional bool `json:"bidirectional"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	if body.Bidirectional && !handlers.IsDirectionalPairing(gif.Pairing) {
+		u.WriteError(w, http.StatusBadRequest, "bidirectional is only allowed for mf or fm pairings")
+		return nil
+	}
+
+	if err := s.Store.UpdateGifBidirectional(gif.ID, body.Bidirectional); err != nil {
+		return fmt.Errorf("failed to update bidirectional: %w", err)
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *APIServer) updateGifTypeHandler(w http.ResponseWriter, r *http.Request) error {
+	gif, err := s.requireGif(w, r)
+	if gif == nil || err != nil {
+		return err
+	}
+
+	var body struct {
+		Type *string `json:"type"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	var variant *string
+	if body.Type != nil {
+		normalized, err := handlers.NormalizeGifType(*body.Type)
+		if err != nil {
+			u.WriteError(w, http.StatusBadRequest, err.Error())
+			return nil
+		}
+		if normalized != "" {
+			variant = &normalized
+		}
+	}
+
+	hasTypes, err := s.Store.ActionHasTypes(gif.Action)
+	if err != nil {
+		return err
+	}
+	if msg := handlers.RequireVariantForTypedAction(gif.Action, hasTypes, variant); msg != "" {
+		u.WriteError(w, http.StatusBadRequest, msg)
+		return nil
+	}
+
+	if err := s.Store.UpdateGifVariant(gif.ID, variant); err != nil {
+		return fmt.Errorf("failed to update type: %w", err)
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *APIServer) updateGifAnimeHandler(w http.ResponseWriter, r *http.Request) error {
+	gif, err := s.requireGif(w, r)
+	if gif == nil || err != nil {
+		return err
+	}
+
+	var body struct {
+		AnimeID *int64 `json:"anime_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	if err := s.Store.UpdateGifAnime(gif.ID, body.AnimeID); err != nil {
+		return fmt.Errorf("failed to update anime: %w", err)
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *APIServer) listAnimesHandler(w http.ResponseWriter, r *http.Request) error {
+	animes, err := s.Store.GetAllAnimes()
+	if err != nil {
+		return err
+	}
+	animes = u.OrEmpty(animes)
+	return u.WriteJSON(w, http.StatusOK, animes)
+}
+
+func (s *APIServer) createAnimeHandler(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+	if body.Name == "" {
+		u.WriteError(w, http.StatusBadRequest, "name is required")
+		return nil
+	}
+
+	anime := &store.Anime{Name: body.Name}
+	if err := s.Store.CreateAnime(anime); err != nil {
+		return fmt.Errorf("failed to create anime: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("anime created",
+		slog.String("component", "anime"),
+		slog.String("event", "anime_created"),
+		slog.Int64("anime_id", anime.ID),
+		slog.String("name", anime.Name),
+	)
+
+	return u.WriteJSON(w, http.StatusCreated, anime)
+}
+
+func (s *APIServer) updateAnimeHandler(w http.ResponseWriter, r *http.Request) error {
+	id, ok := handlers.ParseIDParam(w, r, "animeId", "anime ID")
+	if !ok {
+		return nil
+	}
+
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+	if body.Name == "" {
+		u.WriteError(w, http.StatusBadRequest, "name is required")
+		return nil
+	}
+
+	if err := s.Store.UpdateAnime(id, body.Name); err != nil {
+		return fmt.Errorf("failed to update anime: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("anime updated",
+		slog.String("component", "anime"),
+		slog.String("event", "anime_updated"),
+		slog.Int64("anime_id", id),
+		slog.String("name", body.Name),
+	)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (s *APIServer) deleteAnimeHandler(w http.ResponseWriter, r *http.Request) error {
+	id, ok := handlers.ParseIDParam(w, r, "animeId", "anime ID")
+	if !ok {
+		return nil
+	}
+
+	if err := s.Store.DeleteAnime(id); err != nil {
+		return fmt.Errorf("failed to delete anime: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("anime deleted",
+		slog.String("component", "anime"),
+		slog.String("event", "anime_deleted"),
+		slog.Int64("anime_id", id),
+	)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func (s *APIServer) listAliasesHandler(w http.ResponseWriter, r *http.Request) error {
+	aliases, err := s.Store.GetAllAliases()
+	if err != nil {
+		return err
+	}
+	return u.WriteJSON(w, http.StatusOK, u.OrEmpty(aliases))
+}
+
+// validates the {alias, action, type} body and returns a ready ActionAlias :3
+func (s *APIServer) parseAliasBody(w http.ResponseWriter, r *http.Request, alias string) (*store.ActionAlias, bool) {
+	var body struct {
+		Alias  string `json:"alias"`
+		Action string `json:"action"`
+		Type   string `json:"type"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil, false
+	}
+
+	if alias == "" {
+		alias = handlers.NormalizeAction(body.Alias)
+	}
+	action := handlers.NormalizeAction(body.Action)
+
+	if alias == "" {
+		u.WriteError(w, http.StatusBadRequest, "alias is required")
+		return nil, false
+	}
+	if action == "" {
+		u.WriteError(w, http.StatusBadRequest, "action is required")
+		return nil, false
+	}
+	if alias == action {
+		u.WriteError(w, http.StatusBadRequest, "alias cannot equal its target action")
+		return nil, false
+	}
+
+	actions, err := s.Store.GetAllActions()
+	if err != nil {
+		u.WriteError(w, http.StatusInternalServerError, "failed to load actions")
+		return nil, false
+	}
+	if slices.Contains(actions, alias) {
+		u.WriteError(w, http.StatusConflict, fmt.Sprintf("alias %s collides with an existing action", alias))
+		return nil, false
+	}
+
+	variant, err := handlers.NormalizeGifType(body.Type)
+	if err != nil {
+		u.WriteError(w, http.StatusBadRequest, err.Error())
+		return nil, false
+	}
+	var variantPtr *string
+	if variant != "" {
+		variantPtr = &variant
+	}
+
+	return &store.ActionAlias{Alias: alias, Action: action, Variant: variantPtr}, true
+}
+
+func (s *APIServer) createAliasHandler(w http.ResponseWriter, r *http.Request) error {
+	alias, ok := s.parseAliasBody(w, r, "")
+	if !ok {
+		return nil
+	}
+
+	if existing, err := s.Store.ResolveAlias(alias.Alias); err != nil {
+		return err
+	} else if existing != nil {
+		u.WriteError(w, http.StatusConflict, fmt.Sprintf("alias %s already exists", alias.Alias))
+		return nil
+	}
+
+	if err := s.Store.CreateAlias(alias); err != nil {
+		return fmt.Errorf("failed to create alias: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("alias created",
+		slog.String("component", "alias"),
+		slog.String("event", "alias_created"),
+		slog.String("alias", alias.Alias),
+		slog.String("action", alias.Action),
+	)
+
+	return u.WriteJSON(w, http.StatusCreated, alias)
+}
+
+func (s *APIServer) updateAliasHandler(w http.ResponseWriter, r *http.Request) error {
+	name := handlers.NormalizeAction(chi.URLParam(r, "alias"))
+	if name == "" {
+		u.WriteError(w, http.StatusBadRequest, "alias is required")
+		return nil
+	}
+
+	alias, ok := s.parseAliasBody(w, r, name)
+	if !ok {
+		return nil
+	}
+
+	if err := s.Store.UpdateAlias(alias.Alias, alias.Action, alias.Variant); err != nil {
+		return fmt.Errorf("failed to update alias: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("alias updated",
+		slog.String("component", "alias"),
+		slog.String("event", "alias_updated"),
+		slog.String("alias", alias.Alias),
+		slog.String("action", alias.Action),
+	)
+
+	return u.WriteJSON(w, http.StatusOK, alias)
+}
+
+func (s *APIServer) deleteAliasHandler(w http.ResponseWriter, r *http.Request) error {
+	name := handlers.NormalizeAction(chi.URLParam(r, "alias"))
+	if name == "" {
+		u.WriteError(w, http.StatusBadRequest, "alias is required")
+		return nil
+	}
+
+	if err := s.Store.DeleteAlias(name); err != nil {
+		return fmt.Errorf("failed to delete alias: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("alias deleted",
+		slog.String("component", "alias"),
+		slog.String("event", "alias_deleted"),
+		slog.String("alias", name),
+	)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+
+
+================================================
+FILE: cmd/api/api.go
+================================================
+package api
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/lucialv/gifukai-api/cmd/api/middlewares"
+	"github.com/lucialv/gifukai-api/pkg/env"
+	"github.com/lucialv/gifukai-api/pkg/storage"
+	"github.com/lucialv/gifukai-api/pkg/store"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/cors"
+	"github.com/go-chi/render"
+)
+
+type Config struct {
+	Addr       string
+	Env        string
+	CDNBaseURL string
+	AdminKey   string
+	AdminUser  string
+	AdminPass  string
+	LibraryKey string
+	R2         storage.R2Config
+	// OAuth
+	GoogleClientID     string
+	GitHubClientID     string
+	GitHubClientSecret string
+	GitHubRedirectURL  string
+	FrontendURL        string
+}
+
+type APIServer struct {
+	Config      Config
+	Logger      *slog.Logger
+	Auth        *middlewares.Auth
+	Store       store.GifStore
+	R2Storage   *storage.R2Storage
+	statsCache  StatsCache
+	oauthStates sync.Map
+}
+
+func NewAPIServer(config Config, logger *slog.Logger, gifStore store.GifStore, r2Storage *storage.R2Storage) *APIServer {
+	config.CDNBaseURL = strings.TrimRight(config.CDNBaseURL, "/")
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &APIServer{
+		Config:    config,
+		Logger:    logger,
+		Auth:      middlewares.NewAuth(config.AdminKey, config.AdminUser, config.AdminPass, config.LibraryKey),
+		Store:     gifStore,
+		R2Storage: r2Storage,
+	}
+}
+
+const APIPrefix = "/v1"
+
+var legacySunset = time.Date(2026, time.October, 25, 0, 0, 0, 0, time.UTC)
+
+func (s *APIServer) buildRouter() *chi.Mux {
+	router := chi.NewRouter()
+
+	router.Use(
+		render.SetContentType(render.ContentTypeJSON),
+		middleware.RequestID,
+		middleware.RealIP,
+		middlewares.AccessLog(s.Logger),
+		middlewares.Recover,
+		middleware.Compress(5),
+		cors.Handler(cors.Options{
+			AllowedOrigins:   strings.Split(env.GetString("CORS_ALLOWED_ORIGIN", "*"), ","),
+			AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"},
+			AllowedHeaders:   []string{"Accept", "Content-Type", "Authorization"},
+			AllowCredentials: false,
+			MaxAge:           3600,
+		}),
+	)
+
+	const requestTimeout = 90 * time.Second
+	router.Use(middleware.Timeout(requestTimeout))
+
+	router.Mount(APIPrefix, s.Routes())
+	router.Mount("/", s.Routes(middlewares.Deprecated(APIPrefix, legacySunset)))
+
+	return router
+}
+
+func (s *APIServer) Run() error {
+	router := s.buildRouter()
+
+	log := s.Logger.With(slog.String("component", "startup"))
+	routeCount := 0
+	_ = chi.Walk(router, func(method, route string, handler http.Handler, middlewares ...func(http.Handler) http.Handler) error {
+		routeCount++
+		return nil
+	})
+
+	srv := &http.Server{Addr: s.Config.Addr, Handler: router}
+
+	idleClosed := make(chan struct{})
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+		<-sig
+		log.Info("shutting down", slog.String("event", "shutdown"))
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Error("graceful shutdown failed", slog.Any("error", err))
+		}
+		close(idleClosed)
+	}()
+
+	log.Info("server started",
+		slog.String("event", "server_start"),
+		slog.String("addr", s.Config.Addr),
+		slog.String("env", s.Config.Env),
+		slog.Int("routes", routeCount),
+	)
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		return err
+	}
+	<-idleClosed
+	return nil
+}
+
+
+
+================================================
+FILE: cmd/api/oauth.go
+================================================
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	"github.com/lucialv/gifukai-api/pkg/store"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+const oauthStateTTL = 10 * time.Minute
+
+func (s *APIServer) googleOneTapHandler(w http.ResponseWriter, r *http.Request) error {
+	if s.Config.GoogleClientID == "" {
+		u.WriteError(w, http.StatusNotImplemented, "Google OAuth not configured")
+		return nil
+	}
+
+	var body struct {
+		Credential string `json:"credential"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Credential == "" {
+		u.WriteError(w, http.StatusBadRequest, "missing credential")
+		return nil
+	}
+
+	// Verify the ID token with Google
+	resp, err := http.Get("https://oauth2.googleapis.com/tokeninfo?id_token=" + url.QueryEscape(body.Credential))
+	if err != nil {
+		return fmt.Errorf("failed to verify Google token: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		u.WriteError(w, http.StatusUnauthorized, "invalid Google token")
+		return nil
+	}
+
+	var claims struct {
+		Sub     string `json:"sub"`
+		Email   string `json:"email"`
+		Name    string `json:"name"`
+		Picture string `json:"picture"`
+		Aud     string `json:"aud"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&claims); err != nil {
+		return fmt.Errorf("failed to decode Google token claims: %w", err)
+	}
+
+	// Verify the token was issued for our client ID
+	if claims.Aud != s.Config.GoogleClientID {
+		logging.FromContext(r.Context()).Warn("google token audience mismatch",
+			slog.String("component", "oauth"),
+			slog.String("event", "oauth_audience_mismatch"),
+			slog.String("provider", "google"),
+		)
+		u.WriteError(w, http.StatusUnauthorized, "token audience mismatch")
+		return nil
+	}
+
+	return s.completeOAuthJSON(w, r, "google", claims.Sub, claims.Email, claims.Name, claims.Picture)
+}
+
+func (s *APIServer) githubAuthHandler(w http.ResponseWriter, r *http.Request) error {
+	if s.Config.GitHubClientID == "" {
+		u.WriteError(w, http.StatusNotImplemented, "GitHub OAuth not configured")
+		return nil
+	}
+
+	state, err := generateState()
+	if err != nil {
+		return err
+	}
+	s.oauthStates.Store(state, time.Now().Add(oauthStateTTL))
+
+	params := url.Values{
+		"client_id":    {s.Config.GitHubClientID},
+		"redirect_uri": {s.Config.GitHubRedirectURL},
+		"scope":        {"read:user user:email"},
+		"state":        {state},
+	}
+
+	http.Redirect(w, r, "https://github.com/login/oauth/authorize?"+params.Encode(), http.StatusTemporaryRedirect)
+	return nil
+}
+
+func (s *APIServer) githubCallbackHandler(w http.ResponseWriter, r *http.Request) error {
+	if err := s.validateOAuthState(r.URL.Query().Get("state")); err != nil {
+		logging.FromContext(r.Context()).Warn("github oauth state invalid",
+			slog.String("component", "oauth"),
+			slog.String("event", "oauth_state_invalid"),
+			slog.String("provider", "github"),
+			slog.String("reason", err.Error()),
+		)
+		u.WriteError(w, http.StatusBadRequest, err.Error())
+		return nil
+	}
+
+	code := r.URL.Query().Get("code")
+	if code == "" {
+		u.WriteError(w, http.StatusBadRequest, "missing code parameter")
+		return nil
+	}
+
+	// Exchange code for token
+	data := url.Values{
+		"client_id":     {s.Config.GitHubClientID},
+		"client_secret": {s.Config.GitHubClientSecret},
+		"code":          {code},
+		"redirect_uri":  {s.Config.GitHubRedirectURL},
+	}
+	req, _ := http.NewRequest("POST", "https://github.com/login/oauth/access_token", strings.NewReader(data.Encode()))
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("GitHub token exchange failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	var tokenResp struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&tokenResp); err != nil {
+		return fmt.Errorf("failed to decode GitHub token: %w", err)
+	}
+
+	// Fetch user info
+	req, _ = http.NewRequest("GET", "https://api.github.com/user", nil)
+	req.Header.Set("Authorization", "Bearer "+tokenResp.AccessToken)
+	userResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to fetch GitHub user info: %w", err)
+	}
+	defer userResp.Body.Close()
+
+	var ghUser struct {
+		ID        int64  `json:"id"`
+		Login     string `json:"login"`
+		Name      string `json:"name"`
+		AvatarURL string `json:"avatar_url"`
+		Email     string `json:"email"`
+	}
+	if err := json.NewDecoder(userResp.Body).Decode(&ghUser); err != nil {
+		return fmt.Errorf("failed to decode GitHub user info: %w", err)
+	}
+
+	displayName := ghUser.Name
+	if displayName == "" {
+		displayName = ghUser.Login
+	}
+
+	// If email not public, fetch from emails endpoint
+	email := ghUser.Email
+	if email == "" {
+		email = s.fetchGitHubEmail(tokenResp.AccessToken)
+	}
+
+	return s.completeOAuth(w, r, "github", fmt.Sprintf("%d", ghUser.ID), email, displayName, ghUser.AvatarURL)
+}
+
+func (s *APIServer) fetchGitHubEmail(accessToken string) string {
+	req, _ := http.NewRequest("GET", "https://api.github.com/user/emails", nil)
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+
+	var emails []struct {
+		Email   string `json:"email"`
+		Primary bool   `json:"primary"`
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if err := json.Unmarshal(body, &emails); err != nil {
+		return ""
+	}
+	for _, e := range emails {
+		if e.Primary {
+			return e.Email
+		}
+	}
+	if len(emails) > 0 {
+		return emails[0].Email
+	}
+	return ""
+}
+
+// resolveOAuthUser handles the shared create-or-get user + token flow
+// useRedirect = true for browser redirects (GitHub), false for JSON (Google One Tap)
+func (s *APIServer) resolveOAuthUser(w http.ResponseWriter, r *http.Request, provider, providerID, email, displayName, avatarURL string, useRedirect bool) (token string, handled bool, err error) {
+	var emailPtr *string
+	if email != "" {
+		emailPtr = &email
+	}
+	var avatarPtr *string
+	if avatarURL != "" {
+		avatarPtr = &avatarURL
+	}
+
+	user, err := s.Store.CreateOrGetUser(&store.User{
+		Provider:    provider,
+		ProviderID:  providerID,
+		Email:       emailPtr,
+		DisplayName: displayName,
+		AvatarURL:   avatarPtr,
+	})
+	if err != nil {
+		var mismatch *store.ErrProviderMismatch
+		if errors.As(err, &mismatch) {
+			logging.FromContext(r.Context()).Warn("oauth provider mismatch",
+				slog.String("component", "oauth"),
+				slog.String("event", "oauth_provider_mismatch"),
+				slog.String("provider", provider),
+				slog.String("existing_provider", mismatch.ExistingProvider),
+			)
+			if useRedirect {
+				frontendURL := strings.TrimRight(s.Config.FrontendURL, "/")
+				redirectURL := fmt.Sprintf("%s/gifs?auth_error=provider_mismatch&use_provider=%s",
+					frontendURL, url.QueryEscape(mismatch.ExistingProvider))
+				http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
+			} else {
+				u.WriteError(w, http.StatusConflict, fmt.Sprintf("You already have an account with %s. Please sign in with %s to continue.", mismatch.ExistingProvider, mismatch.ExistingProvider))
+			}
+			return "", true, nil
+		}
+		return "", false, fmt.Errorf("failed to create/get user: %w", err)
+	}
+
+	token, err = s.Auth.GenerateUserToken(user.ID)
+	if err == nil {
+		logging.FromContext(r.Context()).Info("user logged in",
+			slog.String("component", "oauth"),
+			slog.String("event", "oauth_login"),
+			slog.String("provider", provider),
+			slog.Int64("user_id", user.ID),
+		)
+	}
+	return token, false, err
+}
+
+func (s *APIServer) completeOAuthJSON(w http.ResponseWriter, r *http.Request, provider, providerID, email, displayName, avatarURL string) error {
+	token, handled, err := s.resolveOAuthUser(w, r, provider, providerID, email, displayName, avatarURL, false)
+	if handled || err != nil {
+		return err
+	}
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"token": token})
+}
+
+func (s *APIServer) completeOAuth(w http.ResponseWriter, r *http.Request, provider, providerID, email, displayName, avatarURL string) error {
+	token, handled, err := s.resolveOAuthUser(w, r, provider, providerID, email, displayName, avatarURL, true)
+	if handled || err != nil {
+		return err
+	}
+	frontendURL := strings.TrimRight(s.Config.FrontendURL, "/")
+	// token goes in the fragment so it never lands in Referer headers or access logs :3
+	redirectURL := fmt.Sprintf("%s/gifs#token=%s", frontendURL, token)
+	http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
+	return nil
+}
+
+func (s *APIServer) authMeHandler(w http.ResponseWriter, r *http.Request) error {
+	auth := r.Header.Get("Authorization")
+	if auth == "" {
+		u.WriteError(w, http.StatusUnauthorized, "authentication required")
+		return nil
+	}
+
+	token := strings.TrimPrefix(auth, "Bearer ")
+	userID, ok := s.Auth.ResolveUser(token)
+	if !ok {
+		u.WriteError(w, http.StatusUnauthorized, "invalid or expired token")
+		return nil
+	}
+
+	user, err := s.Store.GetUserByID(userID)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		u.WriteError(w, http.StatusNotFound, "user not found")
+		return nil
+	}
+
+	return u.WriteJSON(w, http.StatusOK, user)
+}
+
+func (s *APIServer) authLogoutHandler(w http.ResponseWriter, r *http.Request) error {
+	auth := r.Header.Get("Authorization")
+	if auth != "" {
+		token := strings.TrimPrefix(auth, "Bearer ")
+		s.Auth.DeleteUserSession(token)
+	}
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "logged out"})
+}
+
+func (s *APIServer) validateOAuthState(state string) error {
+	if state == "" {
+		return fmt.Errorf("missing state parameter")
+	}
+	val, ok := s.oauthStates.Load(state)
+	if !ok {
+		return fmt.Errorf("invalid state parameter")
+	}
+	s.oauthStates.Delete(state)
+	expiresAt := val.(time.Time)
+	if time.Now().After(expiresAt) {
+		return fmt.Errorf("state parameter expired")
+	}
+	return nil
+}
+
+func generateState() (string, error) {
+	return u.RandomHex(16)
+}
+
+
+================================================
+FILE: cmd/api/public.go
+================================================
+package api
+
+import (
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"strings"
+
+	"github.com/lucialv/gifukai-api/cmd/api/handlers"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+type PublicGifItem struct {
+	ID          int64    `json:"id"`
+	Action      string   `json:"action"`
+	Actions     []string `json:"actions"`
+	Variant     *string  `json:"type,omitempty"`
+	Pairing     string   `json:"pairing"`
+	URL         string   `json:"url"`
+	AnimeName   *string  `json:"anime,omitempty"`
+	ContentType string   `json:"content_type"`
+	SizeBytes   int64    `json:"size_bytes"`
+	Filename    string   `json:"filename"`
+}
+
+func (s *APIServer) publicListGifsHandler(w http.ResponseWriter, r *http.Request) error {
+	policy, badRequest, err := handlers.ResolveActionTypePolicy(s.Store, r.URL.Query().Get("action"), r.URL.Query().Get("type"), true)
+	if err != nil {
+		return err
+	}
+	if badRequest != "" {
+		u.WriteError(w, http.StatusBadRequest, badRequest)
+		return nil
+	}
+
+	pairing := handlers.NormalizePairing(r.URL.Query().Get("pairing"))
+	anime := strings.TrimSpace(r.URL.Query().Get("anime"))
+
+	if pairing != "" && !handlers.ValidPairings[pairing] {
+		u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid pairing: %s", pairing))
+		return nil
+	}
+
+	limit, offset := handlers.ParsePagination(r, 60, 200)
+
+	gifs, total, err := s.Store.ListPublicGifs(policy.Action, pairing, anime, policy.Type, limit, offset)
+	if err != nil {
+		return err
+	}
+	if err := handlers.HideVariantsForUntypedActions(s.Store, gifs); err != nil {
+		return err
+	}
+
+	items := make([]PublicGifItem, 0, len(gifs))
+	for _, g := range gifs {
+		items = append(items, PublicGifItem{
+			ID:          g.ID,
+			Action:      g.Action,
+			Variant:     g.Variant,
+			Pairing:     g.Pairing,
+			AnimeName:   g.AnimeName,
+			URL:         fmt.Sprintf("%s/%s", s.Config.CDNBaseURL, g.R2Key),
+			ContentType: g.ContentType,
+			SizeBytes:   g.SizeBytes,
+			Filename:    filepath.Base(g.R2Key),
+		})
+	}
+
+	response := map[string]any{
+		"gifs":  items,
+		"total": total,
+	}
+	if policy.Action != "" {
+		response["action"] = policy.Action
+		response["has_types"] = policy.HasTypes
+	}
+	if policy.Type != "" {
+		response["type"] = policy.Type
+	}
+
+	return u.WriteJSON(w, http.StatusOK, response)
+}
+
+func (s *APIServer) publicListAnimesHandler(w http.ResponseWriter, r *http.Request) error {
+	animes, err := s.Store.ListPublicAnimes()
+	if err != nil {
+		return err
+	}
+	animes = u.OrEmpty(animes)
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"animes": animes,
+	})
+}
+
+
+
+================================================
+FILE: cmd/api/routes.go
+================================================
+package api
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/lucialv/gifukai-api/cmd/api/handlers"
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type apiFunc func(http.ResponseWriter, *http.Request) error
+
+func makeHTTPHandleFunc(f apiFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := f(w, r); err != nil {
+			logging.FromContext(r.Context()).Error("handler error",
+				slog.String("event", "handler_error"),
+				slog.String("method", r.Method),
+				slog.String("path", r.URL.Path),
+				slog.Any("error", err),
+			)
+			u.WriteError(w, http.StatusInternalServerError, "internal server error")
+		}
+	}
+}
+
+func (s *APIServer) Routes(mws ...func(http.Handler) http.Handler) *chi.Mux {
+	h := &handlers.Handler{
+		Store:      s.Store,
+		CDNBaseURL: s.Config.CDNBaseURL,
+		R2Storage:  s.R2Storage,
+	}
+
+	r := chi.NewRouter()
+	r.Use(mws...)
+
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		u.WriteError(w, http.StatusNotFound, "not found")
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		u.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
+	})
+
+	r.Get("/healthz", makeHTTPHandleFunc(h.HealthzHandler))
+	r.Head("/healthz", makeHTTPHandleFunc(h.HealthzHandler))
+
+	r.Get("/actions", makeHTTPHandleFunc(h.ListActionsHandler))
+	r.Get("/actions/{action}/types", makeHTTPHandleFunc(h.ActionTypesHandler))
+
+	r.Group(func(r chi.Router) {
+		r.Use(s.Auth.LibraryKey)
+		r.Get("/stats", makeHTTPHandleFunc(s.statsHandler))
+		r.Get("/library", makeHTTPHandleFunc(s.publicListGifsHandler))
+		r.Get("/library/animes", makeHTTPHandleFunc(s.publicListAnimesHandler))
+		r.Get("/leaderboard", makeHTTPHandleFunc(h.LeaderboardHandler))
+	})
+
+	r.Post("/auth/google/onetap", makeHTTPHandleFunc(s.googleOneTapHandler))
+	r.Get("/auth/github", makeHTTPHandleFunc(s.githubAuthHandler))
+	r.Get("/auth/github/callback", makeHTTPHandleFunc(s.githubCallbackHandler))
+	r.Get("/auth/me", makeHTTPHandleFunc(s.authMeHandler))
+	r.Post("/auth/logout", makeHTTPHandleFunc(s.authLogoutHandler))
+
+	r.Route("/user", func(r chi.Router) {
+		r.Use(s.Auth.UserAuth)
+		r.Patch("/profile", makeHTTPHandleFunc(h.UpdateProfileHandler))
+		r.Post("/reports", makeHTTPHandleFunc(h.CreateReportHandler))
+		r.Post("/suggestions", makeHTTPHandleFunc(h.CreateSuggestionHandler))
+		r.Get("/suggestions", makeHTTPHandleFunc(h.ListUserSuggestionsHandler))
+		r.Get("/suggestions/limit", makeHTTPHandleFunc(h.UserSuggestionsLimitHandler))
+	})
+
+	r.Get("/{action}", makeHTTPHandleFunc(h.GetRandomGifHandler))
+
+	r.Post("/admin/login", makeHTTPHandleFunc(s.Auth.Login))
+
+	r.Route("/admin", func(r chi.Router) {
+		r.Use(s.Auth.AdminKey)
+		r.Route("/gifs", func(r chi.Router) {
+			r.Get("/", makeHTTPHandleFunc(s.listGifsHandler))
+			r.Post("/", makeHTTPHandleFunc(s.uploadGifHandler))
+			r.Get("/all", makeHTTPHandleFunc(s.listAllGifsHandler))
+			r.Delete("/{gifId}", makeHTTPHandleFunc(s.deleteGifHandler))
+			r.Patch("/{gifId}/tags", makeHTTPHandleFunc(s.updateGifTagsHandler))
+			r.Patch("/{gifId}/pairing", makeHTTPHandleFunc(s.updateGifPairingHandler))
+			r.Patch("/{gifId}/type", makeHTTPHandleFunc(s.updateGifTypeHandler))
+			r.Patch("/{gifId}/actions", makeHTTPHandleFunc(s.updateGifActionsHandler))
+			r.Patch("/{gifId}/bidirectional", makeHTTPHandleFunc(s.updateGifBidirectionalHandler))
+			r.Patch("/{gifId}/anime", makeHTTPHandleFunc(s.updateGifAnimeHandler))
+		})
+		r.Get("/actions/coverage", makeHTTPHandleFunc(h.ActionCoverageHandler))
+		r.Get("/actions/{action}/variants", makeHTTPHandleFunc(h.ActionVariantsAdminHandler))
+		r.Get("/actions/{action}/count", makeHTTPHandleFunc(h.CountGifsHandler))
+		r.Route("/animes", func(r chi.Router) {
+			r.Get("/", makeHTTPHandleFunc(s.listAnimesHandler))
+			r.Post("/", makeHTTPHandleFunc(s.createAnimeHandler))
+			r.Put("/{animeId}", makeHTTPHandleFunc(s.updateAnimeHandler))
+			r.Delete("/{animeId}", makeHTTPHandleFunc(s.deleteAnimeHandler))
+		})
+		r.Route("/aliases", func(r chi.Router) {
+			r.Get("/", makeHTTPHandleFunc(s.listAliasesHandler))
+			r.Post("/", makeHTTPHandleFunc(s.createAliasHandler))
+			r.Put("/{alias}", makeHTTPHandleFunc(s.updateAliasHandler))
+			r.Delete("/{alias}", makeHTTPHandleFunc(s.deleteAliasHandler))
+		})
+		r.Route("/reports", func(r chi.Router) {
+			r.Get("/", makeHTTPHandleFunc(h.ListReportsHandler))
+			r.Patch("/{reportId}", makeHTTPHandleFunc(h.UpdateReportHandler))
+		})
+		r.Route("/suggestions", func(r chi.Router) {
+			r.Get("/", makeHTTPHandleFunc(h.ListSuggestionsHandler))
+			r.Post("/{suggestionId}/approve", makeHTTPHandleFunc(h.ApproveSuggestionHandler))
+			r.Post("/{suggestionId}/reject", makeHTTPHandleFunc(h.RejectSuggestionHandler))
+		})
+	})
+
+	return r
+}
+
+
+
+================================================
+FILE: cmd/api/stats.go
+================================================
+package api
+
+import (
+	"fmt"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/lucialv/gifukai-api/pkg/store"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+type StatsCache struct {
+	mu    sync.RWMutex
+	stats *store.Stats
+}
+
+func (sc *StatsCache) Get() *store.Stats {
+	sc.mu.RLock()
+	defer sc.mu.RUnlock()
+	return sc.stats
+}
+
+func (sc *StatsCache) Set(stats *store.Stats) {
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	sc.stats = stats
+}
+
+func (s *APIServer) StartStatsWorker(interval time.Duration) {
+	s.refreshStats()
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for range ticker.C {
+			s.refreshStats()
+		}
+	}()
+}
+
+func (s *APIServer) refreshStats() {
+	stats, err := s.Store.GetStats()
+	if err != nil {
+		s.Logger.Warn("failed to refresh stats",
+			slog.String("component", "stats"),
+			slog.String("event", "stats_refresh_failed"),
+			slog.Any("error", err),
+		)
+		return
+	}
+	s.statsCache.Set(stats)
+	s.Logger.Info("stats cache refreshed",
+		slog.String("component", "stats"),
+		slog.String("event", "stats_refreshed"),
+		slog.Int("total_gifs", stats.TotalGifs),
+	)
+}
+
+func formatBytes(bytes int64) string {
+	switch {
+	case bytes >= 1<<30:
+		return fmt.Sprintf("%.2f GB", float64(bytes)/float64(1<<30))
+	case bytes >= 1<<20:
+		return fmt.Sprintf("%.2f MB", float64(bytes)/float64(1<<20))
+	case bytes >= 1<<10:
+		return fmt.Sprintf("%.2f KB", float64(bytes)/float64(1<<10))
+	default:
+		return fmt.Sprintf("%d B", bytes)
+	}
+}
+
+func (s *APIServer) statsHandler(w http.ResponseWriter, r *http.Request) error {
+	stats := s.statsCache.Get()
+	if stats == nil {
+		u.WriteError(w, http.StatusServiceUnavailable, "stats not available yet")
+		return nil
+	}
+
+	pairings := u.OrEmpty(stats.GifsByPairing)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"total_gifs":       stats.TotalGifs,
+		"total_actions":    stats.TotalActions,
+		"total_animes":     stats.TotalAnimes,
+		"total_size":       formatBytes(stats.TotalBytes),
+		"total_size_bytes": stats.TotalBytes,
+		"gifs_by_pairing":  pairings,
+	})
+}
+
+
+
+================================================
+FILE: cmd/api/handlers/gif.go
+================================================
+package handlers
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/lucialv/gifukai-api/pkg/store"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type actionCoverageItem struct {
+	Action       string               `json:"action"`
+	Total        int                  `json:"total"`
+	ByPairing    []store.PairingCount `json:"by_pairing"`
+	PairingCount *int                 `json:"pairing_count,omitempty"`
+}
+
+type aliasInfo struct {
+	Alias   string  `json:"alias"`
+	Variant *string `json:"type,omitempty"`
+}
+
+type actionInfo struct {
+	HasTypes bool        `json:"has_types"`
+	Aliases  []aliasInfo `json:"aliases,omitempty"`
+}
+
+func (h *Handler) ListActionsHandler(w http.ResponseWriter, r *http.Request) error {
+	actions, err := h.Store.GetAllActions()
+	if err != nil {
+		return err
+	}
+
+	aliases, err := h.Store.GetAllAliases()
+	if err != nil {
+		return err
+	}
+	aliasesByAction := make(map[string][]aliasInfo)
+	for _, a := range aliases {
+		aliasesByAction[a.Action] = append(aliasesByAction[a.Action], aliasInfo{Alias: a.Alias, Variant: a.Variant})
+	}
+
+	out := make(map[string]actionInfo, len(actions))
+	for _, action := range actions {
+		hasTypes, err := h.Store.ActionHasTypes(action)
+		if err != nil {
+			return err
+		}
+		out[action] = actionInfo{HasTypes: hasTypes, Aliases: aliasesByAction[action]}
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"actions": out,
+	})
+}
+
+func (h *Handler) ActionTypesHandler(w http.ResponseWriter, r *http.Request) error {
+	action := NormalizeAction(chi.URLParam(r, "action"))
+	if action == "" {
+		u.WriteError(w, http.StatusBadRequest, "action is required")
+		return nil
+	}
+
+	types, hasTypes, err := h.Store.GetActionTypes(action)
+	if err != nil {
+		return err
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"action":    action,
+		"has_types": hasTypes,
+		"types":     u.OrEmpty(types),
+	})
+}
+
+func (h *Handler) ActionVariantsAdminHandler(w http.ResponseWriter, r *http.Request) error {
+	action := NormalizeAction(chi.URLParam(r, "action"))
+	if action == "" {
+		u.WriteError(w, http.StatusBadRequest, "action is required")
+		return nil
+	}
+
+	variants, err := h.Store.ListActionVariants(action)
+	if err != nil {
+		return err
+	}
+	hasTypes, err := h.Store.ActionHasTypes(action)
+	if err != nil {
+		return err
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"action":    action,
+		"has_types": hasTypes,
+		"types":     u.OrEmpty(variants),
+	})
+}
+
+func (h *Handler) ActionCoverageHandler(w http.ResponseWriter, r *http.Request) error {
+	pairing := NormalizePairing(r.URL.Query().Get("pairing"))
+	if pairing != "" && !ValidPairings[pairing] {
+		u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid pairing: %s (valid: f, m, ff, mm, fm, mf)", pairing))
+		return nil
+	}
+
+	actions, err := h.Store.GetAllActions()
+	if err != nil {
+		return err
+	}
+	counts, err := h.Store.GetActionPairingCounts()
+	if err != nil {
+		return err
+	}
+
+	countsByAction := make(map[string]map[string]int, len(actions))
+	for _, row := range counts {
+		if _, ok := countsByAction[row.Action]; !ok {
+			countsByAction[row.Action] = make(map[string]int)
+		}
+		countsByAction[row.Action][row.Pairing] = row.Count
+	}
+
+	items := make([]actionCoverageItem, 0, len(actions))
+	for _, action := range actions {
+		byAction := countsByAction[action]
+		total := 0
+		byPairing := make([]store.PairingCount, 0, len(ValidPairings))
+		for _, p := range PairingOrder {
+			total += byAction[p]
+			byPairing = append(byPairing, store.PairingCount{Pairing: p, Count: byAction[p]})
+		}
+
+		item := actionCoverageItem{
+			Action:    action,
+			Total:     total,
+			ByPairing: byPairing,
+		}
+		if pairing != "" {
+			v := byAction[pairing]
+			item.PairingCount = &v
+		}
+
+		items = append(items, item)
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"pairing": pairing,
+		"actions": items,
+	})
+}
+
+func (h *Handler) CountGifsHandler(w http.ResponseWriter, r *http.Request) error {
+	policy, badRequest, err := ResolveActionTypePolicy(h.Store, chi.URLParam(r, "action"), r.URL.Query().Get("type"), false)
+	if err != nil {
+		return err
+	}
+	if badRequest != "" {
+		u.WriteError(w, http.StatusBadRequest, badRequest)
+		return nil
+	}
+	if policy.Action == "" {
+		u.WriteError(w, http.StatusBadRequest, "action is required")
+		return nil
+	}
+
+	count, err := h.Store.CountGifs(policy.Action, "", policy.Type)
+	if err != nil {
+		return err
+	}
+
+	byPairing, err := h.Store.CountGifsByPairing(policy.Action, policy.Type)
+	if err != nil {
+		return err
+	}
+	byPairing = u.OrEmpty(byPairing)
+
+	response := map[string]any{
+		"action":     policy.Action,
+		"count":      count,
+		"by_pairing": byPairing,
+		"has_types":  policy.HasTypes,
+	}
+	if policy.Type != "" {
+		response["type"] = policy.Type
+	}
+
+	return u.WriteJSON(w, http.StatusOK, response)
+}
+
+func (h *Handler) GetRandomGifHandler(w http.ResponseWriter, r *http.Request) error {
+	policy, badRequest, err := ResolveActionTypePolicy(h.Store, chi.URLParam(r, "action"), r.URL.Query().Get("type"), false)
+	if err != nil {
+		return err
+	}
+	if badRequest != "" {
+		u.WriteError(w, http.StatusBadRequest, badRequest)
+		return nil
+	}
+	if policy.Action == "" {
+		u.WriteError(w, http.StatusBadRequest, "action is required")
+		return nil
+	}
+
+	pairing := NormalizePairing(r.URL.Query().Get("pairing"))
+	if pairing != "" && !ValidPairings[pairing] {
+		u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid pairing: %s (valid: f, m, ff, mm, fm, mf)", pairing))
+		return nil
+	}
+
+	var nsfwFilter *bool
+	if nsfwParam := r.URL.Query().Get("nsfw"); nsfwParam != "" {
+		val := nsfwParam == "true" || nsfwParam == "1"
+		nsfwFilter = &val
+	} else {
+		val := false
+		nsfwFilter = &val
+	}
+
+	var result *store.Gif
+	if pairing == "" {
+		result, err = h.Store.GetRandomGifAnyPairing(policy.Action, policy.Type, nsfwFilter)
+	} else {
+		result, err = h.Store.GetRandomGif(policy.Action, pairing, policy.Type, nsfwFilter)
+	}
+	if err != nil {
+		return err
+	}
+	if result == nil {
+		msg := fmt.Sprintf("no GIFs found for action: %s", policy.Action)
+		if pairing != "" {
+			msg = fmt.Sprintf("no GIFs found for action: %s, pairing: %s", policy.Action, pairing)
+		}
+		if policy.Type != "" {
+			msg = fmt.Sprintf("%s, type: %s", msg, policy.Type)
+		}
+		u.WriteError(w, http.StatusNotFound, msg)
+		return nil
+	}
+
+	resp := h.buildGifResponse(result)
+	HideVariantIfUntyped(&resp, policy.HasTypes)
+	return u.WriteJSON(w, http.StatusOK, resp)
+}
+
+
+
+================================================
+FILE: cmd/api/handlers/handler.go
+================================================
+package handlers
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/lucialv/gifukai-api/pkg/storage"
+	"github.com/lucialv/gifukai-api/pkg/store"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+
+	"github.com/go-chi/chi/v5"
+)
+
+type contextKey string
+
+const userIDKey contextKey = "userID"
+
+type Handler struct {
+	Store      store.GifStore
+	CDNBaseURL string
+	R2Storage  *storage.R2Storage
+}
+
+var ValidPairings = map[string]bool{
+	"f":  true,
+	"m":  true,
+	"ff": true,
+	"mm": true,
+	"fm": true,
+	"mf": true,
+}
+
+type GifResponse struct {
+	Action      string  `json:"action"`
+	Variant     *string `json:"type,omitempty"`
+	Pairing     string  `json:"pairing"`
+	AnimeName   *string `json:"anime,omitempty"`
+	URL         string  `json:"url"`
+	Filename    string  `json:"filename"`
+	ContentType string  `json:"content_type"`
+	SizeBytes   int64   `json:"size_bytes"`
+}
+
+var PairingOrder = []string{"f", "m", "ff", "mm", "fm", "mf"}
+
+func IsDirectionalPairing(pairing string) bool {
+	return pairing == "mf" || pairing == "fm"
+}
+
+var typePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+func GetUserID(r *http.Request) int64 {
+	return r.Context().Value(userIDKey).(int64)
+}
+
+func SetUserID(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, userIDKey, id)
+}
+
+func ParsePagination(r *http.Request, defaultLimit, maxLimit int) (limit, offset int) {
+	limit = defaultLimit
+	offset = 0
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if v, err := strconv.Atoi(l); err == nil && v > 0 && v <= maxLimit {
+			limit = v
+		}
+	}
+	if o := r.URL.Query().Get("offset"); o != "" {
+		if v, err := strconv.Atoi(o); err == nil && v >= 0 {
+			offset = v
+		}
+	}
+	return
+}
+
+func ParseIDParam(w http.ResponseWriter, r *http.Request, param, label string) (int64, bool) {
+	idStr := chi.URLParam(r, param)
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid "+label)
+		return 0, false
+	}
+	return id, true
+}
+
+// BuildGifResponse is exported so admin.go can use it too :3
+func BuildGifResponse(g *store.Gif, cdnBase string) GifResponse {
+	return GifResponse{
+		Action:      g.Action,
+		Variant:     g.Variant,
+		Pairing:     g.Pairing,
+		AnimeName:   g.AnimeName,
+		URL:         fmt.Sprintf("%s/%s", cdnBase, g.R2Key),
+		Filename:    filepath.Base(g.R2Key),
+		ContentType: g.ContentType,
+		SizeBytes:   g.SizeBytes,
+	}
+}
+
+func NormalizeGifType(raw string) (string, error) {
+	t := strings.ToLower(strings.TrimSpace(raw))
+	if t == "" {
+		return "", nil
+	}
+	if !typePattern.MatchString(t) {
+		return "", fmt.Errorf("invalid type: %s (use 1-32 chars: a-z, 0-9, _, -)", raw)
+	}
+	return t, nil
+}
+
+func NormalizeAction(raw string) string {
+	return strings.ToLower(strings.TrimSpace(raw))
+}
+
+func NormalizePairing(raw string) string {
+	return strings.ToLower(strings.TrimSpace(raw))
+}
+
+type ActionTypePolicy struct {
+	Action   string
+	Type     string
+	HasTypes bool
+}
+
+func ResolveActionTypePolicy(gifStore store.GifStore, rawAction, rawType string, requireActionForType bool) (ActionTypePolicy, string, error) {
+	action := NormalizeAction(rawAction)
+
+	// resolve aliases (e.g. peck -> kiss, locked to cheek) :3
+	alias, err := gifStore.ResolveAlias(action)
+	if err != nil {
+		return ActionTypePolicy{Action: action}, "", err
+	}
+	if alias != nil {
+		action = alias.Action
+		if alias.Variant != nil {
+			rawType = *alias.Variant
+		}
+	}
+
+	policy := ActionTypePolicy{Action: action}
+
+	gifType, err := NormalizeGifType(rawType)
+	if err != nil {
+		return policy, err.Error(), nil
+	}
+	policy.Type = gifType
+
+	if policy.Action != "" {
+		hasTypes, err := gifStore.ActionHasTypes(policy.Action)
+		if err != nil {
+			return policy, "", err
+		}
+		policy.HasTypes = hasTypes
+	}
+
+	if policy.Type == "" {
+		return policy, "", nil
+	}
+
+	if policy.Action == "" {
+		if requireActionForType {
+			return policy, "action is required when using type filter", nil
+		}
+		return policy, "", nil
+	}
+
+	if !policy.HasTypes {
+		return policy, fmt.Sprintf("action %s does not support type filtering", policy.Action), nil
+	}
+
+	return policy, "", nil
+}
+
+func RequireTypeForTypedAction(policy ActionTypePolicy) string {
+	if policy.Action == "" || policy.Type != "" {
+		return ""
+	}
+	return RequireVariantForTypedAction(policy.Action, policy.HasTypes, nil)
+}
+
+// write-path twin for handlers that already hold a normalized *string variant :3
+func RequireVariantForTypedAction(action string, hasTypes bool, variant *string) string {
+	if hasTypes && variant == nil {
+		return fmt.Sprintf("type is required for action: %s", action)
+	}
+	return ""
+}
+
+func HideVariantIfUntyped(resp *GifResponse, hasTypes bool) {
+	if !hasTypes {
+		resp.Variant = nil
+	}
+}
+
+func HideVariantsForUntypedActions(gifStore store.GifStore, gifs []store.Gif) error {
+	actionHasTypes := make(map[string]bool)
+	for i := range gifs {
+		action := NormalizeAction(gifs[i].Action)
+		hasTypes, ok := actionHasTypes[action]
+		if !ok {
+			var err error
+			hasTypes, err = gifStore.ActionHasTypes(action)
+			if err != nil {
+				return err
+			}
+			actionHasTypes[action] = hasTypes
+		}
+		if !hasTypes {
+			gifs[i].Variant = nil
+		}
+	}
+	return nil
+}
+
+func (h *Handler) buildGifResponse(g *store.Gif) GifResponse {
+	return BuildGifResponse(g, h.CDNBaseURL)
+}
+
+
+
+================================================
+FILE: cmd/api/handlers/healthz.go
+================================================
+package handlers
+
+import (
+	"net/http"
+
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+func (h *Handler) HealthzHandler(w http.ResponseWriter, r *http.Request) error {
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+
+================================================
+FILE: cmd/api/handlers/leaderboard.go
+================================================
+package handlers
+
+import (
+	"net/http"
+
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+func (h *Handler) LeaderboardHandler(w http.ResponseWriter, r *http.Request) error {
+	entries, err := h.Store.GetLeaderboard(50)
+	if err != nil {
+		return err
+	}
+	entries = u.OrEmpty(entries)
+	return u.WriteJSON(w, http.StatusOK, map[string]any{"leaderboard": entries})
+}
+
+
+================================================
+FILE: cmd/api/handlers/profile.go
+================================================
+package handlers
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+type updateProfileRequest struct {
+	DisplayName string `json:"display_name"`
+}
+
+const maxDisplayNameLen = 25
+
+func (h *Handler) UpdateProfileHandler(w http.ResponseWriter, r *http.Request) error {
+	userID := GetUserID(r)
+
+	var req updateProfileRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid request body")
+		return nil
+	}
+
+	name := strings.TrimSpace(req.DisplayName)
+	if name == "" {
+		u.WriteError(w, http.StatusBadRequest, "display name is required")
+		return nil
+	}
+	if len(name) > maxDisplayNameLen {
+		u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("display name must be %d characters or less", maxDisplayNameLen))
+		return nil
+	}
+
+	if err := h.Store.UpdateUserDisplayName(userID, name); err != nil {
+		return err
+	}
+
+	user, err := h.Store.GetUserByID(userID)
+	if err != nil {
+		return err
+	}
+
+	return u.WriteJSON(w, http.StatusOK, user)
+}
+
+
+================================================
+FILE: cmd/api/handlers/reports.go
+================================================
+package handlers
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	"github.com/lucialv/gifukai-api/pkg/store"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+const maxReportDetailsLen = 500
+
+var validReasons = map[string]bool{
+	"Low quality gif":                  true,
+	"Bugged pixels":                    true,
+	"Text in the gif that is annoying": true,
+	"Other":                            true,
+}
+
+func (h *Handler) CreateReportHandler(w http.ResponseWriter, r *http.Request) error {
+	userID := GetUserID(r)
+
+	var body struct {
+		GifID   int64   `json:"gif_id"`
+		Reason  string  `json:"reason"`
+		Details *string `json:"details,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	if body.GifID == 0 {
+		u.WriteError(w, http.StatusBadRequest, "gif_id is required")
+		return nil
+	}
+	if !validReasons[body.Reason] {
+		u.WriteError(w, http.StatusBadRequest, "invalid reason")
+		return nil
+	}
+	if body.Reason == "Other" {
+		if body.Details == nil || *body.Details == "" {
+			u.WriteError(w, http.StatusBadRequest, "details are required when reason is 'Other'")
+			return nil
+		}
+		if len(*body.Details) > maxReportDetailsLen {
+			u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("details must be %d characters or less", maxReportDetailsLen))
+			return nil
+		}
+	}
+
+	gif, err := h.Store.GetGifByID(body.GifID)
+	if err != nil {
+		return err
+	}
+	if gif == nil {
+		u.WriteError(w, http.StatusNotFound, "gif not found")
+		return nil
+	}
+
+	already, err := h.Store.HasUserReportedGif(userID, body.GifID)
+	if err != nil {
+		return err
+	}
+	if already {
+		u.WriteError(w, http.StatusConflict, "you have already reported this gif")
+		return nil
+	}
+
+	report := &store.Report{
+		GifID:   &body.GifID,
+		UserID:  userID,
+		Reason:  body.Reason,
+		Details: body.Details,
+		Status:  "pending",
+	}
+	if err := h.Store.CreateReport(report); err != nil {
+		return fmt.Errorf("failed to create report: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("report created",
+		slog.String("component", "report"),
+		slog.String("event", "report_created"),
+		slog.Int64("gif_id", body.GifID),
+		slog.Int64("user_id", userID),
+		slog.String("reason", body.Reason),
+	)
+
+	return u.WriteJSON(w, http.StatusCreated, report)
+}
+
+func (h *Handler) ListReportsHandler(w http.ResponseWriter, r *http.Request) error {
+	status := r.URL.Query().Get("status")
+	limit, offset := ParsePagination(r, 50, 200)
+
+	reports, total, err := h.Store.ListReports(status, limit, offset)
+	if err != nil {
+		return err
+	}
+
+	for i := range reports {
+		if reports[i].GifURL != nil {
+			url := fmt.Sprintf("%s/%s", h.CDNBaseURL, *reports[i].GifURL)
+			reports[i].GifURL = &url
+		}
+	}
+	reports = u.OrEmpty(reports)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"reports": reports,
+		"total":   total,
+	})
+}
+
+func (h *Handler) UpdateReportHandler(w http.ResponseWriter, r *http.Request) error {
+	id, ok := ParseIDParam(w, r, "reportId", "report ID")
+	if !ok {
+		return nil
+	}
+
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	if body.Status != "resolved" && body.Status != "rejected" {
+		u.WriteError(w, http.StatusBadRequest, "status must be 'resolved' or 'rejected'")
+		return nil
+	}
+
+	if err := h.Store.UpdateReportStatus(id, body.Status); err != nil {
+		return fmt.Errorf("failed to update report: %w", err)
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+
+
+================================================
+FILE: cmd/api/handlers/suggestions.go
+================================================
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/gofrs/uuid"
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	"github.com/lucialv/gifukai-api/pkg/store"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+// cleanupR2 deletes an orphaned R2 object and logs if the cleanup itself fails :3
+func (h *Handler) cleanupR2(ctx context.Context, key string) {
+	if err := h.R2Storage.DeleteFile(key); err != nil {
+		logging.FromContext(ctx).Warn("r2 cleanup failed",
+			slog.String("component", "r2"),
+			slog.String("event", "r2_cleanup_failed"),
+			slog.String("key", key),
+			slog.Any("error", err),
+		)
+	}
+}
+
+const maxSuggestionsPerDay = 15
+const maxSuggestionSize = 10 << 20 // 10 MB
+
+func (h *Handler) CreateSuggestionHandler(w http.ResponseWriter, r *http.Request) error {
+	userID := GetUserID(r)
+
+	todayCount, err := h.Store.CountUserSuggestionsToday(userID)
+	if err != nil {
+		return err
+	}
+	if todayCount >= maxSuggestionsPerDay {
+		u.WriteError(w, http.StatusTooManyRequests, fmt.Sprintf("daily limit reached (%d/%d)", todayCount, maxSuggestionsPerDay))
+		return nil
+	}
+
+	if err := r.ParseMultipartForm(maxSuggestionSize); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "file too large or invalid form (max 10MB)")
+		return nil
+	}
+
+	policy, badRequest, err := ResolveActionTypePolicy(h.Store, r.FormValue("action"), r.FormValue("type"), false)
+	if err != nil {
+		return err
+	}
+	if badRequest != "" {
+		u.WriteError(w, http.StatusBadRequest, badRequest)
+		return nil
+	}
+
+	if policy.Action == "" {
+		u.WriteError(w, http.StatusBadRequest, "action is required")
+		return nil
+	}
+	if msg := RequireTypeForTypedAction(policy); msg != "" {
+		u.WriteError(w, http.StatusBadRequest, msg)
+		return nil
+	}
+	pairing := NormalizePairing(r.FormValue("pairing"))
+	if !ValidPairings[pairing] {
+		u.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid pairing: %s", pairing))
+		return nil
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		u.WriteError(w, http.StatusBadRequest, "file is required")
+		return nil
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(file)
+	if err != nil {
+		return fmt.Errorf("failed to read file: %w", err)
+	}
+	if int64(len(data)) > maxSuggestionSize {
+		u.WriteError(w, http.StatusBadRequest, "file exceeds 10MB limit")
+		return nil
+	}
+
+	contentType := header.Header.Get("Content-Type")
+	if contentType == "" {
+		contentType = http.DetectContentType(data)
+	}
+	if contentType != "image/gif" {
+		u.WriteError(w, http.StatusBadRequest, "only GIF files are accepted")
+		return nil
+	}
+
+	id, err := uuid.NewV4()
+	if err != nil {
+		return fmt.Errorf("failed to generate UUID: %w", err)
+	}
+	ext := strings.ToLower(path.Ext(header.Filename))
+	if ext == "" {
+		ext = ".gif"
+	}
+	fileKey := fmt.Sprintf("suggestions/%s%s", id.String(), ext)
+
+	if err := h.R2Storage.UploadFile(fileKey, data, contentType); err != nil {
+		return fmt.Errorf("failed to upload to R2: %w", err)
+	}
+
+	anime := strings.TrimSpace(r.FormValue("anime"))
+	if anime == "" {
+		h.cleanupR2(r.Context(), fileKey)
+		u.WriteError(w, http.StatusBadRequest, "anime name is required")
+		return nil
+	}
+
+	suggestion := &store.Suggestion{
+		UserID:      userID,
+		FileKey:     fileKey,
+		ContentType: contentType,
+		SizeBytes:   int64(len(data)),
+		Action:      policy.Action,
+		Pairing:     pairing,
+		Status:      "pending",
+		Anime:       &anime,
+	}
+	if policy.Type != "" {
+		suggestion.Variant = &policy.Type
+	}
+	if tags := r.FormValue("tags"); tags != "" {
+		suggestion.Tags = &tags
+	}
+
+	if err := h.Store.CreateSuggestion(suggestion); err != nil {
+		h.cleanupR2(r.Context(), fileKey)
+		return fmt.Errorf("failed to create suggestion: %w", err)
+	}
+
+	logging.FromContext(r.Context()).Info("suggestion created",
+		slog.String("component", "suggestion"),
+		slog.String("event", "suggestion_created"),
+		slog.Int64("suggestion_id", suggestion.ID),
+		slog.Int64("user_id", userID),
+		slog.String("action", policy.Action),
+		slog.String("pairing", pairing),
+	)
+
+	return u.WriteJSON(w, http.StatusCreated, suggestion)
+}
+
+type suggestionItem struct {
+	store.Suggestion
+	URL string `json:"url"`
+}
+
+func (h *Handler) buildSuggestionItems(suggestions []store.Suggestion) []suggestionItem {
+	items := make([]suggestionItem, 0, len(suggestions))
+	for _, sg := range suggestions {
+		items = append(items, suggestionItem{
+			Suggestion: sg,
+			URL:        fmt.Sprintf("%s/%s", h.CDNBaseURL, sg.FileKey),
+		})
+	}
+	return items
+}
+
+func (h *Handler) ListUserSuggestionsHandler(w http.ResponseWriter, r *http.Request) error {
+	userID := GetUserID(r)
+	limit, offset := ParsePagination(r, 50, 200)
+
+	suggestions, err := h.Store.ListUserSuggestions(userID, limit, offset)
+	if err != nil {
+		return err
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{"suggestions": h.buildSuggestionItems(suggestions)})
+}
+
+func (h *Handler) ListSuggestionsHandler(w http.ResponseWriter, r *http.Request) error {
+	status := r.URL.Query().Get("status")
+	limit, offset := ParsePagination(r, 50, 200)
+
+	suggestions, total, err := h.Store.ListSuggestions(status, limit, offset)
+	if err != nil {
+		return err
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"suggestions": h.buildSuggestionItems(suggestions),
+		"total":       total,
+	})
+}
+
+func (h *Handler) ApproveSuggestionHandler(w http.ResponseWriter, r *http.Request) error {
+	id, ok := ParseIDParam(w, r, "suggestionId", "suggestion ID")
+	if !ok {
+		return nil
+	}
+
+	suggestion, err := h.Store.GetSuggestionByID(id)
+	if err != nil {
+		return err
+	}
+	if suggestion == nil {
+		u.WriteError(w, http.StatusNotFound, "suggestion not found")
+		return nil
+	}
+	if suggestion.Status != "pending" {
+		u.WriteError(w, http.StatusBadRequest, "suggestion is not pending")
+		return nil
+	}
+
+	action := NormalizeAction(suggestion.Action)
+	hasTypes, err := h.Store.ActionHasTypes(action)
+	if err != nil {
+		return err
+	}
+	var normalizedVariant *string
+	if suggestion.Variant != nil {
+		t, err := NormalizeGifType(*suggestion.Variant)
+		if err != nil {
+			u.WriteError(w, http.StatusBadRequest, err.Error())
+			return nil
+		}
+		if t != "" {
+			normalizedVariant = &t
+		}
+	}
+	if msg := RequireVariantForTypedAction(action, hasTypes, normalizedVariant); msg != "" {
+		u.WriteError(w, http.StatusBadRequest, msg)
+		return nil
+	}
+
+	// Optional body: admin can override the anime_id
+	var body struct {
+		AnimeID *int64 `json:"anime_id"`
+	}
+	json.NewDecoder(r.Body).Decode(&body) //nolint:errcheck
+
+	data, err := h.R2Storage.DownloadFile(suggestion.FileKey)
+	if err != nil {
+		return fmt.Errorf("failed to download suggestion file: %w", err)
+	}
+
+	newID, err := uuid.NewV4()
+	if err != nil {
+		return fmt.Errorf("failed to generate UUID: %w", err)
+	}
+	ext := strings.ToLower(filepath.Ext(suggestion.FileKey))
+	if ext == "" {
+		ext = ".gif"
+	}
+	r2Key := fmt.Sprintf("%s/%s%s", action, newID.String(), ext)
+
+	if err := h.R2Storage.UploadFile(r2Key, data, suggestion.ContentType); err != nil {
+		return fmt.Errorf("failed to upload to production: %w", err)
+	}
+
+	gif := &store.Gif{
+		Action:      action,
+		Variant:     normalizedVariant,
+		Pairing:     suggestion.Pairing,
+		R2Key:       r2Key,
+		ContentType: suggestion.ContentType,
+		SizeBytes:   suggestion.SizeBytes,
+		CreatedAt:   time.Now().UTC(),
+	}
+
+	if body.AnimeID != nil {
+		gif.AnimeID = body.AnimeID
+	} else if suggestion.Anime != nil && *suggestion.Anime != "" {
+		animes, _ := h.Store.GetAllAnimes()
+		var animeID *int64
+		for _, a := range animes {
+			if strings.EqualFold(a.Name, *suggestion.Anime) {
+				animeID = &a.ID
+				break
+			}
+		}
+		if animeID == nil {
+			anime := &store.Anime{Name: *suggestion.Anime}
+			if err := h.Store.CreateAnime(anime); err == nil {
+				animeID = &anime.ID
+			}
+		}
+		gif.AnimeID = animeID
+	}
+	if suggestion.Tags != nil {
+		gif.Tags = suggestion.Tags
+	}
+
+	if err := h.Store.CreateGif(gif); err != nil {
+		h.cleanupR2(r.Context(), r2Key)
+		return fmt.Errorf("failed to create gif record: %w", err)
+	}
+
+	if err := h.Store.UpdateSuggestionApproved(id, r2Key); err != nil {
+		return fmt.Errorf("failed to update suggestion status: %w", err)
+	}
+	h.cleanupR2(r.Context(), suggestion.FileKey)
+	resp := h.buildGifResponse(gif)
+	HideVariantIfUntyped(&resp, hasTypes)
+
+	logging.FromContext(r.Context()).Info("suggestion approved",
+		slog.String("component", "suggestion"),
+		slog.String("event", "suggestion_approved"),
+		slog.Int64("suggestion_id", id),
+		slog.Int64("gif_id", gif.ID),
+		slog.String("action", action),
+	)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"status": "approved",
+		"gif":    resp,
+	})
+}
+
+func (h *Handler) RejectSuggestionHandler(w http.ResponseWriter, r *http.Request) error {
+	id, ok := ParseIDParam(w, r, "suggestionId", "suggestion ID")
+	if !ok {
+		return nil
+	}
+
+	suggestion, err := h.Store.GetSuggestionByID(id)
+	if err != nil {
+		return err
+	}
+	if suggestion == nil {
+		u.WriteError(w, http.StatusNotFound, "suggestion not found")
+		return nil
+	}
+	if suggestion.Status != "pending" {
+		u.WriteError(w, http.StatusBadRequest, "suggestion is not pending")
+		return nil
+	}
+
+	if err := h.Store.UpdateSuggestionStatus(id, "rejected"); err != nil {
+		return fmt.Errorf("failed to update suggestion status: %w", err)
+	}
+	h.cleanupR2(r.Context(), suggestion.FileKey)
+
+	logging.FromContext(r.Context()).Info("suggestion rejected",
+		slog.String("component", "suggestion"),
+		slog.String("event", "suggestion_rejected"),
+		slog.Int64("suggestion_id", id),
+	)
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"status": "rejected"})
+}
+
+func (h *Handler) UserSuggestionsLimitHandler(w http.ResponseWriter, r *http.Request) error {
+	userID := GetUserID(r)
+
+	count, err := h.Store.CountUserSuggestionsToday(userID)
+	if err != nil {
+		return err
+	}
+
+	return u.WriteJSON(w, http.StatusOK, map[string]any{
+		"used":      count,
+		"remaining": maxSuggestionsPerDay - count,
+		"limit":     maxSuggestionsPerDay,
+	})
+}
+
+
+
+================================================
+FILE: cmd/api/middlewares/auth.go
+================================================
+package middlewares
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/lucialv/gifukai-api/cmd/api/handlers"
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+)
+
+const (
+	adminSessionDuration = 24 * time.Hour
+	userSessionDuration  = 30 * 24 * time.Hour
+)
+
+type adminSession struct{ ExpiresAt time.Time }
+
+type userSession struct {
+	UserID    int64
+	ExpiresAt time.Time
+}
+
+type Auth struct {
+	adminKey   string
+	adminUser  string
+	adminPass  string
+	libraryKey string
+
+	libraryWarnOnce sync.Once
+
+	sessions     sync.Map // admin token -> adminSession
+	userSessions sync.Map // user token  -> userSession
+}
+
+func NewAuth(adminKey, adminUser, adminPass, libraryKey string) *Auth {
+	return &Auth{adminKey: adminKey, adminUser: adminUser, adminPass: adminPass, libraryKey: libraryKey}
+}
+
+func (a *Auth) AdminKey(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.adminKey == "" {
+			u.WriteError(w, http.StatusForbidden, "admin endpoints disabled")
+			return
+		}
+
+		auth := r.Header.Get("Authorization")
+		if auth == "" {
+			u.WriteError(w, http.StatusUnauthorized, "missing Authorization header")
+			return
+		}
+
+		token := strings.TrimPrefix(auth, "Bearer ")
+		if token == a.adminKey {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		if val, ok := a.sessions.Load(token); ok {
+			sess := val.(adminSession)
+			if time.Now().Before(sess.ExpiresAt) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			a.sessions.Delete(token)
+		}
+
+		logging.FromContext(r.Context()).Warn("admin auth failed",
+			slog.String("component", "auth"),
+			slog.String("event", "admin_key_failed"),
+		)
+		u.WriteError(w, http.StatusUnauthorized, "invalid or expired token")
+	})
+}
+
+func (a *Auth) LibraryKey(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.libraryKey == "" {
+			a.libraryWarnOnce.Do(func() {
+				logging.FromContext(r.Context()).Warn("LIBRARY_KEY unset — library endpoints are public",
+					slog.String("component", "auth"),
+					slog.String("event", "library_key_unset"),
+				)
+			})
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		key := r.Header.Get("X-Library-Key")
+		if subtle.ConstantTimeCompare([]byte(key), []byte(a.libraryKey)) == 1 {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		logging.FromContext(r.Context()).Warn("library auth failed",
+			slog.String("component", "auth"),
+			slog.String("event", "library_key_failed"),
+		)
+		u.WriteError(w, http.StatusUnauthorized, "invalid or missing library key")
+	})
+}
+
+func (a *Auth) Login(w http.ResponseWriter, r *http.Request) error {
+	if a.adminUser == "" || a.adminPass == "" {
+		u.WriteError(w, http.StatusForbidden, "admin login disabled")
+		return nil
+	}
+
+	var body struct {
+		User string `json:"user"`
+		Pass string `json:"pass"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		u.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+		return nil
+	}
+
+	if body.User != a.adminUser || body.Pass != a.adminPass {
+		logging.FromContext(r.Context()).Warn("admin login failed",
+			slog.String("component", "auth"),
+			slog.String("event", "admin_login_failed"),
+			slog.String("username", body.User),
+		)
+		u.WriteError(w, http.StatusUnauthorized, "invalid credentials")
+		return nil
+	}
+
+	token, err := randomToken()
+	if err != nil {
+		return err
+	}
+	a.sessions.Store(token, adminSession{ExpiresAt: time.Now().Add(adminSessionDuration)})
+
+	return u.WriteJSON(w, http.StatusOK, map[string]string{"token": token})
+}
+
+func (a *Auth) UserAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth := r.Header.Get("Authorization")
+		if auth == "" {
+			u.WriteError(w, http.StatusUnauthorized, "authentication required")
+			return
+		}
+
+		token := strings.TrimPrefix(auth, "Bearer ")
+		val, ok := a.userSessions.Load(token)
+		if !ok {
+			logging.FromContext(r.Context()).Warn("user auth failed",
+				slog.String("component", "auth"),
+				slog.String("event", "user_auth_failed"),
+				slog.String("reason", "invalid_token"),
+			)
+			u.WriteError(w, http.StatusUnauthorized, "invalid or expired token")
+			return
+		}
+
+		sess := val.(userSession)
+		if time.Now().After(sess.ExpiresAt) {
+			a.userSessions.Delete(token)
+			logging.FromContext(r.Context()).Warn("user auth failed",
+				slog.String("component", "auth"),
+				slog.String("event", "user_auth_failed"),
+				slog.String("reason", "expired"),
+				slog.Int64("user_id", sess.UserID),
+			)
+			u.WriteError(w, http.StatusUnauthorized, "token expired")
+			return
+		}
+
+		ctx := handlers.SetUserID(r.Context(), sess.UserID)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (a *Auth) GenerateUserToken(userID int64) (string, error) {
+	token, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	a.userSessions.Store(token, userSession{UserID: userID, ExpiresAt: time.Now().Add(userSessionDuration)})
+	return token, nil
+}
+
+func (a *Auth) ResolveUser(token string) (int64, bool) {
+	val, ok := a.userSessions.Load(token)
+	if !ok {
+		return 0, false
+	}
+	sess := val.(userSession)
+	if time.Now().After(sess.ExpiresAt) {
+		a.userSessions.Delete(token)
+		return 0, false
+	}
+	return sess.UserID, true
+}
+
+func (a *Auth) DeleteUserSession(token string) {
+	a.userSessions.Delete(token)
+}
+
+func randomToken() (string, error) {
+	return u.RandomHex(32)
+}
+
+
+
+================================================
+FILE: cmd/api/middlewares/deprecation.go
+================================================
+package middlewares
+
+import (
+	"fmt"
+	"net/http"
+	"time"
+)
+
+func Deprecated(successorPrefix string, sunset time.Time) func(http.Handler) http.Handler {
+	sunsetHeader := sunset.UTC().Format(http.TimeFormat)
+	warning := fmt.Sprintf(`299 - "unversioned routes are deprecated, use %s"`, successorPrefix)
+
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("Deprecation", "true")
+			h.Set("Sunset", sunsetHeader)
+			h.Set("Link", fmt.Sprintf(`<%s://%s%s%s>; rel="successor-version"`,
+				requestScheme(r), r.Host, successorPrefix, r.URL.Path))
+			h.Set("Warning", warning)
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func requestScheme(r *http.Request) string {
+	if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
+		return proto
+	}
+	if r.TLS != nil {
+		return "https"
+	}
+	return "http"
+}
+
+
+
+================================================
+FILE: cmd/api/middlewares/logging.go
+================================================
+package middlewares
+
+import (
+	"log/slog"
+	"net"
+	"net/http"
+	"runtime/debug"
+	"time"
+
+	"github.com/lucialv/gifukai-api/pkg/logging"
+	u "github.com/lucialv/gifukai-api/pkg/utils"
+
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+var sensitiveQueryKeys = []string{"code", "state", "token", "access_token"}
+
+func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			reqID := middleware.GetReqID(r.Context())
+			ip := clientIP(r)
+
+			reqLog := logger.With(
+				slog.String("component", "http"),
+				slog.String("request_id", reqID),
+				slog.String("ip", ip),
+			)
+			ctx := logging.WithLogger(r.Context(), reqLog)
+
+			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			next.ServeHTTP(ww, r.WithContext(ctx))
+
+			attrs := []slog.Attr{
+				slog.String("event", "http_request"),
+				slog.String("method", r.Method),
+				slog.String("path", r.URL.Path),
+				slog.Int("status", ww.Status()),
+				slog.Int("bytes", ww.BytesWritten()),
+				slog.Int64("duration_ms", time.Since(start).Milliseconds()),
+				slog.String("user_agent", r.UserAgent()),
+			}
+			if values := r.URL.Query(); len(values) > 0 {
+				for _, k := range sensitiveQueryKeys {
+					if values.Has(k) {
+						values.Set(k, "REDACTED")
+					}
+				}
+				attrs = append(attrs, slog.String("query", values.Encode()))
+				if p := values.Get("pairing"); p != "" {
+					attrs = append(attrs, slog.String("pairing", p))
+				}
+			}
+			reqLog.LogAttrs(r.Context(), levelForStatus(ww.Status()), "request", attrs...)
+		})
+	}
+}
+
+func levelForStatus(status int) slog.Level {
+	switch {
+	case status >= 500:
+		return slog.LevelError
+	case status >= 400:
+		return slog.LevelWarn
+	default:
+		return slog.LevelInfo
+	}
+}
+
+func Recover(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil && rec != http.ErrAbortHandler {
+				logging.FromContext(r.Context()).Error("panic recovered",
+					slog.String("event", "panic"),
+					slog.Any("panic", rec),
+					slog.String("stack", string(debug.Stack())),
+				)
+				u.WriteError(w, http.StatusInternalServerError, "internal server error")
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func clientIP(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+
+
+================================================
+FILE: deploy/Caddyfile
+================================================
+api.gifukai.com {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+	encode zstd gzip
+	reverse_proxy api:8001 {
+		lb_try_duration 5s
+		lb_try_interval 250ms
+	}
+}
+
+
+
+================================================
+FILE: deploy/docker-compose.yml
+================================================
+services:
+  api:
+    image: ghcr.io/lucialv/gifukai-api:latest
+    restart: unless-stopped
+    env_file: /opt/gifukai-api/.env
+    expose:
+      - "8001"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "443:443"
+    volumes:
+      - /opt/gifukai-api/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /opt/gifukai-api/certs:/etc/caddy/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+
+
+================================================
+FILE: .github/workflows/ci.yml
+================================================
+name: ci
+on:
+  push:
+    branches: ["**"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test ./...
+      - uses: docker/setup-buildx-action@v4
+      - if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ github.ref == 'refs/heads/main' }}
+          build-args: SERVICE_VERSION=${{ github.sha }}
+          tags: |
+            ghcr.io/lucialv/gifukai-api:latest
+            ghcr.io/lucialv/gifukai-api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://api.gifukai.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DROPLET_HOST }}
+          username: ${{ secrets.DROPLET_USER }}
+          key: ${{ secrets.DROPLET_SSH_KEY }}
+          source: "deploy/docker-compose.yml,deploy/Caddyfile"
+          target: "/opt/gifukai-api"
+          strip_components: 1
+      - uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DROPLET_HOST }}
+          username: ${{ secrets.DROPLET_USER }}
+          key: ${{ secrets.DROPLET_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /opt/gifukai-api
+            docker compose pull
+            docker compose up -d --remove-orphans
+            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || docker compose restart caddy
+            docker image prune -f
+
+

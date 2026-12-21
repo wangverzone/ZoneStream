@@ -25,6 +25,13 @@ function buildMediaNotificationLink(mediaKey: string): string {
 
 const VIP_TOKEN_REGEX = /\[vip:[a-z0-9_-]+\]/i;
 
+function isFreeAnimeGifSticker(raw: string): boolean {
+  const val = String(raw || '').trim();
+  if (!val) return false;
+  const cleaned = val.startsWith('gif:') ? val.slice(4).trim() : val;
+  return /^https:\/\/[^\s"'<>]+$/i.test(cleaned);
+}
+
 const memoryComments: Array<any> = [];
 let globalSamplePurged = false;
 
@@ -84,7 +91,7 @@ router.get('/', async (req, res) => {
       if (uids.length > 0) {
         const users = await UserModel.find({ uid: { $in: uids } })
           .select(
-            'uid name photoUrl bannerUrl role isPremium isVerified activeBadge activeBorder activeTitle activeNameColor profileTheme statusEmoji countryCode level'
+            'uid name photoUrl bannerUrl role isPremium isVerified activeBadge activeBorder activeTitle activeNameColor activeProfileEffect activeNameplate profileTheme statusEmoji countryCode level'
           )
           .lean();
         const userMap = new Map(users.map((u: any) => [u.uid, u]));
@@ -116,6 +123,8 @@ router.get('/', async (req, res) => {
               authorBorder: live.activeBorder || c.authorBorder,
               authorTitle: live.activeTitle || c.authorTitle || '',
               authorNameColor: live.activeNameColor || c.authorNameColor || '',
+              authorProfileEffect: live.activeProfileEffect || c.authorProfileEffect || '',
+              authorNameplate: live.activeNameplate || c.authorNameplate || '',
               authorTheme: live.profileTheme || c.authorTheme || 'default',
               authorStatusEmoji: live.statusEmoji || c.authorStatusEmoji || '',
               authorCountry: (live.countryCode || c.authorCountry || 'ID').toUpperCase(),
@@ -152,6 +161,8 @@ router.get('/', async (req, res) => {
       authorBorder: c.authorBorder || 'classic',
       authorTitle: c.authorTitle || '',
       authorNameColor: c.authorNameColor || '',
+      authorProfileEffect: c.authorProfileEffect || '',
+      authorNameplate: c.authorNameplate || '',
       authorTheme: c.authorTheme || 'default',
       authorStatusEmoji: c.authorStatusEmoji || '',
       authorCountry: (c.authorCountry || 'ID').toUpperCase(),
@@ -182,7 +193,9 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
     const { mediaKey, mediaTitle, episodeTitle, parentId, text, sticker } = req.body || {};
     const cleanMediaKey = String(mediaKey || '').trim();
     const cleanText = String(text || '').trim().slice(0, 800);
-    const cleanSticker = String(sticker || '').trim().slice(0, 40);
+    const rawSticker = String(sticker || '').trim();
+    const isFreeGif = isFreeAnimeGifSticker(rawSticker);
+    const cleanSticker = isFreeGif ? rawSticker.slice(0, 500) : rawSticker.slice(0, 40);
 
     if (!cleanMediaKey) {
       return res.status(400).json({ error: 'Target mediaKey tidak valid' });
@@ -192,7 +205,7 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
     }
 
     const hasVipPrivilege = Boolean(user.isPremium || user.isVerified || user.role === 'founder');
-    const usesVipToken = VIP_TOKEN_REGEX.test(cleanText) || Boolean(cleanSticker);
+    const usesVipToken = VIP_TOKEN_REGEX.test(cleanText) || (Boolean(cleanSticker) && !isFreeGif);
 
     if (usesVipToken && !hasVipPrivilege) {
       return res.status(403).json({
@@ -224,6 +237,8 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       authorBorder: user.activeBorder || 'classic',
       authorTitle: user.activeTitle || '',
       authorNameColor: user.activeNameColor || '',
+      authorProfileEffect: user.activeProfileEffect || '',
+      authorNameplate: user.activeNameplate || '',
       authorTheme: user.profileTheme || 'default',
       authorStatusEmoji: hasVipPrivilege ? user.statusEmoji || '' : '',
       authorCountry: countryCode,

@@ -10,6 +10,8 @@ import {
   Zap,
 } from 'lucide-react';
 import React from 'react';
+import { getDiscordBadgeByLabel } from '../data/discordBadgesData';
+import { StoreItemIcon } from './store/StoreItemIcons';
 
 export interface TelegramBadgePreset {
   id: string;
@@ -176,6 +178,22 @@ export function VerifiedBadge({
   const safeBadgeLabel =
     !isFounder && isFounderBadgeLabel(badgeLabel) ? 'Verified VIP' : badgeLabel;
 
+  // Cek apakah badgeLabel adalah salah satu dari Discord Badges koleksi baru
+  const discordBadge = getDiscordBadgeByLabel(safeBadgeLabel);
+  if (discordBadge) {
+    return (
+      <span
+        title={`${discordBadge.itemName} (${discordBadge.categoryLabel})`}
+        className="inline-flex items-center justify-center shrink-0 select-none align-middle transition-transform hover:scale-110"
+      >
+        <StoreItemIcon
+          type={discordBadge.svgType}
+          className={`${iconSize} drop-shadow-[0_1px_4px_${discordBadge.glowColor}]`}
+        />
+      </span>
+    );
+  }
+
   // Determine fill color of the 8-point rounded starburst
   let fillColor = '#0099EA'; // Default iconic Sky Blue (images_09c016ec.jfif)
   if (variant === 'red') {
@@ -231,4 +249,5 @@ export function VerifiedBadge({
     </span>
   );
 }
+
 

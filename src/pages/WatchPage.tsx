@@ -123,6 +123,8 @@ import {
   isDirectMp4File,
   isFrameBlockedHost,
   isHlsStream,
+  recordServerFailure,
+  recordServerSuccess,
   scoreServerQuality,
   type PlaybackErrorCategory,
   type PlaybackErrorDetails,
@@ -237,6 +239,8 @@ export function WatchPage() {
   const [resumeToastSec, setResumeToastSec] = useState<number | null>(null);
   const [watchedSet, setWatchedSet] = useState<Set<string>>(() => getWatchedEpisodeSet());
   const [episodeProgressPct, setEpisodeProgressPct] = useState(0);
+  const [embedElapsedSec, setEmbedElapsedSec] = useState(0);
+  const embedElapsedRef = useRef<number>(0);
   const [reward, setReward] = useState<WatchHistoryReward | null>(null);
   const [playerPrefs, setPlayerPrefs] = useState<PlayerPreferences>(() => loadPlayerPreferences());
   const [subtitlePanelOpen, setSubtitlePanelOpen] = useState(false);
@@ -555,6 +559,8 @@ export function WatchPage() {
     setShowSkipIntro(false);
     setNextEpCountdown(null);
     setDualCueText({ primary: '', secondary: '' });
+    embedElapsedRef.current = 0;
+    setEmbedElapsedSec(0);
 
     const tryAlternativeCdnBootstrap = async (reasonText: string, existingEp?: EpisodeStreamData) => {
       try {
@@ -836,6 +842,11 @@ export function WatchPage() {
         savedHistoryEntry.currentTimeSec < savedHistoryEntry.durationSec - 10)
     ) {
       lastResumeTimeRef.current = savedHistoryEntry.currentTimeSec;
+      embedElapsedRef.current = Math.floor(savedHistoryEntry.currentTimeSec);
+      setEmbedElapsedSec(Math.floor(savedHistoryEntry.currentTimeSec));
+      if (savedHistoryEntry.currentTimeSec > 10) {
+        setResumeToastSec(Math.floor(savedHistoryEntry.currentTimeSec));
+      }
     }
 
     const initialProgress =
@@ -1145,6 +1156,7 @@ export function WatchPage() {
         setFailedServersCount(failedServerKeysRef.current.size);
         setFailedServerKeys(Array.from(failedServerKeysRef.current));
       }
+      recordServerFailure(errorDetails.sourceUrl || activeUrlRef.current || failedName);
 
       logPlaybackError({
         ...errorDetails,
@@ -1385,16 +1397,21 @@ export function WatchPage() {
   };
 
   const handleCycleMirror = async () => {
-    if (!stream?.servers?.length) {
+    if (activeUrlRef.current) {
+      recordServerFailure(activeUrlRef.current);
+    }
+    if (!stream?.servers?.length || stream.servers.length === 1) {
       await fetchMirrorSourceFromAlternativeCdn({
         targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
-        reason: 'User cycled mirror with empty server list',
+        reason: 'User requested alternative mirror',
         autoActivate: true,
         forceManual: true,
       });
       return;
     }
-    const currentIdx = stream.servers.findIndex((s) => s.name === activeServerName);
+    const currentIdx = stream.servers.findIndex(
+      (s) => s.url === activeUrl || s.name === activeServerName
+    );
     const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % stream.servers.length : 0;
     await handleSelectServer(stream.servers[nextIdx], nextIdx);
   };
@@ -1686,6 +1703,9 @@ export function WatchPage() {
     playbackReadyRef.current = true;
     clearRebufferingState();
     setAllSourcesExhausted(false);
+    if (useNativeVideoTag && (activeUrlRef.current || activeServerNameRef.current)) {
+      recordServerSuccess(activeUrlRef.current || activeServerNameRef.current);
+    }
 
     if (
       lastResumeTimeRef.current > 1 &&
@@ -1740,6 +1760,129 @@ export function WatchPage() {
       sourceUrl: activeUrl,
     });
   }, [isCurrentBlockedInIframe, activeUrl, loading, switchingMirror, triggerAutoSwitchSource]);
+
+  // Pre-flight check third-party embeds for deleted videos or X-Frame-Options/CSP blocks,
+  // and hot-swap to direct MP4/HLS if resolved or auto-switch cleanly on block.
+  useEffect(() => {
+    if (
+      useNativeVideoTag ||
+      isCurrentBlockedInIframe ||
+      !activeUrl ||
+      !adUnlocked ||
+      loading ||
+      switchingMirror ||
+      allSourcesExhausted
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const testedUrl = activeUrl;
+    const successTimer = window.setTimeout(() => {
+      if (!cancelled && activeUrlRef.current === testedUrl) {
+        recordServerSuccess(testedUrl);
+      }
+    }, 8000);
+
+    fetch(`/api/stream/embed-health?url=${encodeURIComponent(testedUrl)}`)
+      .then((r) => r.json())
+      .then((health) => {
+        if (cancelled || activeUrlRef.current !== testedUrl) return;
+        if (health?.directUrl && health.directUrl !== testedUrl) {
+          setActiveUrl(health.directUrl);
+          setActiveStreamType(detectStreamKind(health.directUrl));
+          setAutoSwitchNotice('Beralih otomatis ke Direct Player bebas error.');
+          return;
+        }
+        if (health && health.ok === false) {
+          window.clearTimeout(successTimer);
+          void triggerAutoSwitchSource({
+            category: 'blocked_host',
+            reason: health.reason || 'Embed mirror diblokir atau video sudah dihapus',
+            sourceUrl: testedUrl,
+          });
+        }
+      })
+      .catch(() => {
+        // Ignore transient network check errors
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(successTimer);
+    };
+  }, [
+    activeUrl,
+    adUnlocked,
+    allSourcesExhausted,
+    isCurrentBlockedInIframe,
+    loading,
+    switchingMirror,
+    triggerAutoSwitchSource,
+    useNativeVideoTag,
+  ]);
+
+  // Track active viewing time for third-party iframe embeds & sync resume progress every 15s
+  useEffect(() => {
+    if (
+      useNativeVideoTag ||
+      isCurrentBlockedInIframe ||
+      !activeUrl ||
+      !adUnlocked ||
+      loading ||
+      switchingMirror ||
+      allSourcesExhausted ||
+      !stream
+    ) {
+      return;
+    }
+
+    const estimatedDurationSec = stream.type === 'movie' ? 5400 : 1440;
+    const syncEmbedProgress = (elapsedSec: number) => {
+      if (elapsedSec < 5) return;
+      const pct = Math.min(98, Math.max(5, Math.round((elapsedSec / estimatedDurationSec) * 100)));
+      setEpisodeProgressPct(pct);
+      updateWatchProgress({
+        id: stream.seriesId || episodeId,
+        type: stream.type,
+        episodeId: stream.episodeId,
+        title: stream.seriesTitle || navState?.seriesTitle || stream.title,
+        poster: stream.poster || navState?.poster || '',
+        episodeTitle: stream.title,
+        episodeNumber: stream.episodeNumber || '1',
+        progress: pct,
+        currentTimeSec: elapsedSec,
+        durationSec: estimatedDurationSec,
+      });
+    };
+
+    const tickId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      embedElapsedRef.current += 1;
+      const nextSec = embedElapsedRef.current;
+      setEmbedElapsedSec(nextSec);
+      if (nextSec % 15 === 0) {
+        syncEmbedProgress(nextSec);
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(tickId);
+      syncEmbedProgress(embedElapsedRef.current);
+    };
+  }, [
+    activeUrl,
+    adUnlocked,
+    allSourcesExhausted,
+    episodeId,
+    isCurrentBlockedInIframe,
+    loading,
+    navState?.poster,
+    navState?.seriesTitle,
+    stream,
+    switchingMirror,
+    updateWatchProgress,
+    useNativeVideoTag,
+  ]);
 
   // Attach hls.js to native <video> whenever a Direct HLS (.m3u8) stream is active
   useEffect(() => {
@@ -2752,6 +2895,21 @@ export function WatchPage() {
                 type="button"
                 onClick={() => {
                   if (videoRef.current) videoRef.current.currentTime = 0;
+                  embedElapsedRef.current = 0;
+                  setEmbedElapsedSec(0);
+                  if (stream) {
+                    updateWatchProgress({
+                      id: stream.seriesId || episodeId,
+                      type: stream.type,
+                      episodeId: stream.episodeId,
+                      title: stream.seriesTitle || navState?.seriesTitle || stream.title,
+                      poster: stream.poster || navState?.poster || '',
+                      episodeTitle: stream.title,
+                      episodeNumber: stream.episodeNumber || '1',
+                      progress: 1,
+                      currentTimeSec: 0,
+                    });
+                  }
                   setResumeToastSec(null);
                 }}
                 className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold"
@@ -3204,21 +3362,58 @@ export function WatchPage() {
             </SectionErrorBoundary>
 
             {adUnlocked && !loading && activeUrl && !useNativeVideoTag && !allSourcesExhausted && (
-              <div className="px-3 py-2 rounded-xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="text-slate-500 dark:text-gray-400">
-                  Video embed error atau tidak muncul?
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {stream && stream.servers.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={handleCycleMirror}
-                      className="min-h-[32px] px-2.5 rounded-lg bg-[#E84A18] hover:bg-[#F35B2B] text-white font-bold inline-flex items-center gap-1 transition-colors"
+              <div className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#14161D] border border-slate-200 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Server className="w-3.5 h-3.5 text-[#E84A18] shrink-0" />
+                  <span className="text-slate-600 dark:text-gray-300 truncate">
+                    Server <strong className="text-slate-900 dark:text-white">{activeServerName || 'Embed'}</strong> error atau tidak bisa diputar?
+                  </span>
+                  {embedElapsedSec > 0 && (
+                    <span
+                      title="Waktu tonton tersimpan otomatis untuk Lanjutkan Menonton"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono-tabular font-bold shrink-0"
                     >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>Ganti Mirror</span>
-                    </button>
+                      <Timer className="w-3 h-3" />
+                      <span>
+                        {String(Math.floor(embedElapsedSec / 60)).padStart(2, '0')}:
+                        {String(embedElapsedSec % 60).padStart(2, '0')}
+                      </span>
+                    </span>
                   )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleCycleMirror()}
+                    className="min-h-[32px] px-2.5 rounded-lg bg-[#E84A18] hover:bg-[#F35B2B] text-white font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Ganti Mirror</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={fetchingMirrorSource}
+                    onClick={() =>
+                      void fetchMirrorSourceFromAlternativeCdn({
+                        targetQuality: selectedResolution === 'auto' ? '1080p' : selectedResolution,
+                        reason: 'Manual CDN mirror lookup from embed fallback bar',
+                        autoActivate: true,
+                        forceManual: true,
+                      })
+                    }
+                    className="min-h-[32px] px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Layers className={`w-3 h-3 ${fetchingMirrorSource ? 'animate-spin' : ''}`} />
+                    <span>{fetchingMirrorSource ? 'Mencari...' : 'Cari CDN'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReportModalOpen(true)}
+                    className="min-h-[32px] px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-gray-200 font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Flag className="w-3 h-3 text-rose-500" />
+                    <span>Lapor</span>
+                  </button>
                   <a
                     href={activeUrl}
                     target="_blank"
@@ -3299,6 +3494,26 @@ export function WatchPage() {
 
                     {/* Thumb-Friendly Primary Controls (Min 44px touch targets) */}
                     <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 shrink-0">
+                      <div className="hidden md:inline-flex items-center rounded-xl bg-slate-100 dark:bg-[#1B1E26] border border-slate-200 dark:border-white/10 p-1 gap-0.5">
+                        {(['auto', '1080p', '720p'] as ResolutionOption[]).map((resOpt) => {
+                          const isSelected = selectedResolution === resOpt;
+                          return (
+                            <button
+                              key={resOpt}
+                              type="button"
+                              onClick={() => void handleSelectResolution(resOpt)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#E84A18] text-white'
+                                  : 'text-slate-600 dark:text-gray-300 hover:bg-white/60 dark:hover:bg-white/10'
+                              }`}
+                            >
+                              {resOpt === 'auto' ? 'Auto' : resOpt}
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <button
                         type="button"
                         onClick={() => setQualityDrawerOpen(true)}

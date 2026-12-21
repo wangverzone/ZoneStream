@@ -1,0 +1,5871 @@
+Directory structure:
+└── ltla-acceptable-anime-gifs/
+    ├── README.md
+    ├── LICENSE
+    ├── registry/
+    │   ├── 10165_Nichijou.json
+    │   ├── 10278_Idolmaster.json
+    │   ├── 10495_Yuru-Yuri.json
+    │   ├── 10711_Plastic-Neesan.json
+    │   ├── 11843_Danshi-Koukousei-no-Nichijou.json
+    │   ├── 12291_Acchi-Kochi.json
+    │   ├── 12815_Shirokuma-Cafe.json
+    │   ├── 14741_Chuunibyou-demo-Koi-ga-Shitai.json
+    │   ├── 15911_Yuyushiki.json
+    │   ├── 16011_Toyko-Ravens.json
+    │   ├── 16353_Love-Lab.json
+    │   ├── 16417_Tamako-Market.json
+    │   ├── 16732_Kiniro-Mosaic.json
+    │   ├── 16742_WataMote.json
+    │   ├── 17549_Non-Non-Biyori.json
+    │   ├── 18153_Kyoukai-no-Kanata.json
+    │   ├── 1887_Lucky-Star.json
+    │   ├── 199_Spirited-Away.json
+    │   ├── 20507_Noragami.json
+    │   ├── 20541_Mikakunin-de-Shinkoukei.json
+    │   ├── 20709_Sabage-bu.json
+    │   ├── 21273_GochiUsa.json
+    │   ├── 2167_Clannad.json
+    │   ├── 22789_Barakamon.json
+    │   ├── 28825_Himouto-Umaru-chan.json
+    │   ├── 2890_Ponyo.json
+    │   ├── 30276_One-Punch-Man.json
+    │   ├── 30355_Wakaba-Girl.json
+    │   ├── 30831_KonoSuba.json
+    │   ├── 31376_Flying-Witch.json
+    │   ├── 31953_New-Game.json
+    │   ├── 32526_Love-Live-Sunshine.json
+    │   ├── 33206_Kobayashi-Dragon-Maid.json
+    │   ├── 33489_Little-Witch-Academia.json
+    │   ├── 33731_Gabriel-Dropout.json
+    │   ├── 34599_Made-in-Abyss.json
+    │   ├── 34798_Yuru-Camp.json
+    │   ├── 37614_Hitoribocchi-no-Marumaru-Seikatsu.json
+    │   ├── 37993_Wataten.json
+    │   ├── 37999_Kaguya-sama-wa-Kokurasetai.json
+    │   ├── 38619_Joshikousei-no-Mudazukai.json
+    │   ├── 39071_Machikado-Mazoku.json
+    │   ├── 39292_Priconne.json
+    │   ├── 3958_Kannagi.json
+    │   ├── 39730_Houkago-Teibou-Nisshi.json
+    │   ├── 40930_Azur-Lane-Bisoku-Zenshin.json
+    │   ├── 41169_Love-Live-Superstar.json
+    │   ├── 416_Porco-Rosso.json
+    │   ├── 4224_Toradora.json
+    │   ├── 477_Aria-the-Animation.json
+    │   ├── 47917_Bocchi-the-Rock.json
+    │   ├── 50388_Kunoichi-Tsubaki-no-Mune-no-Uchi.json
+    │   ├── 5680_K-On.json
+    │   ├── 6213_Toaru-Kagaku-no-Railgun.json
+    │   ├── 8557_Shinryaku-Ika-Musume.json
+    │   ├── 918_Gintama.json
+    │   ├── 10165_Nichijou/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   ├── 0009.json
+    │   │   ├── 0010.json
+    │   │   ├── 0011.json
+    │   │   └── 0012.json
+    │   ├── 10278_Idolmaster/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   ├── 0009.json
+    │   │   └── 0010.json
+    │   ├── 10495_Yuru-Yuri/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   └── 0007.json
+    │   ├── 10711_Plastic-Neesan/
+    │   │   └── 0001.json
+    │   ├── 11843_Danshi-Koukousei-no-Nichijou/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 12291_Acchi-Kochi/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 12815_Shirokuma-Cafe/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 14741_Chuunibyou-demo-Koi-ga-Shitai/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 15911_Yuyushiki/
+    │   │   └── 0001.json
+    │   ├── 16011_Toyko-Ravens/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 16353_Love-Lab/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   └── 0003.json
+    │   ├── 16417_Tamako-Market/
+    │   │   └── 0001.json
+    │   ├── 16732_Kiniro-Mosaic/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 16742_WataMote/
+    │   │   └── 0001.json
+    │   ├── 17549_Non-Non-Biyori/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 18153_Kyoukai-no-Kanata/
+    │   │   └── 0001.json
+    │   ├── 1887_Lucky-Star/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   ├── 0009.json
+    │   │   └── 0010.json
+    │   ├── 199_Spirited-Away/
+    │   │   └── 0001.json
+    │   ├── 20507_Noragami/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 20541_Mikakunin-de-Shinkoukei/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   └── 0005.json
+    │   ├── 20709_Sabage-bu/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   └── 0006.json
+    │   ├── 21273_GochiUsa/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   ├── 0009.json
+    │   │   ├── 0010.json
+    │   │   ├── 0011.json
+    │   │   └── 0012.json
+    │   ├── 2167_Clannad/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 22789_Barakamon/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   └── 0003.json
+    │   ├── 28825_Himouto-Umaru-chan/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   └── 0003.json
+    │   ├── 2890_Ponyo/
+    │   │   └── 0001.json
+    │   ├── 30276_One-Punch-Man/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 30355_Wakaba-Girl/
+    │   │   └── 0001.json
+    │   ├── 30831_KonoSuba/
+    │   │   └── 0001.json
+    │   ├── 31376_Flying-Witch/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   └── 0003.json
+    │   ├── 31953_New-Game/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   └── 0003.json
+    │   ├── 32526_Love-Live-Sunshine/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 33206_Kobayashi-Dragon-Maid/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   └── 0007.json
+    │   ├── 33489_Little-Witch-Academia/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 33731_Gabriel-Dropout/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   └── 0006.json
+    │   ├── 34599_Made-in-Abyss/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 34798_Yuru-Camp/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   ├── 0009.json
+    │   │   ├── 0010.json
+    │   │   ├── 0011.json
+    │   │   └── 0012.json
+    │   ├── 37614_Hitoribocchi-no-Marumaru-Seikatsu/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   └── 0005.json
+    │   ├── 37993_Wataten/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 37999_Kaguya-sama-wa-Kokurasetai/
+    │   │   └── 0001.json
+    │   ├── 38619_Joshikousei-no-Mudazukai/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 39071_Machikado-Mazoku/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 39292_Priconne/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 3958_Kannagi/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   └── 0006.json
+    │   ├── 39730_Houkago-Teibou-Nisshi/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   └── 0004.json
+    │   ├── 40930_Azur-Lane-Bisoku-Zenshin/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   └── 0005.json
+    │   ├── 41169_Love-Live-Superstar/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   ├── 0009.json
+    │   │   └── 0010.json
+    │   ├── 416_Porco-Rosso/
+    │   │   └── 0001.json
+    │   ├── 4224_Toradora/
+    │   │   ├── 0001.json
+    │   │   └── 0002.json
+    │   ├── 477_Aria-the-Animation/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   └── 0009.json
+    │   ├── 47917_Bocchi-the-Rock/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   └── 0007.json
+    │   ├── 50388_Kunoichi-Tsubaki-no-Mune-no-Uchi/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   └── 0003.json
+    │   ├── 5680_K-On/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   ├── 0006.json
+    │   │   ├── 0007.json
+    │   │   ├── 0008.json
+    │   │   ├── 0009.json
+    │   │   └── 0010.json
+    │   ├── 6213_Toaru-Kagaku-no-Railgun/
+    │   │   └── 0001.json
+    │   ├── 8557_Shinryaku-Ika-Musume/
+    │   │   ├── 0001.json
+    │   │   ├── 0002.json
+    │   │   ├── 0003.json
+    │   │   ├── 0004.json
+    │   │   ├── 0005.json
+    │   │   └── 0006.json
+    │   └── 918_Gintama/
+    │       ├── 0001.json
+    │       └── 0002.json
+    └── .github/
+        └── workflows/
+            ├── rebuild-index.yaml
+            └── validate-metadata.yaml
+
+================================================
+FILE: README.md
+================================================
+# Acceptable Anime GIFs
+
+## Motivation
+
+Sometimes we just want to post anime GIFs at work but we don't know whether they're appropriate.
+This repository solves the problem by provides a quick-and-dirty REST API for retrieving acceptable anime GIFs.
+Each GIF has been manually curated with a set of sentiments, 
+allowing users to easily select an appropriate GIF for the occasion.
+See the documentation for the [REST API](https://github.com/LTLA/anime-gif-api/) for more details.
+
+## Metadata requirements
+
+All GIFs are located in `registry/` and are organized into subdirectories by show.
+The exact name of each show's subdirectory is arbitrary - we use the `<ID>_<SHORT_NAME>` convention to make it easier to work with.
+Each subdirectory should have a corresponding JSON file of the same name, containing the following fields:
+
+- `id`: the [MyAnimeList](https://myanimelist.net) identifier for the show.
+- `name`: the name of the show, again according to MyAnimeList (non-ASCII characters are supported).
+- `characters`: an object containing character names and their MyAnimeList IDs.
+
+Each subdirectory contains the GIFs associated with the corresponding show.
+The exact name of each GIF is arbitrary, but as a convention, we use integers padded with zeros to 4 digits.
+Each GIF should be accompanied by a JSON metadata file of the same name, containing the following fields:
+
+- `characters`: an array of strings containing the names of characters involved in the GIF.
+  Each entry should be present in the `characters` in the show-level metadata.
+- `sentiments`: an array of strings containing the sentiments expressed in the GIF.
+- `url`: a string specifying the original source of the GIF.
+
+## Build instructions
+
+The show- and GIF-level metadata are validated and collected into a set of manifest files by the [validator](https://github.com/LTLA/acceptable-anime-gifs-validator).
+This makes it easier to use the metadata to identify a subset of interesting GIFs without incurring the cost of cloning the whole repository.
+The manifests are regenerated automatically on each push by a GitHub Action and stored as release artifacts for re-use in other projects:
+
+```sh
+# Get the manifest of available shows:
+wget https://github.com/LTLA/acceptable-anime-gifs/releases/download/latest/shows.json
+
+# Get the manifest of available GIFs:
+wget https://github.com/LTLA/acceptable-anime-gifs/releases/download/latest/gifs.json
+```
+
+## Contribute!
+
+PRs are welcome!
+Please follow the guidelines below:
+
+- If a show does not already exist, create a directory with its associated MyAnimeList metadata.
+  If in doubt, use the first season even if the content of the GIF is occurring in a later season or OVA.
+  Not all `characters` need to be specified at this point, only those that are involved in GIFs.
+- When adding a GIF to an existing show, add new characters to the show-level metadata if necessary.
+  Names and IDs should be taken from the MyAnimeList character listings for any given show, e.g., [Nichijou](https://myanimelist.net/anime/10165/Nichijou/characters).
+- A GitHub Action will automatically run on any PR to check that the metadata is valid.
+
+
+
+================================================
+FILE: LICENSE
+================================================
+                    GNU GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+                            Preamble
+
+  The GNU General Public License is a free, copyleft license for
+software and other kinds of works.
+
+  The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+the GNU General Public License is intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.  We, the Free Software Foundation, use the
+GNU General Public License for most of our software; it applies also to
+any other work released this way by its authors.  You can apply it to
+your programs, too.
+
+  When we speak of free software, we are referring to freedom, not
+price.  Our General Public Licenses are designed to make sure that you
+have the freedom to distribute copies of free software (and charge for
+them if you wish), that you receive source code or can get it if you
+want it, that you can change the software or use pieces of it in new
+free programs, and that you know you can do these things.
+
+  To protect your rights, we need to prevent others from denying you
+these rights or asking you to surrender the rights.  Therefore, you have
+certain responsibilities if you distribute copies of the software, or if
+you modify it: responsibilities to respect the freedom of others.
+
+  For example, if you distribute copies of such a program, whether
+gratis or for a fee, you must pass on to the recipients the same
+freedoms that you received.  You must make sure that they, too, receive
+or can get the source code.  And you must show them these terms so they
+know their rights.
+
+  Developers that use the GNU GPL protect your rights with two steps:
+(1) assert copyright on the software, and (2) offer you this License
+giving you legal permission to copy, distribute and/or modify it.
+
+  For the developers' and authors' protection, the GPL clearly explains
+that there is no warranty for this free software.  For both users' and
+authors' sake, the GPL requires that modified versions be marked as
+changed, so that their problems will not be attributed erroneously to
+authors of previous versions.
+
+  Some devices are designed to deny users access to install or run
+modified versions of the software inside them, although the manufacturer
+can do so.  This is fundamentally incompatible with the aim of
+protecting users' freedom to change the software.  The systematic
+pattern of such abuse occurs in the area of products for individuals to
+use, which is precisely where it is most unacceptable.  Therefore, we
+have designed this version of the GPL to prohibit the practice for those
+products.  If such problems arise substantially in other domains, we
+stand ready to extend this provision to those domains in future versions
+of the GPL, as needed to protect the freedom of users.
+
+  Finally, every program is threatened constantly by software patents.
+States should not allow patents to restrict development and use of
+software on general-purpose computers, but in those that do, we wish to
+avoid the special danger that patents applied to a free program could
+make it effectively proprietary.  To prevent this, the GPL assures that
+patents cannot be used to render the program non-free.
+
+  The precise terms and conditions for copying, distribution and
+modification follow.
+
+                       TERMS AND CONDITIONS
+
+  0. Definitions.
+
+  "This License" refers to version 3 of the GNU General Public License.
+
+  "Copyright" also means copyright-like laws that apply to other kinds of
+works, such as semiconductor masks.
+
+  "The Program" refers to any copyrightable work licensed under this
+License.  Each licensee is addressed as "you".  "Licensees" and
+"recipients" may be individuals or organizations.
+
+  To "modify" a work means to copy from or adapt all or part of the work
+in a fashion requiring copyright permission, other than the making of an
+exact copy.  The resulting work is called a "modified version" of the
+earlier work or a work "based on" the earlier work.
+
+  A "covered work" means either the unmodified Program or a work based
+on the Program.
+
+  To "propagate" a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy.  Propagation includes copying,
+distribution (with or without modification), making available to the
+public, and in some countries other activities as well.
+
+  To "convey" a work means any kind of propagation that enables other
+parties to make or receive copies.  Mere interaction with a user through
+a computer network, with no transfer of a copy, is not conveying.
+
+  An interactive user interface displays "Appropriate Legal Notices"
+to the extent that it includes a convenient and prominently visible
+feature that (1) displays an appropriate copyright notice, and (2)
+tells the user that there is no warranty for the work (except to the
+extent that warranties are provided), that licensees may convey the
+work under this License, and how to view a copy of this License.  If
+the interface presents a list of user commands or options, such as a
+menu, a prominent item in the list meets this criterion.
+
+  1. Source Code.
+
+  The "source code" for a work means the preferred form of the work
+for making modifications to it.  "Object code" means any non-source
+form of a work.
+
+  A "Standard Interface" means an interface that either is an official
+standard defined by a recognized standards body, or, in the case of
+interfaces specified for a particular programming language, one that
+is widely used among developers working in that language.
+
+  The "System Libraries" of an executable work include anything, other
+than the work as a whole, that (a) is included in the normal form of
+packaging a Major Component, but which is not part of that Major
+Component, and (b) serves only to enable use of the work with that
+Major Component, or to implement a Standard Interface for which an
+implementation is available to the public in source code form.  A
+"Major Component", in this context, means a major essential component
+(kernel, window system, and so on) of the specific operating system
+(if any) on which the executable work runs, or a compiler used to
+produce the work, or an object code interpreter used to run it.
+
+  The "Corresponding Source" for a work in object code form means all
+the source code needed to generate, install, and (for an executable
+work) run the object code and to modify the work, including scripts to
+control those activities.  However, it does not include the work's
+System Libraries, or general-purpose tools or generally available free
+programs which are used unmodified in performing those activities but
+which are not part of the work.  For example, Corresponding Source
+includes interface definition files associated with source files for
+the work, and the source code for shared libraries and dynamically
+linked subprograms that the work is specifically designed to require,
+such as by intimate data communication or control flow between those
+subprograms and other parts of the work.
+
+  The Corresponding Source need not include anything that users
+can regenerate automatically from other parts of the Corresponding
+Source.
+
+  The Corresponding Source for a work in source code form is that
+same work.
+
+  2. Basic Permissions.
+
+  All rights granted under this License are granted for the term of
+copyright on the Program, and are irrevocable provided the stated
+conditions are met.  This License explicitly affirms your unlimited
+permission to run the unmodified Program.  The output from running a
+covered work is covered by this License only if the output, given its
+content, constitutes a covered work.  This License acknowledges your
+rights of fair use or other equivalent, as provided by copyright law.
+
+  You may make, run and propagate covered works that you do not
+convey, without conditions so long as your license otherwise remains
+in force.  You may convey covered works to others for the sole purpose
+of having them make modifications exclusively for you, or provide you
+with facilities for running those works, provided that you comply with
+the terms of this License in conveying all material for which you do
+not control copyright.  Those thus making or running the covered works
+for you must do so exclusively on your behalf, under your direction
+and control, on terms that prohibit them from making any copies of
+your copyrighted material outside their relationship with you.
+
+  Conveying under any other circumstances is permitted solely under
+the conditions stated below.  Sublicensing is not allowed; section 10
+makes it unnecessary.
+
+  3. Protecting Users' Legal Rights From Anti-Circumvention Law.
+
+  No covered work shall be deemed part of an effective technological
+measure under any applicable law fulfilling obligations under article
+11 of the WIPO copyright treaty adopted on 20 December 1996, or
+similar laws prohibiting or restricting circumvention of such
+measures.
+
+  When you convey a covered work, you waive any legal power to forbid
+circumvention of technological measures to the extent such circumvention
+is effected by exercising rights under this License with respect to
+the covered work, and you disclaim any intention to limit operation or
+modification of the work as a means of enforcing, against the work's
+users, your or third parties' legal rights to forbid circumvention of
+technological measures.
+
+  4. Conveying Verbatim Copies.
+
+  You may convey verbatim copies of the Program's source code as you
+receive it, in any medium, provided that you conspicuously and
+appropriately publish on each copy an appropriate copyright notice;
+keep intact all notices stating that this License and any
+non-permissive terms added in accord with section 7 apply to the code;
+keep intact all notices of the absence of any warranty; and give all
+recipients a copy of this License along with the Program.
+
+  You may charge any price or no price for each copy that you convey,
+and you may offer support or warranty protection for a fee.
+
+  5. Conveying Modified Source Versions.
+
+  You may convey a work based on the Program, or the modifications to
+produce it from the Program, in the form of source code under the
+terms of section 4, provided that you also meet all of these conditions:
+
+    a) The work must carry prominent notices stating that you modified
+    it, and giving a relevant date.
+
+    b) The work must carry prominent notices stating that it is
+    released under this License and any conditions added under section
+    7.  This requirement modifies the requirement in section 4 to
+    "keep intact all notices".
+
+    c) You must license the entire work, as a whole, under this
+    License to anyone who comes into possession of a copy.  This
+    License will therefore apply, along with any applicable section 7
+    additional terms, to the whole of the work, and all its parts,
+    regardless of how they are packaged.  This License gives no
+    permission to license the work in any other way, but it does not
+    invalidate such permission if you have separately received it.
+
+    d) If the work has interactive user interfaces, each must display
+    Appropriate Legal Notices; however, if the Program has interactive
+    interfaces that do not display Appropriate Legal Notices, your
+    work need not make them do so.
+
+  A compilation of a covered work with other separate and independent
+works, which are not by their nature extensions of the covered work,
+and which are not combined with it such as to form a larger program,
+in or on a volume of a storage or distribution medium, is called an
+"aggregate" if the compilation and its resulting copyright are not
+used to limit the access or legal rights of the compilation's users
+beyond what the individual works permit.  Inclusion of a covered work
+in an aggregate does not cause this License to apply to the other
+parts of the aggregate.
+
+  6. Conveying Non-Source Forms.
+
+  You may convey a covered work in object code form under the terms
+of sections 4 and 5, provided that you also convey the
+machine-readable Corresponding Source under the terms of this License,
+in one of these ways:
+
+    a) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by the
+    Corresponding Source fixed on a durable physical medium
+    customarily used for software interchange.
+
+    b) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by a
+    written offer, valid for at least three years and valid for as
+    long as you offer spare parts or customer support for that product
+    model, to give anyone who possesses the object code either (1) a
+    copy of the Corresponding Source for all the software in the
+    product that is covered by this License, on a durable physical
+    medium customarily used for software interchange, for a price no
+    more than your reasonable cost of physically performing this
+    conveying of source, or (2) access to copy the
+    Corresponding Source from a network server at no charge.
+
+    c) Convey individual copies of the object code with a copy of the
+    written offer to provide the Corresponding Source.  This
+    alternative is allowed only occasionally and noncommercially, and
+    only if you received the object code with such an offer, in accord
+    with subsection 6b.
+
+    d) Convey the object code by offering access from a designated
+    place (gratis or for a charge), and offer equivalent access to the
+    Corresponding Source in the same way through the same place at no
+    further charge.  You need not require recipients to copy the
+    Corresponding Source along with the object code.  If the place to
+    copy the object code is a network server, the Corresponding Source
+    may be on a different server (operated by you or a third party)
+    that supports equivalent copying facilities, provided you maintain
+    clear directions next to the object code saying where to find the
+    Corresponding Source.  Regardless of what server hosts the
+    Corresponding Source, you remain obligated to ensure that it is
+    available for as long as needed to satisfy these requirements.
+
+    e) Convey the object code using peer-to-peer transmission, provided
+    you inform other peers where the object code and Corresponding
+    Source of the work are being offered to the general public at no
+    charge under subsection 6d.
+
+  A separable portion of the object code, whose source code is excluded
+from the Corresponding Source as a System Library, need not be
+included in conveying the object code work.
+
+  A "User Product" is either (1) a "consumer product", which means any
+tangible personal property which is normally used for personal, family,
+or household purposes, or (2) anything designed or sold for incorporation
+into a dwelling.  In determining whether a product is a consumer product,
+doubtful cases shall be resolved in favor of coverage.  For a particular
+product received by a particular user, "normally used" refers to a
+typical or common use of that class of product, regardless of the status
+of the particular user or of the way in which the particular user
+actually uses, or expects or is expected to use, the product.  A product
+is a consumer product regardless of whether the product has substantial
+commercial, industrial or non-consumer uses, unless such uses represent
+the only significant mode of use of the product.
+
+  "Installation Information" for a User Product means any methods,
+procedures, authorization keys, or other information required to install
+and execute modified versions of a covered work in that User Product from
+a modified version of its Corresponding Source.  The information must
+suffice to ensure that the continued functioning of the modified object
+code is in no case prevented or interfered with solely because
+modification has been made.
+
+  If you convey an object code work under this section in, or with, or
+specifically for use in, a User Product, and the conveying occurs as
+part of a transaction in which the right of possession and use of the
+User Product is transferred to the recipient in perpetuity or for a
+fixed term (regardless of how the transaction is characterized), the
+Corresponding Source conveyed under this section must be accompanied
+by the Installation Information.  But this requirement does not apply
+if neither you nor any third party retains the ability to install
+modified object code on the User Product (for example, the work has
+been installed in ROM).
+
+  The requirement to provide Installation Information does not include a
+requirement to continue to provide support service, warranty, or updates
+for a work that has been modified or installed by the recipient, or for
+the User Product in which it has been modified or installed.  Access to a
+network may be denied when the modification itself materially and
+adversely affects the operation of the network or violates the rules and
+protocols for communication across the network.
+
+  Corresponding Source conveyed, and Installation Information provided,
+in accord with this section must be in a format that is publicly
+documented (and with an implementation available to the public in
+source code form), and must require no special password or key for
+unpacking, reading or copying.
+
+  7. Additional Terms.
+
+  "Additional permissions" are terms that supplement the terms of this
+License by making exceptions from one or more of its conditions.
+Additional permissions that are applicable to the entire Program shall
+be treated as though they were included in this License, to the extent
+that they are valid under applicable law.  If additional permissions
+apply only to part of the Program, that part may be used separately
+under those permissions, but the entire Program remains governed by
+this License without regard to the additional permissions.
+
+  When you convey a copy of a covered work, you may at your option
+remove any additional permissions from that copy, or from any part of
+it.  (Additional permissions may be written to require their own
+removal in certain cases when you modify the work.)  You may place
+additional permissions on material, added by you to a covered work,
+for which you have or can give appropriate copyright permission.
+
+  Notwithstanding any other provision of this License, for material you
+add to a covered work, you may (if authorized by the copyright holders of
+that material) supplement the terms of this License with terms:
+
+    a) Disclaiming warranty or limiting liability differently from the
+    terms of sections 15 and 16 of this License; or
+
+    b) Requiring preservation of specified reasonable legal notices or
+    author attributions in that material or in the Appropriate Legal
+    Notices displayed by works containing it; or
+
+    c) Prohibiting misrepresentation of the origin of that material, or
+    requiring that modified versions of such material be marked in
+    reasonable ways as different from the original version; or
+
+    d) Limiting the use for publicity purposes of names of licensors or
+    authors of the material; or
+
+    e) Declining to grant rights under trademark law for use of some
+    trade names, trademarks, or service marks; or
+
+    f) Requiring indemnification of licensors and authors of that
+    material by anyone who conveys the material (or modified versions of
+    it) with contractual assumptions of liability to the recipient, for
+    any liability that these contractual assumptions directly impose on
+    those licensors and authors.
+
+  All other non-permissive additional terms are considered "further
+restrictions" within the meaning of section 10.  If the Program as you
+received it, or any part of it, contains a notice stating that it is
+governed by this License along with a term that is a further
+restriction, you may remove that term.  If a license document contains
+a further restriction but permits relicensing or conveying under this
+License, you may add to a covered work material governed by the terms
+of that license document, provided that the further restriction does
+not survive such relicensing or conveying.
+
+  If you add terms to a covered work in accord with this section, you
+must place, in the relevant source files, a statement of the
+additional terms that apply to those files, or a notice indicating
+where to find the applicable terms.
+
+  Additional terms, permissive or non-permissive, may be stated in the
+form of a separately written license, or stated as exceptions;
+the above requirements apply either way.
+
+  8. Termination.
+
+  You may not propagate or modify a covered work except as expressly
+provided under this License.  Any attempt otherwise to propagate or
+modify it is void, and will automatically terminate your rights under
+this License (including any patent licenses granted under the third
+paragraph of section 11).
+
+  However, if you cease all violation of this License, then your
+license from a particular copyright holder is reinstated (a)
+provisionally, unless and until the copyright holder explicitly and
+finally terminates your license, and (b) permanently, if the copyright
+holder fails to notify you of the violation by some reasonable means
+prior to 60 days after the cessation.
+
+  Moreover, your license from a particular copyright holder is
+reinstated permanently if the copyright holder notifies you of the
+violation by some reasonable means, this is the first time you have
+received notice of violation of this License (for any work) from that
+copyright holder, and you cure the violation prior to 30 days after
+your receipt of the notice.
+
+  Termination of your rights under this section does not terminate the
+licenses of parties who have received copies or rights from you under
+this License.  If your rights have been terminated and not permanently
+reinstated, you do not qualify to receive new licenses for the same
+material under section 10.
+
+  9. Acceptance Not Required for Having Copies.
+
+  You are not required to accept this License in order to receive or
+run a copy of the Program.  Ancillary propagation of a covered work
+occurring solely as a consequence of using peer-to-peer transmission
+to receive a copy likewise does not require acceptance.  However,
+nothing other than this License grants you permission to propagate or
+modify any covered work.  These actions infringe copyright if you do
+not accept this License.  Therefore, by modifying or propagating a
+covered work, you indicate your acceptance of this License to do so.
+
+  10. Automatic Licensing of Downstream Recipients.
+
+  Each time you convey a covered work, the recipient automatically
+receives a license from the original licensors, to run, modify and
+propagate that work, subject to this License.  You are not responsible
+for enforcing compliance by third parties with this License.
+
+  An "entity transaction" is a transaction transferring control of an
+organization, or substantially all assets of one, or subdividing an
+organization, or merging organizations.  If propagation of a covered
+work results from an entity transaction, each party to that
+transaction who receives a copy of the work also receives whatever
+licenses to the work the party's predecessor in interest had or could
+give under the previous paragraph, plus a right to possession of the
+Corresponding Source of the work from the predecessor in interest, if
+the predecessor has it or can get it with reasonable efforts.
+
+  You may not impose any further restrictions on the exercise of the
+rights granted or affirmed under this License.  For example, you may
+not impose a license fee, royalty, or other charge for exercise of
+rights granted under this License, and you may not initiate litigation
+(including a cross-claim or counterclaim in a lawsuit) alleging that
+any patent claim is infringed by making, using, selling, offering for
+sale, or importing the Program or any portion of it.
+
+  11. Patents.
+
+  A "contributor" is a copyright holder who authorizes use under this
+License of the Program or a work on which the Program is based.  The
+work thus licensed is called the contributor's "contributor version".
+
+  A contributor's "essential patent claims" are all patent claims
+owned or controlled by the contributor, whether already acquired or
+hereafter acquired, that would be infringed by some manner, permitted
+by this License, of making, using, or selling its contributor version,
+but do not include claims that would be infringed only as a
+consequence of further modification of the contributor version.  For
+purposes of this definition, "control" includes the right to grant
+patent sublicenses in a manner consistent with the requirements of
+this License.
+
+  Each contributor grants you a non-exclusive, worldwide, royalty-free
+patent license under the contributor's essential patent claims, to
+make, use, sell, offer for sale, import and otherwise run, modify and
+propagate the contents of its contributor version.
+
+  In the following three paragraphs, a "patent license" is any express
+agreement or commitment, however denominated, not to enforce a patent
+(such as an express permission to practice a patent or covenant not to
+sue for patent infringement).  To "grant" such a patent license to a
+party means to make such an agreement or commitment not to enforce a
+patent against the party.
+
+  If you convey a covered work, knowingly relying on a patent license,
+and the Corresponding Source of the work is not available for anyone
+to copy, free of charge and under the terms of this License, through a
+publicly available network server or other readily accessible means,
+then you must either (1) cause the Corresponding Source to be so
+available, or (2) arrange to deprive yourself of the benefit of the
+patent license for this particular work, or (3) arrange, in a manner
+consistent with the requirements of this License, to extend the patent
+license to downstream recipients.  "Knowingly relying" means you have
+actual knowledge that, but for the patent license, your conveying the
+covered work in a country, or your recipient's use of the covered work
+in a country, would infringe one or more identifiable patents in that
+country that you have reason to believe are valid.
+
+  If, pursuant to or in connection with a single transaction or
+arrangement, you convey, or propagate by procuring conveyance of, a
+covered work, and grant a patent license to some of the parties
+receiving the covered work authorizing them to use, propagate, modify
+or convey a specific copy of the covered work, then the patent license
+you grant is automatically extended to all recipients of the covered
+work and works based on it.
+
+  A patent license is "discriminatory" if it does not include within
+the scope of its coverage, prohibits the exercise of, or is
+conditioned on the non-exercise of one or more of the rights that are
+specifically granted under this License.  You may not convey a covered
+work if you are a party to an arrangement with a third party that is
+in the business of distributing software, under which you make payment
+to the third party based on the extent of your activity of conveying
+the work, and under which the third party grants, to any of the
+parties who would receive the covered work from you, a discriminatory
+patent license (a) in connection with copies of the covered work
+conveyed by you (or copies made from those copies), or (b) primarily
+for and in connection with specific products or compilations that
+contain the covered work, unless you entered into that arrangement,
+or that patent license was granted, prior to 28 March 2007.
+
+  Nothing in this License shall be construed as excluding or limiting
+any implied license or other defenses to infringement that may
+otherwise be available to you under applicable patent law.
+
+  12. No Surrender of Others' Freedom.
+
+  If conditions are imposed on you (whether by court order, agreement or
+otherwise) that contradict the conditions of this License, they do not
+excuse you from the conditions of this License.  If you cannot convey a
+covered work so as to satisfy simultaneously your obligations under this
+License and any other pertinent obligations, then as a consequence you may
+not convey it at all.  For example, if you agree to terms that obligate you
+to collect a royalty for further conveying from those to whom you convey
+the Program, the only way you could satisfy both those terms and this
+License would be to refrain entirely from conveying the Program.
+
+  13. Use with the GNU Affero General Public License.
+
+  Notwithstanding any other provision of this License, you have
+permission to link or combine any covered work with a work licensed
+under version 3 of the GNU Affero General Public License into a single
+combined work, and to convey the resulting work.  The terms of this
+License will continue to apply to the part which is the covered work,
+but the special requirements of the GNU Affero General Public License,
+section 13, concerning interaction through a network will apply to the
+combination as such.
+
+  14. Revised Versions of this License.
+
+  The Free Software Foundation may publish revised and/or new versions of
+the GNU General Public License from time to time.  Such new versions will
+be similar in spirit to the present version, but may differ in detail to
+address new problems or concerns.
+
+  Each version is given a distinguishing version number.  If the
+Program specifies that a certain numbered version of the GNU General
+Public License "or any later version" applies to it, you have the
+option of following the terms and conditions either of that numbered
+version or of any later version published by the Free Software
+Foundation.  If the Program does not specify a version number of the
+GNU General Public License, you may choose any version ever published
+by the Free Software Foundation.
+
+  If the Program specifies that a proxy can decide which future
+versions of the GNU General Public License can be used, that proxy's
+public statement of acceptance of a version permanently authorizes you
+to choose that version for the Program.
+
+  Later license versions may give you additional or different
+permissions.  However, no additional obligations are imposed on any
+author or copyright holder as a result of your choosing to follow a
+later version.
+
+  15. Disclaimer of Warranty.
+
+  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
+OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+  16. Limitation of Liability.
+
+  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+  17. Interpretation of Sections 15 and 16.
+
+  If the disclaimer of warranty and limitation of liability provided
+above cannot be given local legal effect according to their terms,
+reviewing courts shall apply local law that most closely approximates
+an absolute waiver of all civil liability in connection with the
+Program, unless a warranty or assumption of liability accompanies a
+copy of the Program in return for a fee.
+
+                     END OF TERMS AND CONDITIONS
+
+            How to Apply These Terms to Your New Programs
+
+  If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
+
+  To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+state the exclusion of warranty; and each file should have at least
+the "copyright" line and a pointer to where the full notice is found.
+
+    <one line to give the program's name and a brief idea of what it does.>
+    Copyright (C) <year>  <name of author>
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+Also add information on how to contact you by electronic and paper mail.
+
+  If the program does terminal interaction, make it output a short
+notice like this when it starts in an interactive mode:
+
+    <program>  Copyright (C) <year>  <name of author>
+    This program comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
+    This is free software, and you are welcome to redistribute it
+    under certain conditions; type `show c' for details.
+
+The hypothetical commands `show w' and `show c' should show the appropriate
+parts of the General Public License.  Of course, your program's commands
+might be different; for a GUI interface, you would use an "about box".
+
+  You should also get your employer (if you work as a programmer) or school,
+if any, to sign a "copyright disclaimer" for the program, if necessary.
+For more information on this, and how to apply and follow the GNU GPL, see
+<https://www.gnu.org/licenses/>.
+
+  The GNU General Public License does not permit incorporating your program
+into proprietary programs.  If your program is a subroutine library, you
+may consider it more useful to permit linking proprietary applications with
+the library.  If this is what you want to do, use the GNU Lesser General
+Public License instead of this License.  But first, please read
+<https://www.gnu.org/licenses/why-not-lgpl.html>.
+
+
+
+================================================
+FILE: registry/10165_Nichijou.json
+================================================
+{
+    "id":"10165",
+    "name":"Nichijou",
+    "characters": {
+        "Nano Shinonome": "10422",
+        "Hakase Shinonome": "41055",
+        "Sakamoto": "41069",
+        "Yuuko Aioi": "10418",
+        "Mother Aioi": "43122",
+        "Mai Minakami": "10421",
+        "Mio Naganohara": "40081",
+        "Principal Shinonome": "41618"
+    }
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster.json
+================================================
+{
+    "id": "10278",
+    "name": "The iDOLM@STER",
+    "characters": {
+        "Chihaya Kisaragi": "10369",
+        "Iori Minase": "6168",
+        "Yayoi Takatsuki": "4015",
+        "Haruka Amami": "2759",
+        "Yukiho Hagiwara": "6169",
+        "Miki Hoshii": "10366",
+        "Ami Futami": "10370",
+        "Mami Futami": "10371",
+        "Hibiki Ganaha": "40013",
+        "Azusa Miura": "8427"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri.json
+================================================
+{
+    "id": "10495",
+    "name": "Yuru Yuri",
+    "characters": {
+        "Akari Akaza": "35872",
+        "Kyouko Toshinou": "35871"
+    }
+}
+
+
+
+================================================
+FILE: registry/10711_Plastic-Neesan.json
+================================================
+{
+    "id": "10711",
+    "name": "Plastic Neesan",
+    "characters": {
+        "Iroe Genma": "42719",
+        "Hazuki Okamoto": "42721"
+    }
+}
+
+
+
+================================================
+FILE: registry/11843_Danshi-Koukousei-no-Nichijou.json
+================================================
+{
+    "id": "11843",
+    "name": "Danshi Koukousei no Nichijou",
+    "characters": {
+        "Hidenori Tabata": "50691",
+        "Yoshitake Tanaka": "50693",
+        "Tadakuni": "50689",
+        "Tadakuni's Little Sister": "54473"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/12291_Acchi-Kochi.json
+================================================
+{
+    "id": "12291",
+    "name": "Acchi Kocchi (TV)",
+    "characters": {
+        "Tsumiki Miniwa": "55839",
+        "Io Otonashi": "55841",
+        "Mayoi Katase": "55845",
+        "Hime Haruno": "55843"
+    }
+}
+
+
+
+================================================
+FILE: registry/12815_Shirokuma-Cafe.json
+================================================
+{
+    "id": "12815",
+    "name": "Shirokuma Cafe",
+    "characters": {
+        "Shirokuma": "57689",
+        "Panda": "57691",
+        "Penguin": "57693",
+        "Grizzly": "59833",
+        "Panda Mama": "58689"
+    }
+}
+
+
+
+================================================
+FILE: registry/14741_Chuunibyou-demo-Koi-ga-Shitai.json
+================================================
+{
+    "id": "14741",
+    "name": "Chuunibyou demo Koi ga Shitai!",
+    "characters": {
+        "Rikka Takanashi": "65865",
+        "Yuuta Togashi": "65863"
+    }
+}
+
+
+
+================================================
+FILE: registry/15911_Yuyushiki.json
+================================================
+{
+    "id": "15911",
+    "name": "Yuyushiki",
+    "characters": {
+        "Yukari Hinata": "76236"
+    }
+}
+
+
+
+================================================
+FILE: registry/16011_Toyko-Ravens.json
+================================================
+{
+    "id": "16011",
+    "name": "Tokyo Ravens",
+    "characters": {
+        "Harutora Tsuchimikado": "42314",
+        "Kon": "84559"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/16353_Love-Lab.json
+================================================
+{
+    "id": "16353",
+    "name": "Love Lab",
+    "characters": {
+        "Natsuo Maki": "74271",
+        "Riko Kurahashi": "74269"
+    }
+}
+
+
+
+================================================
+FILE: registry/16417_Tamako-Market.json
+================================================
+{
+    "id": "16417",
+    "name": "Tamako Market",
+    "characters": {
+        "Anko Kitashirakawa": "75184"
+    }
+}
+
+
+
+================================================
+FILE: registry/16732_Kiniro-Mosaic.json
+================================================
+{
+    "id": "16732",
+    "name": "Kiniro Mosaic",
+    "characters": {
+        "Alice Cartelet": "50227",
+        "Youko Inokuma": "50231",
+        "Karen Kujou": "50223"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/16742_WataMote.json
+================================================
+{
+    "id": "16742",
+    "name": "Watashi ga Motenai no wa Dou Kangaetemo Omaera ga Warui!",
+    "characters": {
+        "Tomoko Kuroki": "50057"
+    }
+}
+
+
+
+================================================
+FILE: registry/17549_Non-Non-Biyori.json
+================================================
+{
+    "id": "17549",
+    "name": "Non Non Biyori",
+    "characters": {
+        "Renge Miyauchi": "54151",
+        "Komari Koshigaya": "54149",
+        "Natsumi Koshigaya": "54147",
+        "Hotaru Ichijou": "54145"
+    }
+}
+
+
+
+================================================
+FILE: registry/18153_Kyoukai-no-Kanata.json
+================================================
+{
+    "id": "18153",
+    "name": "Kyoukai no Kanata",
+    "characters": {
+        "Mirai Kuriyama": "81751",
+        "Akihito Kanbara": "81757",
+        "Mitsuki Nase": "81753",
+        "Hiroomi Nase": "81763"
+    }
+}
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star.json
+================================================
+{
+    "id": "1887",
+    "name": "Lucky☆Star",
+    "characters": {
+        "Konata Izumi": "2169",
+        "Kagami Hiiragi": "2171",
+        "Tsukasa Hiiragi": "2170",
+        "Miyuki Takara": "2172",
+        "Misao Kusakabe": "4231",
+        "Minami Iwasaki": "3245",
+        "Yutaka Kobayakawa": "3246",
+        "Misao Kusakabe": "4231",
+        "Patricia Martin": "4229",
+        "Ayano Minegishi": "4230"
+    }
+}
+
+
+
+================================================
+FILE: registry/199_Spirited-Away.json
+================================================
+{
+    "id": "199",
+    "name": "Spirited Away",
+    "characters": {
+        "Kaonashi": "8298"
+    }
+}
+
+
+
+================================================
+FILE: registry/20507_Noragami.json
+================================================
+{
+    "id": "20507",
+    "name": "Noragami",
+    "characters": {
+        "Yato": "84677",
+        "Yukine": "84681"
+    }
+}
+
+
+
+================================================
+FILE: registry/20541_Mikakunin-de-Shinkoukei.json
+================================================
+{
+    "id": "20541",
+    "name": "Mikakunin de Shinkoukei",
+    "characters": {
+        "Mashiro Mitsumine": "91971",
+        "Benio Yonomori": "91973",
+        "Kobeni Yonomori": "91969",
+        "Hakuya Mitsumine": "92877"
+    }
+}
+
+
+
+================================================
+FILE: registry/20709_Sabage-bu.json
+================================================
+{
+    "id": "20709",
+    "name": "Sabage-bu",
+    "characters": {
+        "Momoka Sonokawa": "104939",
+        "Urara Kasugano": "104945",
+        "Miou Ootori": "104941",
+        "Kayo Goutokuji": "104947",
+        "Maya Kyoudou": "104943",
+        "Kazue Sonokawa": "109951"
+    }
+}
+
+
+
+================================================
+FILE: registry/21273_GochiUsa.json
+================================================
+{
+    "id": "21273",
+    "name": "Gochuumon wa Usagi Desu ka?",
+    "characters": {
+        "Chino Kafuu": "94941",
+        "Kokoa Hoto": "84491",
+        "Sharo Kirima": "94947",
+        "Chiya Ujimatsu": "94945",
+        "Megumi Natsu": "94955",
+        "Maya Jouga": "94953",
+        "Rize Tedeza": "94943",
+        "Tippy": "103091"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/2167_Clannad.json
+================================================
+{
+    "id": "2167",
+    "name": "Clannad",
+    "characters": {
+        "Tomoya Okazaki": "4606",
+        "Fuuko Ibuki": "4601",
+        "Ushio Okazaki": "10342",
+        "Youhei Sunohara": "4610"
+    }
+}
+
+
+
+================================================
+FILE: registry/22789_Barakamon.json
+================================================
+{
+    "id": "22789",
+    "name": "Barakamon",
+    "characters": {
+        "Naru Kotoishi": "31273",
+        "Sei Handa": "31274",
+        "Hina Kubota": "106357",
+        "Director": "113481"
+    }
+}
+
+
+
+================================================
+FILE: registry/28825_Himouto-Umaru-chan.json
+================================================
+{
+    "id": "28825",
+    "name": "Himouto! Umaru-chan",
+    "characters": {
+        "Umaru Doma": "92797",
+        "Taihei Doma": "92799"
+    }
+}
+
+
+
+================================================
+FILE: registry/2890_Ponyo.json
+================================================
+{
+    "id": "2890",
+    "name": "Gake no Ue no Ponyo",
+    "characters": {
+        "Ponyo": "14286",
+        "Sousuke": "15009"
+    }
+}
+
+
+
+================================================
+FILE: registry/30276_One-Punch-Man.json
+================================================
+{
+    "id": "30276",
+    "name": "One Punch Man",
+    "characters": {
+        "Saitama": "73935",
+        "Speed-o'-Sound Sonic": "74167",
+        "Genos": "73979",
+        "Snek": "75460"
+    }
+}
+
+
+
+================================================
+FILE: registry/30355_Wakaba-Girl.json
+================================================
+{
+    "id": "30355",
+    "name": "Wakaba*Girl",
+    "characters": {
+        "Mao Kurokawa": "128661"
+    }
+}
+
+
+
+================================================
+FILE: registry/30831_KonoSuba.json
+================================================
+{
+    "id": "30831",
+    "name": "Kono Subarashii Sekai ni Shukufuku wo!",
+    "characters": {
+        "Megumin": "117225",
+        "Kazuma Satou": "117221",
+        "Aqua": "117223",
+        "Lalatina Dustiness Ford": "117285"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/31376_Flying-Witch.json
+================================================
+{
+    "id": "31376",
+    "name": "Flying Witch",
+    "characters": {
+        "Makoto Kowata": "131833",
+        "Nao Ishiwatari": "138430",
+        "Chito": "138509"
+    }
+}
+
+
+
+================================================
+FILE: registry/31953_New-Game.json
+================================================
+{
+    "id": "31953",
+    "name": "New Game!",
+    "characters": {
+        "Hifumi Takimoto": "129071",
+        "Nene Sakura": "139286",
+        "Aoba Suzukaze": "129052"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/32526_Love-Live-Sunshine.json
+================================================
+{
+    "id": "32526",
+    "name": "Love Live! Sunshine!!",
+    "characters": {
+        "Chika Takami": "134090",
+        "You Watanabe": "135407",
+        "Riko Sakurauchi": "135404",
+        "Yoshiko Tsushima": "135408",
+        "Hanamaru Kunikida": "135409",
+        "Ruby Kurosawa": "135410",
+        "Dia Kurosawa": "135406",
+        "Kanan Matsuura": "135405",
+        "Mari Ohara": "135140"
+    }
+}
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid.json
+================================================
+{
+    "id": "33206",
+    "name": "Kobayashi-san Chi no Maid Dragon",
+    "characters": {
+        "Kanna Kamui": "136728",
+        "Tooru": "136727",
+        "Kobayashi": "136726",
+        "Quetzalcoatl": "136731",
+        "Riko Saikawa": "136732",
+        "Shouta Magatsuchi": "136735"
+    }
+}
+
+
+
+================================================
+FILE: registry/33489_Little-Witch-Academia.json
+================================================
+{
+    "id": "33489",
+    "name": "Little Witch Academia (TV)",
+    "characters": {
+        "Atsuko Kagari": "81645",
+        "Lotte Jansson": "81711",
+        "Sucy Manbavaran": "81699"
+    }
+}
+
+
+
+================================================
+FILE: registry/33731_Gabriel-Dropout.json
+================================================
+{
+    "id": "33731",
+    "name": "Gabriel DropOut",
+    "characters": {
+        "Tapris Sugarbell Chisaki": "148397",
+        "Vignette Tsukinose April": "143075",
+        "Gabriel Tenma White": "143074",
+        "Satanichia Kurumizawa McDowell": "143076",
+        "Raphiel Shiraha Ainsworth": "143077"
+    }
+}
+
+
+
+================================================
+FILE: registry/34599_Made-in-Abyss.json
+================================================
+{
+    "id": "34599",
+    "name": "Made in Abyss",
+    "characters": {
+        "Riko": "137239",
+        "Reg": "140046",
+        "Nanachi": "140060"
+    }
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp.json
+================================================
+{
+    "id":"34798",
+    "name":"Yuru Camp△",
+    "characters":{
+        "Nadeshiko Kagamihara":"152120",
+        "Rin Shima":"152119",
+        "Aoi Inuyama": "152123",
+        "Chiaki Oogaki": "152122",
+        "Ena Saitou": "152121"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/37614_Hitoribocchi-no-Marumaru-Seikatsu.json
+================================================
+{
+    "id": "37614",
+    "name": "Hitoribocchi no Marumaru Seikatsu",
+    "characters": {
+        "Aru Honshou": "148606",
+        "Nako Sunao": "144574"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/37993_Wataten.json
+================================================
+{
+    "id": "37993",
+    "name": "Watashi ni Tenshi ga Maiorita!",
+    "characters": {
+        "Miyako Hoshino": "164021",
+        "Hinata Hoshino": "164023",
+        "Hana Shirosaki": "164022",
+        "Yuuna Matsumoto": "169042"
+    }
+}
+
+
+
+================================================
+FILE: registry/37999_Kaguya-sama-wa-Kokurasetai.json
+================================================
+{
+    "id": "37999",
+    "name": "Kaguya-sama wa Kokurasetai: Tensai-tachi no Renai Zunousen",
+    "characters": {
+        "Chika Fujiwara": "140810"
+    }
+}
+
+
+
+================================================
+FILE: registry/38619_Joshikousei-no-Mudazukai.json
+================================================
+{
+    "id": "38619",
+    "name": "Joshikousei no Mudazukai",
+    "characters": {
+        "Minami Yamamoto": "168491",
+        "Saku Momoi": "168492",
+        "Nozomu Tanaka": "171675",
+        "Akane Kikuchi": "168495"
+    }
+}
+
+
+
+================================================
+FILE: registry/39071_Machikado-Mazoku.json
+================================================
+{
+    "id": "39071",
+    "name": "Machikado Mazoku",
+    "characters": {
+        "Yuuko Yoshida": "170466",
+        "Shion Ogura": "172080",
+        "Anri Sata": "172079",
+        "Momo Chiyoda": "170467"
+    }
+}
+
+
+
+================================================
+FILE: registry/39292_Priconne.json
+================================================
+{
+    "id": "39292",
+    "name": "Princess Connect! Re:Dive",
+    "characters": {
+        "Karyl": "176544"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/3958_Kannagi.json
+================================================
+{
+    "id": "3958",
+    "name": "Kannagi",
+    "characters": {
+        "Nagi": "6499",
+        "Jin Mikuriya":"14775"
+    }
+}
+
+
+
+================================================
+FILE: registry/39730_Houkago-Teibou-Nisshi.json
+================================================
+{
+    "id": "39730",
+    "name": "Houkago Teibou Nisshi",
+    "characters": {
+        "Yuuki Kuroiwa": "179212",
+        "Hina Tsurugi": "179211",
+        "Makoto Oono": "179214",
+        "Natsumi Hodaka": "179213",
+        "Sayaka Kotani": "179215"
+    }
+}
+
+
+
+================================================
+FILE: registry/40930_Azur-Lane-Bisoku-Zenshin.json
+================================================
+{
+    "id":"40930",
+    "name":"Azur Lane: Bisoku Zenshin!",
+    "characters": {
+        "Javelin": "173697",
+        "Mikasa": "174657",
+        "Z23": "174536",
+        "Ayanami": "173698",
+        "Minneapolis": "193297",
+        "Laffey": "171804"
+    }
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar.json
+================================================
+{
+    "id": "41169",
+    "name": "Love Live! Superstar!!",
+    "characters": {
+        "Kanon Shibuya": "184716",
+        "Keke Tang": "184717",
+        "Sumire Heanna": "186692",
+        "Chisato Arashi": "182319",
+        "Ren Hazuki": "186691"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/416_Porco-Rosso.json
+================================================
+{
+    "id": "416",
+    "name": "Kurenai no Buta",
+    "characters": {
+        "Porco Rosso": "7747"
+    }
+}
+
+
+
+================================================
+FILE: registry/4224_Toradora.json
+================================================
+{
+    "id": "4224",
+    "name": "Toradora!",
+    "characters": {
+        "Taiga Aisaka": "12064",
+        "Minori Kushieda": "12305"
+    }
+}
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation.json
+================================================
+{
+    "id": "477",
+    "name": "Aria the Animation",
+    "characters": {
+        "Akari Mizunashi": "378",
+        "Alicia Florence": "379",
+        "Aria Pokoteng": "4786",
+        "Athena Glory": "383",
+        "Alice Carroll": "382"
+    }
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock.json
+================================================
+{
+    "id": "47917",
+    "name": "Bocchi the Rock!",
+    "characters": {
+        "Hitori Gotou": "206276",
+        "Ryou Yamada": "206278",
+        "Ikuyo Kita": "206279",
+        "Nijika Ijichi": "206277",
+        "Seika Ijichi": "218547"
+    }
+}
+
+
+
+================================================
+FILE: registry/50388_Kunoichi-Tsubaki-no-Mune-no-Uchi.json
+================================================
+{
+    "id":"50338",
+    "name":"Kunoichi Tsubaki no Mune no Uchi",
+    "characters": {
+        "Tsubaki": "201163",
+        "Sazanka": "201164",
+        "Asagao": "201166"
+    }
+}
+
+
+
+================================================
+FILE: registry/5680_K-On.json
+================================================
+{
+    "id": "5680",
+    "name":"K-On!",
+    "characters": {
+        "Yui Hirasawa": "19565",
+        "Mio Akiyama": "19566",
+        "Ritsu Tainaka": "19567", 
+        "Tsumugi Kotobuki": "19568",
+        "Ui Hirasawa": "19571",
+        "Azusa Nakano": "21173"
+    }
+}
+
+
+
+================================================
+FILE: registry/6213_Toaru-Kagaku-no-Railgun.json
+================================================
+{
+    "id": "6213",
+    "name": "Toaru Kagaku no Railgun",
+    "characters": {
+        "Kuroko Shirai": "17017"
+    }
+}
+
+
+
+================================================
+FILE: registry/8557_Shinryaku-Ika-Musume.json
+================================================
+{
+    "id": "8557",
+    "name": "Shinryaku! Ika Musume",
+    "characters": {
+        "Ika Musume": "20512",
+        "Takeru Aizawa": "37242",
+        "Eiko Aizawa": "34653",
+        "Chizuru Aizawa": "34654",
+        "Sanae Nagatsuki": "34656"
+    }
+}
+
+
+
+
+================================================
+FILE: registry/918_Gintama.json
+================================================
+{
+    "id": "918",
+    "name": "Gintama",
+    "characters": {
+        "Gintoki Sakata": "672",
+        "Kagura": "674"
+    }
+}
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0001.json
+================================================
+{
+    "characters": [
+        "Hakase Shinonome",
+        "Sakamoto"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://media1.tenor.com/images/ca6180262fb95f373e2808f75effecb1/tenor.gif?itemid=5631139"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0002.json
+================================================
+{
+    "characters": [
+        "Yuuko Aioi",
+        "Mother Aioi"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://thumbs.gfycat.com/AllValuableJuliabutterfly-size_restricted.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0003.json
+================================================
+{
+    "characters": [
+        "Nano Shinonome",
+        "Hakase Shinonome",
+        "Sakamoto"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://i.gifer.com/QhdQ.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0004.json
+================================================
+{
+    "characters": [
+        "Yuuko Aioi"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://data.whicdn.com/images/246943076/original.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0005.json
+================================================
+{
+    "characters": [
+        "Yuuko Aioi",
+        "Mai Minakami",
+        "Mio Naganohara"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://24.media.tumblr.com/a4f4c72048838edb3a01176dbd373285/tumblr_mkhe65E8if1r8tyjfo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0006.json
+================================================
+{
+    "characters": [
+        "Yuuko Aioi"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://i.pinimg.com/originals/43/a7/a4/43a7a4a7f681bc92671bad2b7bcdf21f.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0007.json
+================================================
+{
+    "characters": [
+        "Yuuko Aioi"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://image.myanimelist.net/ui/sefOExMnsDEhRAOFE2OLRfRw-X5yTWsrWkFiUf6zHQUXLINoSQoMrmRFYuB5FA5vf4L93xWKuGx2yN8uJo_QYw"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0008.json
+================================================
+{
+    "characters": [
+        "Hakase Shinonome",
+        "Sakamoto"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://66.media.tumblr.com/a04c45bcfcba78ebfdb314ece107d4f9/tumblr_nlimrubnk81r5xzspo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0009.json
+================================================
+{
+    "characters": [
+        "Principal Shinonome"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://i.imgur.com/6rcwMdV.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0010.json
+================================================
+{
+    "characters": [
+        "Principal Shinonome"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://i.imgur.com/hl3qSQw.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0011.json
+================================================
+{
+    "characters": [
+        "Mio Naganohara"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://25.media.tumblr.com/tumblr_m6r2fnOPGO1qzvtljo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10165_Nichijou/0012.json
+================================================
+{
+    "characters": [
+        "Yuuko Aioi"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://66.media.tumblr.com/d2fe289d715e7f5bdaaab43044f46aae/tumblr_mgjpmthAs61r8cfqxo1_400.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0001.json
+================================================
+{
+    "characters": [
+        "Chihaya Kisaragi"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "https://c.tenor.com/J8WPgskXa78AAAAC/chihaya-kisaragi-chihaya.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0002.json
+================================================
+{
+    "characters": [
+        "Chihaya Kisaragi",
+        "Haruka Amami"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://i.imgur.com/u7X6VbA.gif"
+
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0003.json
+================================================
+{
+    "characters": [
+        "Chihaya Kisaragi"
+    ],
+    "sentiments": [
+        "crying"
+    ],
+    "url": "https://archive.nyafuu.org/foolfuuka/boards/c/image/1372/09/1372099431769.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0004.json
+================================================
+{
+    "characters": [
+        "Yukiho Hagiwara"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://c.tenor.com/J-QMqbe3g10AAAAC/hagiwara-yukiho-idolmaster.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0005.json
+================================================
+{
+    "characters": [
+        "Iori Minase",
+        "Yayoi Takatsuki"
+    ],
+    "sentiments": [
+        "happy"
+    ],
+    "url": "https://cdn43.picsart.com/167066076000202.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0006.json
+================================================
+{
+    "characters": [
+        "Chihaya Kisaragi"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "https://pa1.narvii.com/6256/78853027f092578f70c013114a47b1714c37b326_00.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0007.json
+================================================
+{
+    "characters": [
+        "Miki Hoshii"
+    ],
+    "sentiments": [ "eating" ],
+    "url": "https://c.tenor.com/z2G0jerRJvYAAAAC/idolmaster-hoshii_miki.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0008.json
+================================================
+{
+    "characters": [
+        "Iori Minase"
+    ],
+    "sentiments": [],
+    "url": "https://animesher.com/orig/0/81/810/8108/animesher.com_gif-the-idolmster-girl-810850.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0009.json
+================================================
+{
+    "characters": [
+        "Ami Futami",
+        "Mami Futami",
+        "Hibiki Ganaha"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "https://c.tenor.com/yKSA1FNuwq0AAAAC/idol-master-singing.gif"
+}
+
+
+
+================================================
+FILE: registry/10278_Idolmaster/0010.json
+================================================
+{
+    "characters": [
+        "Iori Minase",
+        "Azusa Miura",
+        "Ami Futami"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/original/001/104/986/18e.gif"
+}
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri/0001.json
+================================================
+{
+    "characters": [
+        "Akari Akaza"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://imgur.com/uB35ORX.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri/0002.json
+================================================
+{
+    "characters": [
+        "Kyouko Toshinou"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://gifimage.net/wp-content/uploads/2017/11/eating-anime-gif-9.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri/0003.json
+================================================
+{
+    "characters": [
+        "Kyouko Toshinou"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://adventuresofclumsyrella.files.wordpress.com/2018/04/anime-thumbs-up-gif-25.gif?w=367"
+}
+
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri/0004.json
+================================================
+{
+    "characters": [
+        "Kyouko Toshinou"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://media.tenor.com/images/c046536502567333819dc324c75e765d/tenor.gif"
+}
+
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri/0005.json
+================================================
+{
+    "characters": [
+        "Akari Akaza",
+        "Kyouko Toshinou"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://66.media.tumblr.com/a8ba6c71b3050f3c08446c953663f2b6/tumblr_oekibpb6ib1vveadmo1_400.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri/0006.json
+================================================
+{
+    "characters": [
+        "Akari Akaza"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://66.media.tumblr.com/7ade3edceb007ddcbc97444066e69269/tumblr_o85vjot4FM1vveadmo1_400.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/10495_Yuru-Yuri/0007.json
+================================================
+{
+    "characters": [
+        "Kyouko Toshinou",
+        "Akari Akaza"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://image.myanimelist.net/ui/BQM6jEZ-UJLgGUuvrNkYUFk2Ae92E1tAeAfjk_pGLpKnHfWiikue5-m1fMe8_1TjRXlLKNwbrQTs1EfUN5ol3A"
+}
+
+
+
+================================================
+FILE: registry/10711_Plastic-Neesan/0001.json
+================================================
+{
+    "characters": [
+        "Iroe Genma",
+        "Hazuki Okamoto"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://i.imgur.com/8pFCDrn.gif"
+}
+
+
+
+
+================================================
+FILE: registry/11843_Danshi-Koukousei-no-Nichijou/0001.json
+================================================
+{
+    "characters": [
+        "Tadakuni's Little Sister"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://pa1.narvii.com/5626/aad3f0a8834d4f8aca24e93f57dadc7c708228ed_00.gif"
+}
+
+
+
+
+================================================
+FILE: registry/11843_Danshi-Koukousei-no-Nichijou/0002.json
+================================================
+{
+    "characters": [
+        "Hidenori Tabata", 
+        "Yoshitake Tanaka",
+        "Tadakuni"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://pa1.narvii.com/5774/e87420d9c9896a62d2baf1e8add4445287eea74f_00.gif"
+}
+
+
+
+
+================================================
+FILE: registry/11843_Danshi-Koukousei-no-Nichijou/0003.json
+================================================
+{
+    "characters": [
+        "Hidenori Tabata",
+        "Yoshitake Tanaka"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://d310a9hpolx59w.cloudfront.net/users/avatars/23769342/mktpl_large/Daily_Life_of_High_School_Boys_Icon.gif"
+}
+
+
+
+
+================================================
+FILE: registry/11843_Danshi-Koukousei-no-Nichijou/0004.json
+================================================
+{
+    "characters": [
+        "Hidenori Tabata"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://i.pinimg.com/originals/2e/e3/04/2ee3045b39a44a299aba33c84ebd9a87.gif"
+}
+
+
+
+
+================================================
+FILE: registry/12291_Acchi-Kochi/0001.json
+================================================
+{
+    "characters": [
+        "Tsumiki Miniwa",
+        "Io Otonashi"
+    ],
+    "sentiments": [
+        "eating",
+        "love"
+    ],
+    "url": "https://31.media.tumblr.com/b7bba9fdfb521e5fbd26a53c9092de43/tumblr_mruj12y6TL1r922azo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/12291_Acchi-Kochi/0002.json
+================================================
+{
+    "characters": [
+        "Mayoi Katase",
+        "Hime Haruno"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://lenarosaliefrances.files.wordpress.com/2014/08/pedobear_acchi_kocchi_584.gif"
+}
+
+
+
+
+================================================
+FILE: registry/12815_Shirokuma-Cafe/0001.json
+================================================
+{
+    "characters": [
+        "Panda"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://data.whicdn.com/images/191120579/original.gif"
+}
+
+
+
+
+================================================
+FILE: registry/12815_Shirokuma-Cafe/0002.json
+================================================
+{
+    "characters": [
+        "Shirokuma",
+        "Panda",
+        "Penguin",
+        "Grizzly"
+    ],
+    "sentiments": [
+        "eating",
+        "bored"
+    ],
+    "url": "https://38.media.tumblr.com/543fc4f39fd25035ea8dd9fcae4de0bc/tumblr_n57l6qso421rb2cnyo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/12815_Shirokuma-Cafe/0003.json
+================================================
+{
+    "characters": [
+        "Panda"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://i.imgur.com/jJZoCQw.gif"
+}
+
+
+
+
+================================================
+FILE: registry/12815_Shirokuma-Cafe/0004.json
+================================================
+{
+    "characters": [
+        "Panda",
+        "Panda Mama"
+    ],
+    "sentiments": [
+        "relaxed"
+    ],
+    "url": "https://welcometobridgetown.files.wordpress.com/2018/10/polar-bear-cafe-relaxing.gif"
+}
+
+
+
+
+================================================
+FILE: registry/14741_Chuunibyou-demo-Koi-ga-Shitai/0001.json
+================================================
+{
+    "characters": [
+        "Rikka Takanashi"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://i.pinimg.com/originals/24/04/c9/2404c907f1daaa77a07eb8ca97554ecd.gif"
+}
+
+
+
+
+================================================
+FILE: registry/14741_Chuunibyou-demo-Koi-ga-Shitai/0002.json
+================================================
+{
+    "characters": [
+        "Rikka Takanashi",
+        "Yuuta Togashi"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://emmaslaysdragons.files.wordpress.com/2014/07/ihkmvnb5qiyry.gif"
+}
+
+
+
+
+================================================
+FILE: registry/15911_Yuyushiki/0001.json
+================================================
+{
+    "characters": [
+        "Yukari Hinata"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://mrwgifs.com/wp-content/uploads/2014/05/Bored-Girl-In-Yuyushiki-Anime-Playing-With-a-Computer-Screen.gif"
+}
+
+
+
+
+================================================
+FILE: registry/16011_Toyko-Ravens/0001.json
+================================================
+{
+    "characters": [
+         "Harutora Tsuchimikado",
+         "Kon"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://i.pinimg.com/originals/df/3e/20/df3e20a5bc34b3b125c991dd31c1c49b.gif"
+}
+
+
+
+
+================================================
+FILE: registry/16011_Toyko-Ravens/0002.json
+================================================
+{
+    "characters": [
+        "Kon"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://33.media.tumblr.com/ce43754b2d0998ff3ff56edcc0003f1f/tumblr_nev0nwp4oU1thjidko7_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/16353_Love-Lab/0001.json
+================================================
+{
+    "characters": [
+        "Natsuo Maki",
+        "Riko Kurahashi"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://data.whicdn.com/images/272774695/original.gif"
+}
+
+
+
+
+================================================
+FILE: registry/16353_Love-Lab/0002.json
+================================================
+{
+    "characters": [
+        "Natsuo Maki"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://media0.giphy.com/media/JXibbAa7ysN9K/source.gif"
+}
+
+
+
+
+================================================
+FILE: registry/16353_Love-Lab/0003.json
+================================================
+{
+    "characters": [
+        "Riko Kurahashi"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://media1.tenor.com/images/f8539f656d2ed90be7cd3bbe95d263d2/tenor.gif?itemid=6015959"
+}
+
+
+
+
+================================================
+FILE: registry/16417_Tamako-Market/0001.json
+================================================
+{
+    "characters": [
+        "Anko Kitashirakawa"
+    ],
+    "sentiments": [
+        "insult"
+    ],
+    "url": "https://media.giphy.com/media/4QxQgWZHbeYwM/giphy.gif"
+}
+
+
+
+
+================================================
+FILE: registry/16732_Kiniro-Mosaic/0001.json
+================================================
+{
+    "characters": [
+        "Alice Cartelet",
+        "Youko Inokuma"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://gifimage.net/wp-content/uploads/2018/11/cute-anime-girl-hug-gif-3.gif"
+}
+
+
+
+
+================================================
+FILE: registry/16732_Kiniro-Mosaic/0002.json
+================================================
+{
+    "characters": [
+        "Alice Cartelet",
+        "Karen Kujou"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://media1.tenor.com/images/4ba5c04950f4a7dfc18646d372619212/tenor.gif?itemid=14566836"
+}
+
+
+
+
+================================================
+FILE: registry/16742_WataMote/0001.json
+================================================
+{
+    "characters": [
+        "Tomoko Kuroki"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://media3.giphy.com/media/13lRBLnBpXXsS4/giphy.gif"
+}
+
+
+
+
+================================================
+FILE: registry/17549_Non-Non-Biyori/0001.json
+================================================
+{
+    "characters": [
+        "Renge Miyauchi",
+        "Natsumi Koshigaya"
+    ],
+    "sentiments": [
+        "shrug"
+    ],
+    "url": "https://i.imgur.com/7PbuClC.gif"
+}
+
+
+
+
+================================================
+FILE: registry/17549_Non-Non-Biyori/0002.json
+================================================
+{
+    "characters": [
+        "Renge Miyauchi",
+        "Komari Koshigaya"
+    ],
+    "sentiments": [
+        "celebrate"
+    ],
+    "url": "https://steamuserimages-a.akamaihd.net/ugc/431571327805824751/01B63867EF98F0125905037E0A37F03A1E66D79D/"
+}
+
+
+
+
+================================================
+FILE: registry/17549_Non-Non-Biyori/0003.json
+================================================
+{
+    "characters": [
+        "Komari Koshigaya"
+    ],
+    "sentiments": [
+        "crying"
+    ],
+    "url": "https://66.media.tumblr.com/5c975b28495e8524499eeb9cf9297255/tumblr_p76z0heVxD1uhe17yo1_400.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/17549_Non-Non-Biyori/0004.json
+================================================
+{
+    "characters": [
+        "Renge Miyauchi",
+        "Komari Koshigaya",
+        "Natsumi Koshigaya",
+        "Hotaru Ichijou"
+    ],
+    "sentiments": [
+        "celebrate"
+    ],
+    "url": "https://pa1.narvii.com/5899/5b011f85f812182106d555e1aed048621533826d_00.gif"
+}
+
+
+
+
+================================================
+FILE: registry/18153_Kyoukai-no-Kanata/0001.json
+================================================
+{
+    "characters": [
+        "Mirai Kuriyama",
+        "Akihito Kanbara", 
+        "Mitsuki Nase",
+        "Hiroomi Nase"
+    ],
+    "sentiments": [
+        "love",
+        "attack"
+    ],
+    "url": "https://i.imgur.com/Pcv65cs.gif"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0001.json
+================================================
+{
+    "characters": [
+        "Konata Izumi"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://media1.giphy.com/media/ASpfgIKxGtrHi/source.gif"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0002.json
+================================================
+{
+    "characters": [
+        "Konata Izumi",
+        "Kagami Hiiragi",
+        "Tsukasa Hiiragi",
+        "Miyuki Takara"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://i.gifer.com/XluS.gif"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0003.json
+================================================
+{
+    "characters": [
+        "Konata Izumi"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://i.imgur.com/y6IKiaR.gif"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0004.json
+================================================
+{
+    "characters": [
+        "Konata Izumi",
+        "Kagami Hiiragi"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://image.myanimelist.net/ui/ogNrt6xjoxcgp7z0v_1Zi-3E8I5D_8RPLRJHHGL-ZipC9ZYMpRCOsomye7nwr791F96QVa92InqnRSG_S0x6lWCoOdckkrVHFCZPJWVqv1k"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0005.json
+================================================
+{
+    "characters": [
+        "Konata Izumi",
+        "Patricia Martin"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/original/000/790/805/efe.gif"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0006.json
+================================================
+{
+    "characters": [
+        "Kagami Hiiragi",
+        "Tsukasa Hiiragi",
+        "Miyuki Takara",
+        "Misao Kusakabe"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://steamuserimages-a.akamaihd.net/ugc/41975715024346550/0FBE41F49F6D3C59134D4D80D26BED7B095CB1F8/"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0007.json
+================================================
+{
+    "characters": [
+        "Konata Izumi",
+        "Kagami Hiiragi", 
+        "Tsukasa Hiiragi",
+        "Miyuki Takara", 
+        "Misao Kusakabe", 
+        "Minami Iwasaki", 
+        "Yutaka Kobayakawa",
+        "Misao Kusakabe", 
+        "Patricia Martin",
+        "Ayano Minegishi"
+    ],
+    "sentiments": [
+        "celebrate"
+    ],
+    "url": "https://24.media.tumblr.com/cd80262a2cc28ad62ff56d656405cfd4/tumblr_mrkp9abGcZ1sq9yswo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0008.json
+================================================
+{
+    "characters": [
+        "Konata Izumi",
+        "Tsukasa Hiiragi"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://c.tenor.com/yFDrE0-KetUAAAAC/lucky-star-thumbs-up.gif"
+}
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0009.json
+================================================
+{
+    "characters": [
+        "Kagami Hiiragi"
+    ],
+    "sentiments": [
+        "embarrassed"
+    ],
+    "url": "https://c.tenor.com/o0hOvZOnBxkAAAAC/lucky-star-gifs-anime.gif"
+}
+
+
+
+================================================
+FILE: registry/1887_Lucky-Star/0010.json
+================================================
+{
+    "characters": [
+        "Konata Izumi",
+        "Kagami Hiiragi",
+        "Tsukasa Hiiragi",
+        "Miyuki Takara"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://giffiles.alphacoders.com/209/209847.gif"
+}
+
+
+
+================================================
+FILE: registry/199_Spirited-Away/0001.json
+================================================
+{
+    "characters": [
+        "Kaonashi"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://66.media.tumblr.com/46d02caceed413e8d4a94dc6a397aedf/tumblr_ot6fzs9VFr1uxvvvzo1_400.gif"
+}
+
+
+
+
+================================================
+FILE: registry/20507_Noragami/0001.json
+================================================
+{
+    "characters": [
+        "Yato",
+        "Yukine"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://media.giphy.com/media/xYy3O2fGTfflS/giphy.gif"
+}
+
+
+
+
+================================================
+FILE: registry/20507_Noragami/0002.json
+================================================
+{
+    "characters": [
+        "Yato"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://i.pinimg.com/originals/b2/1e/eb/b21eebc40e9fb6b52d08aaa60216bea3.gif"
+}
+
+
+
+
+================================================
+FILE: registry/20541_Mikakunin-de-Shinkoukei/0001.json
+================================================
+{
+    "characters": [
+        "Mashiro Mitsumine"
+    ],
+    "sentiments": [ "dancing" ],
+    "url": "https://c.tenor.com/B-0yqZhzZMkAAAAC/dance-loli.gif"
+}
+
+
+
+================================================
+FILE: registry/20541_Mikakunin-de-Shinkoukei/0002.json
+================================================
+{
+    "characters": [
+        "Mashiro Mitsumine"
+    ],
+    "sentiments": ["shock"],
+    "url": "https://i.gifer.com/9otw.gif"
+}
+
+
+
+================================================
+FILE: registry/20541_Mikakunin-de-Shinkoukei/0003.json
+================================================
+{
+    "characters": [
+        "Mashiro Mitsumine"
+    ],
+    "sentiments": ["happy"],
+    "url": "https://i.pinimg.com/originals/55/16/e6/5516e69d2d158ec1806fa39cabd3f329.gif"
+}
+
+
+
+================================================
+FILE: registry/20541_Mikakunin-de-Shinkoukei/0004.json
+================================================
+{
+    "characters": [
+        "Mashiro Mitsumine",
+        "Benio Yonomori"
+    ],
+    "sentiments": ["happy"],
+    "url": "http://i.imgur.com/4Ya4jXI.gif"
+}
+
+
+
+================================================
+FILE: registry/20541_Mikakunin-de-Shinkoukei/0005.json
+================================================
+{
+    "characters": [
+        "Mashiro Mitsumine",
+        "Hakuya Mitsumine",
+        "Kobeni Yonomori"
+    ],
+    "sentiments": ["love"],
+    "url": "https://animesher.com/orig/1/141/1412/14121/animesher.com_mikakunin-de-shinkoukei-gif-gifs-1412132.gif"
+}
+
+
+
+================================================
+FILE: registry/20709_Sabage-bu/0001.json
+================================================
+{
+    "characters": [
+        "Momoka Sonokawa",
+        "Urara Kasugano"
+    ],
+    "sentiments": ["attack"],
+    "url": "https://pa1.narvii.com/6317/707f514d867dc90c943b1c8fcd22e7042cb62bfb_hq.gif"
+}
+
+
+
+================================================
+FILE: registry/20709_Sabage-bu/0002.json
+================================================
+{
+    "characters": [
+        "Momoka Sonokawa",
+        "Urara Kasugano",
+        "Miou Ootori",
+        "Kayo Goutokuji",
+        "Maya Kyoudou"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://c.tenor.com/3ePr94NP3WYAAAAC/sabagebu-urara.gif"
+}
+
+
+
+================================================
+FILE: registry/20709_Sabage-bu/0003.json
+================================================
+{
+    "characters": [
+        "Urara Kasugano",
+        "Miou Ootori"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://c.tenor.com/s-llBUuflW8AAAAC/sabagebu-anime.gif"
+}
+
+
+
+
+================================================
+FILE: registry/20709_Sabage-bu/0004.json
+================================================
+{
+    "characters": [
+        "Momoka Sonokawa",
+        "Urara Kasugano"
+    ],
+    "sentiments": ["attack"],
+    "url": "https://c.tenor.com/moYUm6Q6n34AAAAC/anime-sabagebu.gif"
+}
+
+
+
+================================================
+FILE: registry/20709_Sabage-bu/0005.json
+================================================
+{
+    "characters": [
+        "Momoka Sonokawa",
+        "Urara Kasugano",
+        "Miou Ootori",
+        "Kayo Goutokuji",
+        "Maya Kyoudou"
+    ],
+    "sentiments": [],
+    "url": "https://i.imgur.com/HW1Aa9m.gif"
+}
+
+
+
+================================================
+FILE: registry/20709_Sabage-bu/0006.json
+================================================
+{
+    "characters": [
+        "Kazue Sonokawa"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "http://i.imgur.com/xDGZnNK.gif"
+}
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0001.json
+================================================
+{
+    "characters": [
+        "Kokoa Hoto",
+        "Sharo Kirima",
+        "Chiya Ujimatsu"
+    ],
+    "sentiments": [
+        "celebrate"
+    ],
+    "url": "https://49.media.tumblr.com/d304a627de8199be92f8aeded8ffc91d/tumblr_nxmitgfJTY1rmf97co1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0002.json
+================================================
+{
+    "characters": [
+        "Chino Kafuu",
+        "Kokoa Hoto"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://cdn48.picsart.com/173622129002202.gif"
+}
+
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0003.json
+================================================
+{
+    "characters": [
+        "Chino Kafuu"
+    ],
+    "sentiments": [],
+    "url": "https://i.pinimg.com/originals/ba/b3/9d/bab39de2e95b92fe1245835c34fbdd9f.gif"
+}
+
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0004.json
+================================================
+{
+    "characters": [
+        "Kokoa Hoto"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://media1.tenor.com/images/eb9f10615cf0965df45cacfef9fe88e6/tenor.gif?itemid=16351028"
+}
+
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0005.json
+================================================
+{
+    "characters": [
+        "Sharo Kirima"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://giffiles.alphacoders.com/184/184289.gif"
+}
+
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0006.json
+================================================
+{
+    "characters": [
+        "Megumi Natsu"
+    ],
+    "sentiments": [
+        "embarrassed"
+    ],
+    "url": "https://image.myanimelist.net/ui/G-Sm6d0qIwQxUGHIp-m2WE-1TOHhknOmfeDDnovw1Bl_44FetLFCOkFIDXxLLQCvm0gYKqvOcuxyYXhaM9t5kzGnDtYhFeELAOeK2HCYT6aeNxAxJNUEeiur2_xac0PA"
+}
+
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0007.json
+================================================
+{
+    "characters": [
+        "Chino Kafuu",
+        "Megumi Natsu",
+        "Maya Jouga",
+        "Tippy"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/original/000/998/300/fcb.gif"
+}
+
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0008.json
+================================================
+{
+    "characters": [
+        "Sharo Kirima"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://i.imgur.com/RkqKihU.gif"
+}
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0009.json
+================================================
+{
+    "characters": [
+        "Rize Tedeza"
+    ],
+    "sentiments": [],
+    "url": "https://c.tenor.com/OcG_Kq-7WB4AAAAC/gochuumon-wa-usagi-desu-ka-rize.gif"
+}
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0010.json
+================================================
+{
+    "characters": [
+        "Chino Kafuu",
+        "Kokoa Hoto"
+    ],
+    "sentiments": [
+        "love",
+        "attack"
+    ],
+    "url": "https://c.tenor.com/z3ajlGIA2K8AAAAC/hug-gochuumon-wa-usagi-desu-ka.gif"
+}
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0011.json
+================================================
+{
+    "characters": [
+        "Chino Kafuu",
+        "Chiya Ujimatsu"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "https://64.media.tumblr.com/532eefbe9f706ed3beb9c63e76c74024/16373195fa456231-a2/s640x960/a679bc0886610d2d1de1dbf7f06934ee14929532.gifv"
+
+}
+
+
+
+================================================
+FILE: registry/21273_GochiUsa/0012.json
+================================================
+{
+    "characters": [
+        "Chino Kafuu"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url":"https://oocentral.files.wordpress.com/2017/11/be886ae17935ec1d92830777d1cc1157.gif"
+}
+
+
+
+================================================
+FILE: registry/2167_Clannad/0001.json
+================================================
+{
+    "characters": [
+        "Ushio Okazaki"
+    ],
+    "sentiments": [
+        "eating",
+        "fail"
+    ],
+    "url": "https://media.giphy.com/media/moeMypqJLoS2s/giphy.gif"
+}
+
+
+
+
+================================================
+FILE: registry/2167_Clannad/0002.json
+================================================
+{
+    "characters": [
+        "Fuuko Ibuki",
+        "Ushio Okazaki"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://78.media.tumblr.com/tumblr_m4dr283VoH1rpc3vlo1_r1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/2167_Clannad/0003.json
+================================================
+{
+    "characters": [
+        "Tomoya Okazaki",
+        "Fuuko Ibuki"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://media1.tenor.com/images/10737a5037e9588b8847f2077d07d306/tenor.gif?itemid=14835806"
+}
+
+
+
+
+================================================
+FILE: registry/2167_Clannad/0004.json
+================================================
+{
+    "characters": [
+        "Tomoya Okazaki",
+        "Fuuko Ibuki",
+        "Youhei Sunohara"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://media1.tenor.com/images/70264322699f85c01f01445c2d7b32e4/tenor.gif?itemid=14835803"
+}
+
+
+
+
+================================================
+FILE: registry/22789_Barakamon/0001.json
+================================================
+{
+    "characters": [
+        "Naru Kotoishi",
+        "Sei Handa",
+        "Hina Kubota"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://media.giphy.com/media/50k273EVjZjNK/giphy.gif"
+}
+
+
+
+
+================================================
+FILE: registry/22789_Barakamon/0002.json
+================================================
+{
+    "characters": [
+        "Naru Kotoishi",
+        "Sei Handa"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://media1.tenor.com/images/74986bcbee5c4121fecac94c59502578/tenor.gif?itemid=4991199"
+}
+
+
+
+
+================================================
+FILE: registry/22789_Barakamon/0003.json
+================================================
+{
+    "characters": [
+        "Sei Handa",
+        "Director"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://pa1.narvii.com/5766/3c49602654826fa7b0b52090e2438306fcba7b19_hq.gif"
+}
+
+
+
+
+================================================
+FILE: registry/28825_Himouto-Umaru-chan/0001.json
+================================================
+{
+    "characters": [
+        "Umaru Doma",
+        "Taihei Doma"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://media1.tenor.com/images/5d712e85857780f5a2572ee7fc62171a/tenor.gif?itemid=4769741"
+}
+
+
+
+
+================================================
+FILE: registry/28825_Himouto-Umaru-chan/0002.json
+================================================
+{
+    "characters": [
+        "Umaru Doma",
+        "Taihei Doma"
+    ],
+    "sentiments": [],
+    "url": "https://lh3.googleusercontent.com/proxy/Al96vLjWAmeS0sGpj14mPAXZUo4POb4yqR-s8IZmkBczgb8AQ13tPpkURvZsrMLEUdMoYnQgalYl1Fu6f6DhN90cmEFihT3UR-OMa_fNN9aba_Sp5mCztcSl_5XHwB2CUJsknVUtUmvdxYgmeXyAAsgE-0jULtyuqA"
+}
+
+
+
+================================================
+FILE: registry/28825_Himouto-Umaru-chan/0003.json
+================================================
+{
+    "characters": [
+        "Umaru Doma"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/newsfeed/001/002/209/d31.gif"
+}
+
+
+
+================================================
+FILE: registry/2890_Ponyo/0001.json
+================================================
+{
+    "characters": [
+        "Ponyo",
+        "Sousuke"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://66.media.tumblr.com/6afdf6a0cafd374b1adaf8157799209e/tumblr_osqveeJ4UC1qzxv73o1_540.gif"
+}
+
+
+
+
+================================================
+FILE: registry/30276_One-Punch-Man/0001.json
+================================================
+{
+    "characters": [
+        "Saitama",
+        "Speed-o'-Sound Sonic"
+    ],
+    "sentiments": [
+        "attack",
+        "eating"
+    ],
+    "url": "https://i.pinimg.com/originals/95/46/ea/9546eaac49de1c64662e2306191d35ce.gif"
+}
+
+
+
+
+================================================
+FILE: registry/30276_One-Punch-Man/0002.json
+================================================
+{
+    "characters": [
+        "Saitama"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://giffiles.alphacoders.com/169/169756.gif"
+}
+
+
+
+================================================
+FILE: registry/30276_One-Punch-Man/0003.json
+================================================
+{
+    "characters": [
+        "Saitama"
+    ],
+    "sentiments": [],
+    "url": "https://c.tenor.com/IjbGZdXP80EAAAAM/one-punch-man-saitama.gif"
+}
+
+
+
+================================================
+FILE: registry/30276_One-Punch-Man/0004.json
+================================================
+{
+    "characters": [
+        "Saitama",
+        "Genos",
+        "Snek"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://s12.favim.com/gif_previews/3/391/3910/39107/3910788.gif"
+}
+
+
+
+================================================
+FILE: registry/30355_Wakaba-Girl/0001.json
+================================================
+{
+    "characters": [
+        "Mao Kurokawa"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://i.gifer.com/Ojj8.gif"
+}
+
+
+
+
+================================================
+FILE: registry/30831_KonoSuba/0001.json
+================================================
+{
+    "characters": [
+        "Megumin",
+        "Kazuma Satou",
+        "Aqua",
+        "Lalatina Dustiness Ford"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://i.gifer.com/5HhN.gif"
+}
+
+
+
+
+================================================
+FILE: registry/31376_Flying-Witch/0001.json
+================================================
+{
+    "characters": [
+        "Makoto Kowata"
+    ],
+    "sentiments": [],
+    "url": "https://i.kym-cdn.com/photos/images/newsfeed/001/104/745/0e9.gif"
+}
+
+
+
+================================================
+FILE: registry/31376_Flying-Witch/0002.json
+================================================
+{
+    "characters": [
+        "Makoto Kowata"
+    ],
+    "sentiments": [ "thumbs_up" ],
+    "url": "https://64.media.tumblr.com/ecc2f08e69e42a5a5e3ad3f27362199a/tumblr_oaq30jqQon1tydz8to1_500.gif"
+}
+
+
+
+================================================
+FILE: registry/31376_Flying-Witch/0003.json
+================================================
+{
+    "characters": [
+        "Nao Ishiwatari",
+        "Chito"
+    ],
+    "sentiments": [ ],
+    "url": "https://pa1.narvii.com/6565/17f03e04b68914bf9465aa3f7bb977b1bc2a9259_hq.gif"
+}
+
+
+
+================================================
+FILE: registry/31953_New-Game/0001.json
+================================================
+{
+    "characters": [
+        "Hifumi Takimoto"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://i.pinimg.com/originals/a9/c1/55/a9c155522574cc56904c0ba6af3387af.gif"
+}
+
+
+
+
+================================================
+FILE: registry/31953_New-Game/0002.json
+================================================
+{
+    "characters": [
+        "Nene Sakura"
+    ],
+    "sentiments": [],
+    "url": "https://i.pinimg.com/originals/b5/a6/5b/b5a65b848bc39642c5bae8e86b069560.gif"
+}
+
+
+
+================================================
+FILE: registry/31953_New-Game/0003.json
+================================================
+{
+    "characters": [
+        "Aoba Suzukaze"
+    ],
+    "sentiments": [
+        "crying"
+    ],
+    "url": "https://media2.giphy.com/media/Td8donJDFs1XZoUL4p/giphy.gif"
+}
+
+
+
+================================================
+FILE: registry/32526_Love-Live-Sunshine/0001.json
+================================================
+{
+    "characters": [
+        "Chika Takami",
+        "You Watanabe",
+        "Riko Sakurauchi"
+    ],
+    "sentiments": ["happy"],
+    "url": "https://1.bp.blogspot.com/-GButPZBGZS8/Xyl05hQIPpI/AAAAAAAACLo/gniZLRExOucmDXmPQ2HwI1Qz0o_o3QVwwCLcBGAsYHQ/s500/572bd9651413e5d6b8061bdac4137a7408c47ee0_hq.gif"
+}
+
+
+
+================================================
+FILE: registry/32526_Love-Live-Sunshine/0002.json
+================================================
+{
+    "characters": [
+        "Chika Takami",
+        "You Watanabe",
+        "Riko Sakurauchi",
+        "Yoshiko Tsushima",
+        "Hanamaru Kunikida",
+        "Ruby Kurosawa",
+        "Dia Kurosawa",
+        "Kanan Matsuura",
+        "Mari Ohara"
+    ],
+    "sentiments": [
+        "singing", 
+        "happy"
+    ],
+    "url": "https://64.media.tumblr.com/90f805cc6278440e43b718736948f67c/6094185728f6ee77-e4/s500x750/18f138b86a00a7ae0fa007d50a570a31e1eec2a0.gifv"
+}
+
+
+
+================================================
+FILE: registry/32526_Love-Live-Sunshine/0003.json
+================================================
+{
+    "characters": [
+        "You Watanabe"
+    ],
+    "sentiments": [],
+    "url": "https://c.tenor.com/5w9dFG1ys4YAAAAC/love-live.gif"
+}
+
+
+
+================================================
+FILE: registry/32526_Love-Live-Sunshine/0004.json
+================================================
+{
+    "characters": [
+        "You Watanabe"
+    ],
+    "sentiments": ["eating"],
+    "url": "https://i.kym-cdn.com/photos/images/newsfeed/001/312/906/51b.gif"
+}
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid/0001.json
+================================================
+{
+    "characters": [
+        "Kanna Kamui"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://media1.tenor.com/images/aa94097e87f4386322b9609da96676d6/tenor.gif?itemid=8294804"
+}
+
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid/0002.json
+================================================
+{
+    "characters": [
+        "Tooru"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://c.tenor.com/TXvwW9ePAt0AAAAC/dragon-maid-thumbs-up.gif"
+}
+
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid/0003.json
+================================================
+{
+    "characters": [
+        "Kanna Kamui"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://media1.tenor.com/images/674df468be43c062b27b9c773528f54e/tenor.gif?itemid=8980006"
+}
+
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid/0004.json
+================================================
+{
+    "characters": [
+        "Kanna Kamui",
+        "Tooru",
+        "Quetzalcoatl",
+        "Riko Saikawa",
+        "Shouta Magatsuchi"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://media1.tenor.com/images/1f31cea234ea925f59260e4fe679457c/tenor.gif?itemid=8037671"
+}
+
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid/0005.json
+================================================
+{
+    "characters": [
+        "Tooru"
+    ],
+    "sentiments": [
+        "shrug"
+    ],
+    "url": "https://media1.tenor.com/images/8bf3267e5f0a00eef84f9fbb6ac4ac1b/tenor.gif?itemid=13119038"
+}
+
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid/0006.json
+================================================
+{
+    "characters": [
+        "Tooru",
+        "Kobayashi"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://c.tenor.com/wm61KKEth4sAAAAC/miss-kobayashi-dragon-maid-tooru.gif"
+}
+
+
+
+================================================
+FILE: registry/33206_Kobayashi-Dragon-Maid/0007.json
+================================================
+{
+    "characters": [
+        "Tooru"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://c.tenor.com/tufVQv0DcKkAAAAC/miss-kobayashi-dragon-maid-tooru.gif"
+}
+
+
+
+================================================
+FILE: registry/33489_Little-Witch-Academia/0001.json
+================================================
+{
+    "characters": [
+        "Atsuko Kagari",
+        "Lotte Jansson"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://37.media.tumblr.com/3166729c74d63823a194d10f00dafd2a/tumblr_mklh92lxiV1ro7l7uo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/33489_Little-Witch-Academia/0002.json
+================================================
+{
+    "characters": [
+       "Atsuko Kagari",
+       "Lotte Jansson",
+       "Sucy Manbavaran"
+    ],
+    "sentiments": [
+        "bored",
+        "attack"
+    ],
+    "url": "https://images6.fanpop.com/image/photos/40600000/Little-witch-Academia-little-witch-academia-40643185-500-278.gif"
+}
+
+
+
+
+================================================
+FILE: registry/33731_Gabriel-Dropout/0001.json
+================================================
+{
+    "characters": [
+        "Tapris Sugarbell Chisaki"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://64.media.tumblr.com/25ecbae5fd3ce2e96d020490761a67e2/tumblr_on54diRkXK1twgfw0o1_400.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/33731_Gabriel-Dropout/0002.json
+================================================
+{
+    "characters": [
+        "Vignette Tsukinose April",
+        "Gabriel Tenma White"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://i.imgur.com/4wWY0dg.gif"
+}
+
+
+
+
+================================================
+FILE: registry/33731_Gabriel-Dropout/0003.json
+================================================
+{
+    "characters": [
+        "Vignette Tsukinose April"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/original/001/216/009/985.gif"
+}
+
+
+
+
+================================================
+FILE: registry/33731_Gabriel-Dropout/0004.json
+================================================
+{
+    "characters": [
+        "Tapris Sugarbell Chisaki"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://media1.tenor.com/images/1cfe3123c3bb16b4620c6191977fc6fd/tenor.gif?itemid=8339203"
+}
+
+
+
+
+================================================
+FILE: registry/33731_Gabriel-Dropout/0005.json
+================================================
+{
+    "characters": [
+        "Tapris Sugarbell Chisaki",
+        "Satanichia Kurumizawa McDowell"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://image.myanimelist.net/ui/FgSQXwnU0GElnZ3SNgHOiCSDNEPAuifII0w-IgFd1l6-rMxJxtSQ4nUItPjH_1EEc3jhVhNGToPYzYwqvO1xCRnouUasc69os3MI5aY4ksQ"
+}
+
+
+
+
+================================================
+FILE: registry/33731_Gabriel-Dropout/0006.json
+================================================
+{
+    "characters": [
+        "Vignette Tsukinose April",
+        "Gabriel Tenma White",
+        "Satanichia Kurumizawa McDowell",
+        "Raphiel Shiraha Ainsworth"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://c.tenor.com/8EF2cz2JB88AAAAd/anime-bully.gif"
+}
+
+
+
+================================================
+FILE: registry/34599_Made-in-Abyss/0001.json
+================================================
+{
+    "characters": [
+        "Riko",
+        "Reg"
+    ],
+    "sentiments": [ 
+        "love" 
+    ],
+    "url": "https://giffiles.alphacoders.com/196/196672.gif"
+}
+
+
+
+================================================
+FILE: registry/34599_Made-in-Abyss/0002.json
+================================================
+{
+    "characters": [
+        "Riko"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://64.media.tumblr.com/527525b29420b7ab669e8f326ee32149/tumblr_pd7s5na5Mx1xuom4do1_540.gifv"
+}
+
+
+
+================================================
+FILE: registry/34599_Made-in-Abyss/0003.json
+================================================
+{
+    "characters": [
+        "Nanachi",
+        "Reg"
+    ],
+    "sentiments": [
+        "love",
+        "embarrassed"
+    ],
+    "url": "https://i.imgur.com/J2MsPXv.gif"
+}
+
+
+
+================================================
+FILE: registry/34599_Made-in-Abyss/0004.json
+================================================
+{
+    "characters": [
+        "Reg",
+        "Riko"
+    ],
+    "sentiments": [],
+    "url": "https://i.pinimg.com/originals/a3/f7/22/a3f7224f32d1f47ae40e99cd3699fd29.gif"
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0001.json
+================================================
+{
+    "characters": [
+        "Nadeshiko Kagamihara",
+        "Rin Shima"
+    ],
+    "sentiments": [
+        "relaxed"
+    ],
+    "url": "https://i.imgur.com/V7iDsWU.gif"
+}
+
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0002.json
+================================================
+{
+    "characters": [
+        "Rin Shima"
+    ],
+    "sentiments": [
+        "fail",
+        "attack"
+    ],
+    "url": "https://66.media.tumblr.com/0590ed7e83fc28a5257f244d6f10eac2/tumblr_p4bymqDjkb1tx45yjo1_400.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0003.json
+================================================
+{
+    "characters": [
+        "Rin Shima"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://media1.tenor.com/images/f7731dde123c8ac0b8af4f45a574d528/tenor.gif?itemid=14894939"
+}
+
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0004.json
+================================================
+{
+    "characters": [
+        "Nadeshiko Kagamihara"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://i.pinimg.com/originals/d5/b9/d5/d5b9d53b3337e88ae6494a77e8820881.gif"
+}
+
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0005.json
+================================================
+{
+    "characters": [
+        "Nadeshiko Kagamihara"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://steamuserimages-a.akamaihd.net/ugc/925931972098243314/EC09FE2572FB3F2DA242685A376A9085B4B87370/"
+}
+
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0006.json
+================================================
+{
+    "characters": [
+        "Nadeshiko Kagamihara",
+        "Rin Shima"
+    ],
+    "sentiments": [
+        "relaxed",
+        "attack"
+    ],
+    "url": "https://image.myanimelist.net/ui/BQM6jEZ-UJLgGUuvrNkYUOtcd7svmVPsBOb39JABMSpuJ2Wu6Y-wgnen3U_qF63v0bs_XcyypSbKSdaufsQ7Iw"
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0007.json
+================================================
+{
+    "characters": [
+        "Nadeshiko Kagamihara"
+    ],
+    "sentiments": [
+        "relaxed"
+    ],
+    "url": "http://pa1.narvii.com/6744/8efca23e4ccc7a8e45668456f320261c85808491_00.gif"
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0008.json
+================================================
+{
+    "characters": [
+        "Rin Shima"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/newsfeed/001/998/544/ab4.gif"
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0009.json
+================================================
+{
+    "characters": [
+        "Aoi Inuyama"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://c.tenor.com/ovPQKoHymgAAAAAd/aoi-inuyama-yuru-camp.gif"
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0010.json
+================================================
+{
+    "characters": [
+        "Rin Shima"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://1.bp.blogspot.com/-1CMBk7176q0/Wlk-aU8GGhI/AAAAAAABCus/0kOWeQknSN8X19AmydXJtZJ0BSwUYPRdACKgBGAs/s1600/Omake%2BGif%2BAnime%2B-%2BYuru%2BCamp%2B-%2BEpisode%2B2%2B-%2BRin%2BReady%2Bto%2BCamp.gif"
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0011.json
+================================================
+{
+    "characters": [
+        "Nadeshiko Kagamihara",
+        "Rin Shima",
+        "Aoi Inuyama",
+        "Chiaki Oogaki",
+        "Ena Saitou"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://c.tenor.com/Lh5A66nAflkAAAAC/yuru-camp-slam.gif"
+}
+
+
+
+================================================
+FILE: registry/34798_Yuru-Camp/0012.json
+================================================
+{
+    "characters": [
+        "Chiaki Oogaki",
+        "Aoi Inuyama"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url":"https://64.media.tumblr.com/b0094ca24b9f89cd9c3abf2bbff95e3c/981bece356bee917-a4/s540x810/bb18c7ba96f3de0959c5fa4a710446357b3f56ba.gifv"
+}
+
+
+
+================================================
+FILE: registry/37614_Hitoribocchi-no-Marumaru-Seikatsu/0001.json
+================================================
+{
+    "characters": [
+        "Aru Honshou"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://thumbs.gfycat.com/PaleElatedBellsnake-size_restricted.gif"
+}
+
+
+
+
+================================================
+FILE: registry/37614_Hitoribocchi-no-Marumaru-Seikatsu/0002.json
+================================================
+{
+    "characters": [
+        "Aru Honshou",
+        "Nako Sunao"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://i.imgur.com/Rkb0uV8.gif"
+}
+
+
+
+
+================================================
+FILE: registry/37614_Hitoribocchi-no-Marumaru-Seikatsu/0003.json
+================================================
+{
+    "characters": [
+        "Nako Sunao"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://c.tenor.com/LbyT0UNhPfEAAAAC/anime-thumbs-up.gif"
+}
+
+
+
+================================================
+FILE: registry/37614_Hitoribocchi-no-Marumaru-Seikatsu/0004.json
+================================================
+{
+    "characters": [
+        "Aru Honshou",
+        "Nako Sunao"
+    ],
+    "sentiments": [
+        "excited",
+        "happy"
+    ],
+    "url": "https://64.media.tumblr.com/204e6f1de4d36d11912552427a44a613/tumblr_psr4dnzA6a1y0nwq1o1_540.gifv"
+}
+
+
+
+================================================
+FILE: registry/37614_Hitoribocchi-no-Marumaru-Seikatsu/0005.json
+================================================
+{
+    "characters": [
+        "Aru Honshou"
+    ],
+    "sentiments": [
+        "excited",
+        "happy"
+    ],
+    "url": "https://i.pinimg.com/originals/63/62/b0/6362b0967ea728d17555438352bd2945.gif"
+}
+
+
+
+================================================
+FILE: registry/37993_Wataten/0001.json
+================================================
+{
+    "characters": [
+        "Miyako Hoshino",
+        "Hinata Hoshino"
+    ],
+    "sentiments": [
+        "love",
+        "attack"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/newsfeed/001/448/225/063.gif"
+}
+
+
+
+
+================================================
+FILE: registry/37993_Wataten/0002.json
+================================================
+{
+    "characters": [
+        "Miyako Hoshino",
+        "Hana Shirosaki"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://media1.tenor.com/images/26a2a9c2d504544ecafa884d88079886/tenor.gif?itemid=14210721"
+}
+
+
+
+
+================================================
+FILE: registry/37993_Wataten/0003.json
+================================================
+{
+    "characters": [
+        "Hana Shirosaki"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://i.pinimg.com/originals/a7/53/5b/a7535bd81b0299dfaf11357adfefd0d4.gif"
+}
+
+
+
+
+================================================
+FILE: registry/37993_Wataten/0004.json
+================================================
+{
+    "characters": [
+        "Yuuna Matsumoto"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://c.tenor.com/28MhlA4rXBQAAAAM/wataten-yuchan.gif"
+}
+
+
+
+
+================================================
+FILE: registry/37999_Kaguya-sama-wa-Kokurasetai/0001.json
+================================================
+{
+    "characters": [
+        "Chika Fujiwara" 
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://media1.tenor.com/images/b924e35dc0eba4e34318e86481db69eb/tenor.gif?itemid=13410604"
+}
+
+
+
+
+================================================
+FILE: registry/38619_Joshikousei-no-Mudazukai/0001.json
+================================================
+{
+    "characters": [
+        "Minami Yamamoto"
+    ],
+    "sentiments": [],
+    "url": "https://c.tenor.com/TKJijflAoWsAAAAd/joshikousei-no-mudazukai-squat.gif"
+}
+
+
+
+================================================
+FILE: registry/38619_Joshikousei-no-Mudazukai/0002.json
+================================================
+{
+    "characters": [
+        "Minami Yamamoto"
+    ],
+    "sentiments": [],
+    "url": "https://c.tenor.com/viV5ZVHNmiUAAAAC/joshikouseinomudazukai-joshikousei.gif"
+}
+
+
+
+================================================
+FILE: registry/38619_Joshikousei-no-Mudazukai/0003.json
+================================================
+{
+    "characters": [
+        "Saku Momoi",
+        "Nozomu Tanaka"
+    ],
+    "sentiments": [ "eating" ],
+    "url": "https://c.tenor.com/h1uXN9FLjMUAAAAC/joshikousei-no-mudazukai-pocky.gif"
+}
+
+
+
+
+================================================
+FILE: registry/38619_Joshikousei-no-Mudazukai/0004.json
+================================================
+{
+    "characters": [
+        "Akane Kikuchi"
+    ],
+    "sentiments": [ "happy" ],
+    "url": "https://image.myanimelist.net/ui/W1a-Jc991lCLrDuURME2Nb2dLo6jffQF1singOMp2N3BpU6ytxbBOOVugmQVsMdtFiB8nghHCexSEEfaZ7HCWnn9oQF5Vu3RO-UlSQ8F0zTcC-FN3q6VhkbX7njILx0jxnKPtvEFmSCmnebx_R5XoA"
+}
+
+
+
+
+================================================
+FILE: registry/39071_Machikado-Mazoku/0001.json
+================================================
+{
+    "characters": [
+        "Yuuko Yoshida",
+        "Shion Ogura"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://i.imgur.com/CKwOdAA.gif"
+}
+
+
+
+================================================
+FILE: registry/39071_Machikado-Mazoku/0002.json
+================================================
+{
+    "characters": [
+        "Yuuko Yoshida",
+        "Anri Sata"
+    ],
+    "sentiments": [],
+    "url": "https://64.media.tumblr.com/23c9d859fe04c6e65d6f11482a1a7082/tumblr_pv94irhUoG1qa94xto1_540.gifv"
+}
+
+
+
+================================================
+FILE: registry/39071_Machikado-Mazoku/0003.json
+================================================
+{
+    "characters": [
+        "Yuuko Yoshida",
+        "Momo Chiyoda"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://c.tenor.com/9aBNeDGgTIsAAAAC/punch-shamiko.gif"
+}
+
+
+
+================================================
+FILE: registry/39071_Machikado-Mazoku/0004.json
+================================================
+{
+    "characters": [
+        "Yuuko Yoshida"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://c.tenor.com/RmPCOoWcEwIAAAAC/yuko-yoshida-shamimo.gif"
+}
+
+
+
+================================================
+FILE: registry/39292_Priconne/0001.json
+================================================
+{
+    "characters": [
+        "Karyl"
+    ],
+    "sentiments": [
+        "eating",
+        "shock",
+        "attack"
+    ],
+    "url": "https://66.media.tumblr.com/2f3ff5405e34ad16378ff9646b6d707d/9501590437e6a8cf-a9/s400x600/7d05badafc2fb1d68bcaffc51071828e75e9a568.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/39292_Priconne/0002.json
+================================================
+{
+    "characters": [
+        "Karyl"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://66.media.tumblr.com/f4f4d6c60794dd3bd01a5b32a6577931/19be0f0cd3492e88-5e/s500x750/a8829ec85f7828d878f38b4d7cab5b5e2c580ffa.gif"
+}
+
+
+
+
+================================================
+FILE: registry/3958_Kannagi/0001.json
+================================================
+{
+    "characters": [
+        "Nagi",
+        "Jin Mikuriya"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "http://25.media.tumblr.com/97a7d7481496b1d4ff6088d9944814e4/tumblr_mvycx77nnx1sgvgllo1_400.gif"
+}
+
+
+
+================================================
+FILE: registry/3958_Kannagi/0002.json
+================================================
+{
+    "characters": [
+        "Nagi"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "http://www.animeyume.com/site_general/kannagi.gif"
+}
+
+
+
+================================================
+FILE: registry/3958_Kannagi/0003.json
+================================================
+{
+    "characters": [
+        "Nagi"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "http://25.media.tumblr.com/ca66c3c4ff480b001f1e913e8b3ca74b/tumblr_mvzaro3PPv1r922azo1_500.gif"
+}
+
+
+
+================================================
+FILE: registry/3958_Kannagi/0004.json
+================================================
+{
+    "characters": [
+        "Nagi",
+        "Jin Mikuriya"
+    ],
+    "sentiments": [
+        "embarrassed"
+    ],
+    "url": "https://64.media.tumblr.com/ae53f5379f03d383124e46f49b14feaf/tumblr_muwcul7abM1r922azo1_500.gifv"
+}
+
+
+
+================================================
+FILE: registry/3958_Kannagi/0005.json
+================================================
+{
+    "characters": [
+        "Nagi",
+        "Jin Mikuriya"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://i.gifer.com/origin/d1/d10a6f05a7b7da3aae318d889aba2464.gif"
+}
+
+
+
+================================================
+FILE: registry/3958_Kannagi/0006.json
+================================================
+{
+    "characters": [
+        "Nagi"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "http://i.stack.imgur.com/WHcO8.gif"
+}
+
+
+
+================================================
+FILE: registry/39730_Houkago-Teibou-Nisshi/0001.json
+================================================
+{
+    "characters": [
+        "Yuuki Kuroiwa",
+        "Hina Tsurugi",
+        "Makoto Oono",
+        "Natsumi Hodaka"
+    ],
+    "sentiments": [ "fail" ],
+    "url": "https://4.bp.blogspot.com/-SjwJxyeCPqQ/Xp5Qye1Y8BI/AAAAAAAB1ug/ihpNfDYZ21kqyLFCO0XabYiTJPPA4nKvQCPcBGAsYHg/s1600/Houkago%2BTeibou%2BNisshi%2B-%2BEpisode%2B2%2B-%2BHina%2BSnags%2BNatsumi.gif"
+}
+
+
+
+================================================
+FILE: registry/39730_Houkago-Teibou-Nisshi/0002.json
+================================================
+{
+    "characters": [
+        "Hina Tsurugi",
+        "Natsumi Hodaka"
+    ],
+    "sentiments": [ "happy", "love" ],
+    "url": "https://1.bp.blogspot.com/-4-6qAx1Dv8I/Xpk2Rz70mOI/AAAAAAAB1nM/ElVMWrcQ1Uc-uqgjhtzztdLhvv2qy6eigCPcBGAsYHg/s1600/Houkago%2BTeibou%2BNisshi%2B-%2BEpisode%2B1%2B-%2BNatsumi%2BReunites%2Bwith%2BHina.gif"
+}
+
+
+
+================================================
+FILE: registry/39730_Houkago-Teibou-Nisshi/0003.json
+================================================
+{
+    "characters": [
+        "Makoto Oono",
+        "Sayaka Kotani" 
+    ],
+    "sentiments": [ "attack" ],
+    "url": "https://i.imgur.com/H7cptU9.gif"
+}
+
+
+
+================================================
+FILE: registry/39730_Houkago-Teibou-Nisshi/0004.json
+================================================
+{
+    "characters": [
+        "Hina Tsurugi",
+        "Sayaka Kotani" 
+    ],
+    "sentiments": [ "eating" ],
+    "url": "https://i.imgur.com/H7cptU9.gif"
+}
+
+
+
+================================================
+FILE: registry/40930_Azur-Lane-Bisoku-Zenshin/0001.json
+================================================
+{
+    "characters": [
+        "Javelin"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://1.bp.blogspot.com/-DrvampeWwVw/X_0VxvNyHkI/AAAAAAACEaQ/0kTWch-ai6EYfLONiQyaTMDebaTP3IwhACPcBGAsYHg/s1920/Azur%2BLane%2B-%2BBisoku%2BZenshin%2521%2B-%2BEpisode%2B1%2B-%2BJavelin%2BShocked.gif"
+}
+
+
+
+
+================================================
+FILE: registry/40930_Azur-Lane-Bisoku-Zenshin/0002.json
+================================================
+{
+    "characters": [
+        "Mikasa"
+    ],
+    "sentiments": [],
+    "url": "https://1.bp.blogspot.com/-VjTjxMCC_8c/YDQvz6O9D2I/AAAAAAACGjo/hNkAhzTfO9kfjUJknEQL7d-da-KWlx3EACPcBGAsYHg/s1920/Azur%2BLane%2B-%2BBisoku%2BZenshin%2521%2B-%2BEpisode%2B7%2B-%2BMikasa%2BWields%2BBroom.gif"
+}
+
+
+
+
+================================================
+FILE: registry/40930_Azur-Lane-Bisoku-Zenshin/0003.json
+================================================
+{
+    "characters": [
+        "Ayanami",
+        "Z23",
+        "Minneapolis"
+    ],
+    "sentiments": [ "thumbs_up" ],
+    "url": "https://1.bp.blogspot.com/-VjTjxMCC_8c/YDQvz6O9D2I/AAAAAAACGjo/hNkAhzTfO9kfjUJknEQL7d-da-KWlx3EACPcBGAsYHg/s1920/Azur%2BLane%2B-%2BBisoku%2BZenshin%2521%2B-%2BEpisode%2B7%2B-%2BMikasa%2BWields%2BBroom.gif"
+}
+
+
+
+
+================================================
+FILE: registry/40930_Azur-Lane-Bisoku-Zenshin/0004.json
+================================================
+{
+    "characters": [
+        "Ayanami",
+        "Z23",
+        "Laffey",
+        "Javelin"
+    ],
+    "sentiments": [ "shock" ],
+    "url": "https://c.tenor.com/5zGMCp7aaqoAAAAC/azur-lane-bisoku-zenshin-azur-lane.gif"
+}
+
+
+
+
+================================================
+FILE: registry/40930_Azur-Lane-Bisoku-Zenshin/0005.json
+================================================
+{
+    "characters": [
+        "Javelin"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://1.bp.blogspot.com/-j_FZB9Wu_2k/YCHSWmSUuQI/AAAAAAACF4s/239ItKgOmVsa8D-SLyRiEgBU35FeS-kNgCPcBGAsYHg/s1920/Azur%2BLane%2B-%2BBisoku%2BZenshin%2521%2B-%2BEpisode%2B5%2B-%2BJavelin%2BSquees%2BHearts.gif"
+}
+
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0001.json
+================================================
+{
+    "characters": [
+        "Keke Tang"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://1.bp.blogspot.com/-ggWkfZmVgS8/YSRgv-MKX4I/AAAAAAACP1s/n3Xoua6MRTgflusRBvFDEdTJNpb0uYZWgCPcBGAsYHg/s1920/Love%2BLive%2521%2BSuperstar%2521%2521%2B-%2BEpisode%2B5%2B-%2BKeke%2BBrain%2BFreeze.gif"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0002.json
+================================================
+{
+    "characters": [
+        "Sumire Heanna",
+        "Kanon Shibuya"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://c.tenor.com/5zdHO4kbDzkAAAAd/love-live-superstar-anime.gif"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0003.json
+================================================
+{
+    "characters": [
+        "Sumire Heanna",
+        "Keke Tang"
+    ],
+    "sentiments": [
+        "happy"
+    ],
+    "url": "https://64.media.tumblr.com/f7c8f38ade36d3b17532c530c8450000/d20838bd8e767574-01/s540x810/62ea3d6b3e30d14c29992717fe1ca512cca5cf50.gifv"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0004.json
+================================================
+{
+    "characters": [
+        "Kanon Shibuya"
+    ],
+    "sentiments": [
+        "singing",
+        "excited"
+    ],
+    "url": "https://thumbs.gfycat.com/BossyPaleAmoeba-max-1mb.gif"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0005.json
+================================================
+{
+    "characters": [
+        "Kanon Shibuya"
+    ],
+    "sentiments": [
+        "crying"
+    ],
+    "url": "https://c.tenor.com/poJcBviCDi0AAAAC/shibuya-kanon-love-live-superstar.gif"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0006.json
+================================================
+{
+    "characters": [
+        "Kanon Shibuya"
+    ],
+    "sentiments": [
+        "happy",
+        "excited"
+    ],
+    "url": "https://c.tenor.com/v8b0xEvBnEoAAAAC/love-live-superstar.gif"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0007.json
+================================================
+{
+    "characters": [
+        "Kanon Shibuya",
+        "Keke Tang"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://64.media.tumblr.com/f9c51f95227a87e52b98f33840694920/54979270f673abab-85/s500x750/94e250c224002b9c9b31c48c0e0d5955d67d7bf2.gifv"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0008.json
+================================================
+{
+    "characters": [
+        "Keke Tang",
+        "Kanon Shibuya"
+    ],
+    "sentiments": [
+        "shock",
+        "singing"
+    ],
+    "url": "https://1.bp.blogspot.com/-bsxuszLDt_c/YOzG6YTZYyI/AAAAAAACNkI/6cEU3iGf3IY6PxweSuhyjontL4BexxSfwCPcBGAsYHg/s1920/Love%2BLive%2521%2BSuperstar%2521%2521%2B-%2BEpisode%2B1%2B-%2BKeKe%2BWatches%2BKanon%2BSing.gif"
+}
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0009.json
+================================================
+{
+    "characters": [
+        "Sumire Heanna"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "https://64.media.tumblr.com/d06cae1469dcb3168d0a0225a3661a6a/a8d675710e21da0a-33/s540x810/d32f207dde494fac15b03a05765e8197438074e3.gifv"
+}
+
+
+
+
+================================================
+FILE: registry/41169_Love-Live-Superstar/0010.json
+================================================
+{
+    "characters": [
+        "Kanon Shibuya",
+        "Keke Tang",
+        "Sumire Heanna",
+        "Chisato Arashi",
+        "Ren Hazuki"
+    ],
+    "sentiments": [
+        "happy"
+    ],
+    "url": "https://64.media.tumblr.com/4b2c6d88b729aadbb5e45476d4b2e807/0b5ccb1af8b43cea-cc/s540x810/a843f63cb1268c15b1e600943af3fad754fb7686.gifv"
+}
+
+
+
+================================================
+FILE: registry/416_Porco-Rosso/0001.json
+================================================
+{
+    "characters": [
+        "Porco Rosso"
+    ],
+    "sentiments": [
+        "thumbs_up"
+    ],
+    "url": "https://24.media.tumblr.com/tumblr_llko428Rip1qehmh1o1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/4224_Toradora/0001.json
+================================================
+{
+    "characters": [
+        "Taiga Aisaka"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://i.imgur.com/EzAWv47.gif"
+}
+
+
+
+
+================================================
+FILE: registry/4224_Toradora/0002.json
+================================================
+{
+    "characters": [
+        "Taiga Aisaka",
+        "Minori Kushieda"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://media3.giphy.com/media/3Cm8cxtSHqu6Q/source.gif"
+}
+
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0001.json
+================================================
+{
+    "characters": [
+        "Akari Mizunashi",
+        "Alicia Florence",
+        "Aria Pokoteng"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://media1.tenor.com/images/71b5acf53aeb299108f6e632709efbbc/tenor.gif?itemid=10632816"
+}
+
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0002.json
+================================================
+{
+    "characters": [
+        "Akari Mizunashi"
+    ],
+    "sentiments": [
+    ],
+    "url": "https://i.pinimg.com/originals/e8/2c/43/e82c43d5a72bea1668f3a1b5344d37cf.gif"
+}
+
+
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0003.json
+================================================
+{
+    "characters": [
+        "Athena Glory"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://pa1.narvii.com/6243/ed731cab33efc170029da1866b90d6452e2bcc84_hq.gif"
+}
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0004.json
+================================================
+{
+    "characters": [
+        "Akari Mizunashi"
+    ],
+    "sentiments": [
+        "celebrate"
+    ],
+    "url": "https://c.tenor.com/B_Fxf150zewAAAAC/akari-mizunashi-aria.gif"
+}
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0005.json
+================================================
+{
+    "characters": [
+        "Alice Carroll"
+    ],
+    "sentiments": [
+        "singing"
+    ],
+    "url": "https://64.media.tumblr.com/0f3f4bc1490e71f54d1b6f9a8cbb85e3/185062c258b60be2-59/s540x810/c45691ae388a067895c5c74901d03c18e4ec8e10.gifv"
+}
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0006.json
+================================================
+{
+    "characters": [
+        "Akari Mizunashi",
+        "Aria Pokoteng"
+    ],
+    "sentiments": [
+        "happy"
+    ],
+    "url": "https://image.myanimelist.net/ui/5LYzTBVoS196gvYvw3zjwAdwvyf7yyVSaii09F-VmIU"
+}
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0007.json
+================================================
+{
+    "characters": [
+        "Athena Glory"
+    ],
+    "sentiments": [],
+    "url": "https://i.gifer.com/9Zee.gif"
+}
+
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0008.json
+================================================
+{
+    "characters": [
+        "Alicia Florence"
+    ],
+    "sentiments": [],
+    "url": "https://i.pinimg.com/originals/b0/67/ba/b067baf0967dd7e8f1d7736a0a852a98.gif"
+
+}
+
+
+
+================================================
+FILE: registry/477_Aria-the-Animation/0009.json
+================================================
+{
+    "characters": [
+        "Akari Mizunashi"
+    ],
+    "sentiments": [],
+    "url": "https://media2.giphy.com/media/HJlZy7YXwHOuI/giphy.gif"
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock/0001.json
+================================================
+{
+    "characters": [
+        "Hitori Gotou"
+    ],
+    "sentiments": [
+        "party"
+    ],
+    "url": "https://media.tenor.com/igoHeWItt8oAAAAd/shujinkou-bocchi-the-rock.gif"
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock/0002.json
+================================================
+{
+    "characters": [
+        "Hitori Gotou"
+    ],
+    "sentiments": [
+        "embarrassed"
+    ],
+    "url": "https://media.tenor.com/q3H6BzODyJAAAAAC/bocchi-bocchi-the-rock.gif"
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock/0003.json
+================================================
+{
+    "characters": [
+        "Hitori Gotou",
+        "Ikuyo Kita"
+    ],
+    "sentiments": [
+        "embarrassed"
+    ],
+    "url": "https://64.media.tumblr.com/b3e55d104b0fdc8e41cee8fceba131eb/de593d5930b60fbc-0f/s640x960/85f7348a5f426f9fbc7d64cb2382fa4c60b0ab8e.gif"
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock/0004.json
+================================================
+{
+    "characters": [
+        "Ryou Yamada"
+    ],
+    "sentiments": [
+        "happy",
+        "embarrassed"
+    ],
+    "url": "https://media.tenor.com/XW8AKTDrh8oAAAAC/bocchi-the-rock-ryo.gif"
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock/0005.json
+================================================
+{
+    "characters": [
+        "Hitori Gotou",
+        "Ikuyo Kita",
+        "Nijika Ijichi"
+    ],
+    "sentiments": [
+        "embarrassed"
+    ],
+    "url": "https://media.tenor.com/AfMj1IQE0pMAAAAC/bocchi-the-rock.gif"
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock/0006.json
+================================================
+{
+    "characters": [
+        "Ryou Yamada",
+        "Hitori Gotou"
+    ],
+    "sentiments": [
+        "sad"
+    ],
+    "url": "https://i.kym-cdn.com/photos/images/original/002/474/358/3c5.gif"
+}
+
+
+
+================================================
+FILE: registry/47917_Bocchi-the-Rock/0007.json
+================================================
+{
+    "characters": [
+        "Hitori Gotou",
+        "Seika Ijichi"
+    ],
+    "sentiments": [
+        "embarrassed"
+    ],
+    "url": "https://64.media.tumblr.com/fb6e3b7c99feb1b3c78b76093538eea5/6d8a6af16d4d5072-2a/s540x810/e51f8960f17885ca2b70af0b8b6b12e68486e84e.gifv"
+}
+
+
+
+================================================
+FILE: registry/50388_Kunoichi-Tsubaki-no-Mune-no-Uchi/0001.json
+================================================
+{
+    "characters": [
+        "Tsubaki",
+        "Sazanka"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjnshFWe3-3AzlUTn1X415cvg9ZsVrl2hXlZcd8cDESPGWaaPsZXQjN8QOHBScrQ_w-tjpitKQpOYQaE5Se-Z63FULkItG-GWzl8UF53jS4lNXYFKdG2tcrFOodkcV_cFAwVyBstiy9TNah8_WJ7sNg1Ezk4xYWDqg6GKeNip9PcZ_8WtqCP0g/s1600/Kunoichi%20Tsubaki%20no%20Mune%20no%20Uchi%20-%20Episode%201%20-%20Suzanka%20Nibbles%20Tsubaki%27s%20Ear.gif"
+}
+
+
+
+
+================================================
+FILE: registry/50388_Kunoichi-Tsubaki-no-Mune-no-Uchi/0002.json
+================================================
+{
+    "characters": [
+        "Tsubaki"
+    ],
+    "sentiments": [
+        "love"
+    ],
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEg38layeyvqyNKZyCziiF7jn5rq0jqyrA96BgInuPYvAU6U8QE1Qhy7nluZXVjXxnHSvtE88pFounjD_umkLux9bzsAaWHk0g_8AarZK1UePe1eAVXYr8T2uVOo-V5OppV5H0QQeMW09kb--Gi0OW4fc1BjD5QhqmXLrR4QAV9WmoOsKPrV4a4/s1600/Kunoichi%20Tsubaki%20no%20Mune%20no%20Uchi%20-%20Episode%201%20-%20Tsubaki%20Turns%20Around.gif"
+}
+
+
+
+
+================================================
+FILE: registry/50388_Kunoichi-Tsubaki-no-Mune-no-Uchi/0003.json
+================================================
+{
+    "characters": [
+        "Asagao"
+    ],
+    "sentiments": [
+        "bored"
+    ],
+    "url": "https://c.tenor.com/f_oUv1HJmcAAAAAC/anime-yawn-asagao.gif"
+}
+
+
+
+
+================================================
+FILE: registry/5680_K-On/0001.json
+================================================
+{
+    "characters": [ 
+        "Yui Hirasawa" 
+    ],
+    "sentiments": [ 
+        "excited" 
+    ],
+    "url": "https://media.tenor.com/images/0588963747d633be3753fd5032c6ce13/tenor.gif"
+}
+
+
+
+================================================
+FILE: registry/5680_K-On/0002.json
+================================================
+{
+    "characters": [
+        "Mio Akiyama",
+        "Ritsu Tainaka"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "https://media1.tenor.com/images/0258c0d29159494fd63eea0e001eda39/tenor.gif?itemid=4874936"
+}
+
+
+
+================================================
+FILE: registry/5680_K-On/0003.json
+================================================
+{
+    "characters": [
+        "Mio Akiyama"
+    ],
+    "sentiments":[
+        "shock",
+        "embarrassed"
+    ],
+    "url":"https://media.giphy.com/media/93c09w31Ys65O/giphy.gif"
+}
+
+
+
+================================================
+FILE: registry/5680_K-On/0004.json
+================================================
+{
+    "characters": [
+        "Mio Akiyama"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url":"https://cdn.lowgif.com/full/a2f3bead4dc1030e-surprised-anime-gif-7-gif-images-download.gif"
+}
+
+
+
+================================================
+FILE: registry/5680_K-On/0005.json
+================================================
+{
+    "characters": [
+        "Yui Hirasawa"
+    ],
+    "sentiments":[
+        "bored"
+    ],
+    "url":"https://media2.giphy.com/media/10N247rib4BlVC/giphy.gif"
+}
+
+
+
+
+================================================
+FILE: registry/5680_K-On/0006.json
+================================================
+{
+    "characters": [
+        "Yui Hirasawa",
+        "Mio Akiyama",
+        "Ritsu Tainaka",
+        "Tsumugi Kotobuki"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://loginportal.funnyjunk.com/gifs/Anime_50fd22_6569568.gif"
+}
+
+
+
+================================================
+FILE: registry/5680_K-On/0007.json
+================================================
+{
+    "characters": [
+        "Mio Akiyama",
+        "Tsumugi Kotobuki"
+    ],
+    "sentiments": [
+        "eating",
+        "crying",
+        "attack"
+    ],
+    "url": "https://c.tenor.com/9nLqnUoXz1UAAAAC/k-on-mugi.gif"
+}
+
+
+
+================================================
+FILE: registry/5680_K-On/0008.json
+================================================
+{
+    "characters": [
+        "Yui Hirasawa",
+        "Ui Hirasawa"
+    ],
+    "sentiments": [],
+    "url": "https://thumbs.gfycat.com/FrequentTintedCivet-size_restricted.gif"
+}
+
+
+
+
+================================================
+FILE: registry/5680_K-On/0009.json
+================================================
+{
+    "characters": [
+        "Yui Hirasawa"
+    ],
+    "sentiments": [
+        "excited"
+    ],
+    "url": "https://c.tenor.com/jnhPQYYKv9UAAAAC/yui-thumbsup.gif"
+}
+
+
+
+================================================
+FILE: registry/5680_K-On/0010.json
+================================================
+{
+    "characters": [
+        "Azusa Nakano",
+        "Yui Hirasawa"        
+    ],
+    "sentiments": [
+        "eating",
+        "excited"
+    ],
+    "url": "https://image.myanimelist.net/ui/shfA9_ST1EUf-WVndI_XrVg97cR4Rxx05qC6apP-tmgpiPig7fp7DEvqMsBzH5YFDw4CZh3QNEjwmozfY085w4eT1DS3Y6kb8uMecgQFwD4"
+}
+
+
+
+================================================
+FILE: registry/6213_Toaru-Kagaku-no-Railgun/0001.json
+================================================
+{
+    "characters": [
+        "Kuroko Shirai"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://media1.tenor.com/images/f478dc907337344dd0f371f0ededf6b5/tenor.gif?itemid=5659602"
+}
+
+
+
+
+================================================
+FILE: registry/8557_Shinryaku-Ika-Musume/0001.json
+================================================
+{
+    "characters": [
+        "Ika Musume"
+    ],
+    "sentiments": [
+        "crying"
+    ],
+    "url": "https://i.pinimg.com/originals/d6/48/c4/d648c410878fa7cc00ab5fd8bea713b3.gif"
+}
+
+
+
+
+================================================
+FILE: registry/8557_Shinryaku-Ika-Musume/0002.json
+================================================
+{
+    "characters": [
+        "Ika Musume",
+        "Takeru Aizawa"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://i.pinimg.com/originals/5a/51/5a/5a515addc7c29b7cd803efb92d0c783b.gif"
+}
+
+
+
+
+================================================
+FILE: registry/8557_Shinryaku-Ika-Musume/0003.json
+================================================
+{
+    "characters": [
+        "Ika Musume"
+    ],
+    "sentiments": [
+        "fail"
+    ],
+    "url": "https://24.media.tumblr.com/35fed00732070b36364ab71b48aed26a/tumblr_n3buaxzmoZ1szx1oxo1_500.gif"
+}
+
+
+
+
+================================================
+FILE: registry/8557_Shinryaku-Ika-Musume/0004.json
+================================================
+{
+    "characters": [
+        "Ika Musume",
+        "Eiko Aizawa",
+        "Takeru Aizawa"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://c.tenor.com/uqWksTlWcyIAAAAC/squid-girl-ika-musume-spaghetti-squid-ink.gif"
+}
+
+
+
+================================================
+FILE: registry/8557_Shinryaku-Ika-Musume/0005.json
+================================================
+{
+    "characters": [
+        "Ika Musume",
+        "Eiko Aizawa",
+        "Chizuru Aizawa"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://64.media.tumblr.com/d797395a70c4a668167d3887db6fb835/f8be9eb72a4f3756-6e/s640x960/cc00c8e22a41a7156401caeb5e9cb71bf5656f5f.gifv"
+}
+
+
+
+================================================
+FILE: registry/8557_Shinryaku-Ika-Musume/0006.json
+================================================
+{
+    "characters": [
+        "Sanae Nagatsuki",
+        "Ika Musume"
+    ],
+    "sentiments": [
+        "attack"
+    ],
+    "url": "http://media.giphy.com/media/11bY8RQnSLHwc0/giphy.gif"
+}
+
+
+
+================================================
+FILE: registry/918_Gintama/0001.json
+================================================
+{
+    "characters": [
+        "Gintoki Sakata",
+        "Kagura"
+    ],
+    "sentiments": [
+        "eating"
+    ],
+    "url": "https://thumbs.gfycat.com/AnguishedBothBlackcrappie-small.gif"
+}
+
+
+
+
+================================================
+FILE: registry/918_Gintama/0002.json
+================================================
+{
+    "characters": [
+        "Gintoki Sakata"
+    ],
+    "sentiments": [
+        "shock"
+    ],
+    "url": "https://i.pinimg.com/originals/e1/0d/69/e10d69ea47659c9a721f4882f01d34c3.gif"
+}
+
+
+
+
+================================================
+FILE: .github/workflows/rebuild-index.yaml
+================================================
+on:
+  workflow_run:
+    workflows: 
+      - "Validate metadata"
+    branches:
+      - master
+    types: 
+      - completed
+
+name: Rebuild index
+
+jobs:
+  rebuild-index:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rebuild index
+        run: |
+          curl -X PUT https://anime-gifs.aaron-lun.workers.dev/index -H "Authorization: Bearer ${INDEX_SECRET}"
+        env:
+          INDEX_SECRET: ${{ secrets.INDEX_SECRET }}
+
+
+
+================================================
+FILE: .github/workflows/validate-metadata.yaml
+================================================
+on: [push, pull_request]
+    
+name: Validate metadata
+
+jobs:
+  validate-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v3
+
+      - name: Run the validator
+        run: |
+            curl -L https://github.com/LTLA/acceptable-anime-gifs-validator/releases/download/latest/validator > validator
+            chmod 755 validator
+            ./validator -dir registry
+
+      - name: Publish manifests
+        uses: ncipollo/release-action@v1
+        if: github.ref == 'refs/heads/master'
+        with:
+          allowUpdates: true
+          removeArtifacts: true
+          artifacts: "gifs.json,shows.json"
+          name: latest
+          tag: latest
+          body: "Formatted manifests for all GIFs and shows."
+
+

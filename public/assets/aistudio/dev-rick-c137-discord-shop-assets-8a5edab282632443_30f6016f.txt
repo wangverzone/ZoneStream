@@ -1,0 +1,262 @@
+Directory structure:
+└── dev-rick-c137-discord-shop-assets/
+    ├── README.md
+    └── LICENSE
+
+================================================
+FILE: README.md
+================================================
+<div align="center">
+
+# 🎨 discord-assets
+
+### Official Discord Shop Assets — Organized & Ready to Use
+
+[![Discord](https://img.shields.io/badge/Discord-Join%20Server-7289da?logo=discord&logoColor=white)](https://discord.gg/Wk7d8mJgyN)
+[![License](https://img.shields.io/github/license/Dev-Rick-C137/discord-assets?color=blue)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Dev-Rick-C137/discord-assets?color=yellow)](https://github.com/Dev-Rick-C137/discord-assets/stargazers)
+[![Forks](https://img.shields.io/github/forks/Dev-Rick-C137/discord-assets?color=orange)](https://github.com/Dev-Rick-C137/discord-assets/network/members)
+[![Last Commit](https://img.shields.io/github/last-commit/Dev-Rick-C137/discord-assets)](https://github.com/Dev-Rick-C137/discord-assets/commits/main)
+
+</div>
+
+---
+
+## 📖 About
+
+Welcome to **discord-assets** — a curated, organized collection of **official Discord Shop assets**: avatar decorations, nameplates, and profile decorations.
+
+> ℹ️ **Note:** All assets in this repository are **official Discord Shop assets**. They are not custom-made or fan-created — this repo simply collects, organizes, and provides easy access to them.
+
+## 📑 Table of Contents
+
+- [Features](#-features)
+- [Repository Structure](#-repository-structure)
+- [Usage](#-usage)
+- [Preview](#-preview)
+- [Credits](#-credits)
+- [Contributing](#-contributing)
+- [License](#-license)
+- [Community & Support](#-community--support)
+
+## ✨ Features
+
+- 🎭 **637+ Avatar Decorations** ready to use
+- 📛 **236 Nameplates**, manually named after the official Discord Shop
+- 🖼️ **Profile Decorations** (coming soon)
+- 🆓 100% free, official assets
+- 📦 Clean, organized folder structure
+- 🔄 Regularly updated
+
+## 📂 Repository Structure
+
+| Category | Contents | Status | Download |
+|---|---|---|---|
+| 🎭 Avatar Decorations | 637 Avatar Decorations | ✅ Available Now | [![Download](https://img.shields.io/badge/Download-4285F4?style=for-the-badge&logo=googledrive&logoColor=white)](https://drive.google.com/file/d/1vKdAjRUJ4bmmTXGiSNY5fySAP8PgKBzw/view) |
+| 📛 Nameplates | 236 Nameplates | ✅ Available Now | [![Download](https://img.shields.io/badge/Download-4285F4?style=for-the-badge&logo=googledrive&logoColor=white)](https://drive.google.com/file/d/1ZWQp3X9xVqUWRMfPCRtZfPKGO-KN6Ce0/view?usp=sharing) |
+| 🖼️ Profile Decorations | Profile Decorations | ⏳ Coming Soon | — |
+
+> 📢 **Note:** We're actively working on organizing and uploading **Profile Decorations**. Stay tuned — it'll be added soon!
+>
+> 📁 **Note:** Asset files are hosted on **Google Drive** and are not included directly in this Git repository. Use the **Download** buttons above to access each category.
+
+## 🚀 Usage
+
+All asset files are hosted on **Google Drive** — use the **Download** buttons in the table above to grab the category you need.
+
+### Cloning this Repository
+
+```bash
+git clone https://github.com/Dev-Rick-C137/discord-assets.git
+```
+
+This downloads the repository itself; the actual decoration/nameplate files are on Google Drive (see table above).
+
+Once downloaded, apply the asset directly in your Discord **User Settings**.
+
+## 🖼️ Preview
+
+<div align="center">
+
+*Add a few showcase screenshots or a GIF here to give visitors a quick visual overview of the assets.*
+
+| Avatar Decorations | Nameplates | Profile Decorations |
+|:---:|:---:|:---:|
+| ![preview-1](https://cdn.discordapp.com/attachments/1463664619972329667/1517662932584890398/image.png?ex=6a37193f&is=6a35c7bf&hm=86a1b6dc8d1012cc7975c22cae6cdb53fcf868b3d291624b0ab34d27411021e4&) | ![preview-2](https://cdn.discordapp.com/attachments/1463664619972329667/1517663531842142398/image.png?ex=6a3719ce&is=6a35c84e&hm=57e3f7df6029c98d600d80e18c840be8a8e21ff6c8bd350ecc9cd013e5d06d7b&) | ![preview-3](https://cdn.discordapp.com/attachments/1463664619972329667/1517663547684032512/image.png?ex=6a3719d2&is=6a35c852&hm=5c52a6a24fe9da1665ebb267b5e868529f8e8118c583cda3ca7139ae32525a2f&) |
+
+</div>
+
+## 🙏 Credits
+
+- **[KittyCat187](https://github.com/KittyCat187)** — Manual nameplate name assignment, sourced from the official Discord Shop (as of June 19, 2026)
+- **Main Creator:** [Dev-Rick-C137](https://github.com/Dev-Rick-C137) — also maintains this repository
+
+## 🤝 Contributing
+
+Contributions are welcome! To add or improve assets:
+
+1. Fork this repository
+2. Create a new branch — `git checkout -b feature/new-assets`
+3. Commit your changes — `git commit -m "Add new avatar decorations"`
+4. Push to your branch — `git push origin feature/new-assets`
+5. Open a Pull Request
+
+Please make sure any assets you contribute are official Discord Shop assets and properly credited.
+
+## 📜 License
+
+This project is licensed under the **CC0-1.0 license** — see the [LICENSE](LICENSE) file for details.
+
+## 💬 Community & Support
+
+Got questions, suggestions, or want to share what you built with these assets? Join the Discord community or check out the launcher!
+
+<div align="center">
+
+[![Discord Banner](https://discord.com/api/guilds/1459796753896177676/widget.png?style=banner2)](https://discord.gg/Wk7d8mJgyN)
+
+[![Join Discord](https://img.shields.io/badge/Join%20our%20Discord-7289da?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/Wk7d8mJgyN)
+[![Launcher Website](https://img.shields.io/badge/🚀%20Launcher-Website-2ea44f?style=for-the-badge)](https://dev-rick-c137.github.io/Launcher/)
+
+</div>
+
+> ℹ️ **Note:** All **Avatar Decorations**, **Nameplates**, and **Profile Decorations** in this repository are official **Discord Shop assets**.
+
+---
+
+<div align="center">
+
+### ⭐ If you find this useful, consider giving it a star!
+
+Made with ❤️ by **[Dev-Rick-C137](https://github.com/Dev-Rick-C137)**
+
+</div>
+
+
+
+================================================
+FILE: LICENSE
+================================================
+Creative Commons Legal Code
+
+CC0 1.0 Universal
+
+    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
+    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
+    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
+    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
+    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
+    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
+    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
+    HEREUNDER.
+
+Statement of Purpose
+
+The laws of most jurisdictions throughout the world automatically confer
+exclusive Copyright and Related Rights (defined below) upon the creator
+and subsequent owner(s) (each and all, an "owner") of an original work of
+authorship and/or a database (each, a "Work").
+
+Certain owners wish to permanently relinquish those rights to a Work for
+the purpose of contributing to a commons of creative, cultural and
+scientific works ("Commons") that the public can reliably and without fear
+of later claims of infringement build upon, modify, incorporate in other
+works, reuse and redistribute as freely as possible in any form whatsoever
+and for any purposes, including without limitation commercial purposes.
+These owners may contribute to the Commons to promote the ideal of a free
+culture and the further production of creative, cultural and scientific
+works, or to gain reputation or greater distribution for their Work in
+part through the use and efforts of others.
+
+For these and/or other purposes and motivations, and without any
+expectation of additional consideration or compensation, the person
+associating CC0 with a Work (the "Affirmer"), to the extent that he or she
+is an owner of Copyright and Related Rights in the Work, voluntarily
+elects to apply CC0 to the Work and publicly distribute the Work under its
+terms, with knowledge of his or her Copyright and Related Rights in the
+Work and the meaning and intended legal effect of CC0 on those rights.
+
+1. Copyright and Related Rights. A Work made available under CC0 may be
+protected by copyright and related or neighboring rights ("Copyright and
+Related Rights"). Copyright and Related Rights include, but are not
+limited to, the following:
+
+  i. the right to reproduce, adapt, distribute, perform, display,
+     communicate, and translate a Work;
+ ii. moral rights retained by the original author(s) and/or performer(s);
+iii. publicity and privacy rights pertaining to a person's image or
+     likeness depicted in a Work;
+ iv. rights protecting against unfair competition in regards to a Work,
+     subject to the limitations in paragraph 4(a), below;
+  v. rights protecting the extraction, dissemination, use and reuse of data
+     in a Work;
+ vi. database rights (such as those arising under Directive 96/9/EC of the
+     European Parliament and of the Council of 11 March 1996 on the legal
+     protection of databases, and under any national implementation
+     thereof, including any amended or successor version of such
+     directive); and
+vii. other similar, equivalent or corresponding rights throughout the
+     world based on applicable law or treaty, and any national
+     implementations thereof.
+
+2. Waiver. To the greatest extent permitted by, but not in contravention
+of, applicable law, Affirmer hereby overtly, fully, permanently,
+irrevocably and unconditionally waives, abandons, and surrenders all of
+Affirmer's Copyright and Related Rights and associated claims and causes
+of action, whether now known or unknown (including existing as well as
+future claims and causes of action), in the Work (i) in all territories
+worldwide, (ii) for the maximum duration provided by applicable law or
+treaty (including future time extensions), (iii) in any current or future
+medium and for any number of copies, and (iv) for any purpose whatsoever,
+including without limitation commercial, advertising or promotional
+purposes (the "Waiver"). Affirmer makes the Waiver for the benefit of each
+member of the public at large and to the detriment of Affirmer's heirs and
+successors, fully intending that such Waiver shall not be subject to
+revocation, rescission, cancellation, termination, or any other legal or
+equitable action to disrupt the quiet enjoyment of the Work by the public
+as contemplated by Affirmer's express Statement of Purpose.
+
+3. Public License Fallback. Should any part of the Waiver for any reason
+be judged legally invalid or ineffective under applicable law, then the
+Waiver shall be preserved to the maximum extent permitted taking into
+account Affirmer's express Statement of Purpose. In addition, to the
+extent the Waiver is so judged Affirmer hereby grants to each affected
+person a royalty-free, non transferable, non sublicensable, non exclusive,
+irrevocable and unconditional license to exercise Affirmer's Copyright and
+Related Rights in the Work (i) in all territories worldwide, (ii) for the
+maximum duration provided by applicable law or treaty (including future
+time extensions), (iii) in any current or future medium and for any number
+of copies, and (iv) for any purpose whatsoever, including without
+limitation commercial, advertising or promotional purposes (the
+"License"). The License shall be deemed effective as of the date CC0 was
+applied by Affirmer to the Work. Should any part of the License for any
+reason be judged legally invalid or ineffective under applicable law, such
+partial invalidity or ineffectiveness shall not invalidate the remainder
+of the License, and in such case Affirmer hereby affirms that he or she
+will not (i) exercise any of his or her remaining Copyright and Related
+Rights in the Work or (ii) assert any associated claims and causes of
+action with respect to the Work, in either case contrary to Affirmer's
+express Statement of Purpose.
+
+4. Limitations and Disclaimers.
+
+ a. No trademark or patent rights held by Affirmer are waived, abandoned,
+    surrendered, licensed or otherwise affected by this document.
+ b. Affirmer offers the Work as-is and makes no representations or
+    warranties of any kind concerning the Work, express, implied,
+    statutory or otherwise, including without limitation warranties of
+    title, merchantability, fitness for a particular purpose, non
+    infringement, or the absence of latent or other defects, accuracy, or
+    the present or absence of errors, whether or not discoverable, all to
+    the greatest extent permissible under applicable law.
+ c. Affirmer disclaims responsibility for clearing rights of other persons
+    that may apply to the Work or any use thereof, including without
+    limitation any person's Copyright and Related Rights in the Work.
+    Further, Affirmer disclaims responsibility for obtaining any necessary
+    consents, permissions or other rights required for any use of the
+    Work.
+ d. Affirmer understands and acknowledges that Creative Commons is not a
+    party to this document and has no duty or obligation with respect to
+    this CC0 or use of the Work.
+
+

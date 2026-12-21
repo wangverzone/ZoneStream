@@ -13,6 +13,11 @@ import {
 } from '../db.ts';
 import { TransactionModel, type ITransaction } from '../models/Transaction.ts';
 import { createNotification } from '../notifications.ts';
+import {
+  DISCORD_COLLECTIBLE_DECORATIONS,
+  DISCORD_NAMEPLATES,
+  DISCORD_PROFILE_EFFECTS,
+} from '../../src/data/discordCollectibles.ts';
 
 const router = Router();
 
@@ -31,6 +36,8 @@ export interface CheckoutPackageSpec {
   grantBorder?: string;
   grantBadge?: string;
   grantFrameId?: string;
+  grantProfileEffectId?: string;
+  grantNameplateId?: string;
   grantTitle?: string;
   grantNameColorId?: string;
   grantStickerPackId?: string;
@@ -334,6 +341,107 @@ export const CHECKOUT_PACKAGES: CheckoutPackageSpec[] = [
     ticketKind: 'offline',
     ticketCount: 1,
   },
+  // Kategori 4: Koleksi Dekorasi Spesial & Efek Profil (10 item tambahan)
+  {
+    id: 'deco-sakura-hanami',
+    itemName: 'Sakura Hanami Blossom',
+    amount: 19000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 90,
+    coinAmount: 0,
+    grantFrameId: 'deco-sakura-hanami',
+  },
+  {
+    id: 'deco-sakura-moonlight',
+    itemName: 'Sakura Moonlight Kitsune',
+    amount: 26000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 130,
+    coinAmount: 0,
+    grantFrameId: 'deco-sakura-moonlight',
+  },
+  {
+    id: 'deco-inferno-phoenix',
+    itemName: 'Inferno Phoenix Blaze',
+    amount: 29000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 150,
+    coinAmount: 0,
+    grantFrameId: 'deco-inferno-phoenix',
+  },
+  {
+    id: 'deco-inferno-abyss',
+    itemName: 'Inferno Magma Abyss',
+    amount: 34000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 200,
+    coinAmount: 0,
+    grantFrameId: 'deco-inferno-abyss',
+  },
+  {
+    id: 'deco-cyberpunk-glitch',
+    itemName: 'Cyberpunk Glitch HUD',
+    amount: 23000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 110,
+    coinAmount: 0,
+    grantFrameId: 'deco-cyberpunk-glitch',
+  },
+  {
+    id: 'deco-cyberpunk-synth',
+    itemName: 'Cyberpunk Synthwave Halo',
+    amount: 28000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 140,
+    coinAmount: 0,
+    grantFrameId: 'deco-cyberpunk-synth',
+  },
+  {
+    id: 'deco-galaxy-nebula',
+    itemName: 'Galaksi Nebula Nova',
+    amount: 36000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 220,
+    coinAmount: 0,
+    grantFrameId: 'deco-galaxy-nebula',
+  },
+  {
+    id: 'deco-fantasy-arcane',
+    itemName: 'Fantasi Arcane Celestial',
+    amount: 27000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 135,
+    coinAmount: 0,
+    grantFrameId: 'deco-fantasy-arcane',
+  },
+  {
+    id: 'effect-nebula-nova',
+    itemName: 'Efek Profil Nebula Nova',
+    amount: 20000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 100,
+    coinAmount: 0,
+    grantNameColorId: 'nebula-nova',
+  },
+  {
+    id: 'effect-inferno-ember',
+    itemName: 'Efek Profil Inferno Ember',
+    amount: 18000,
+    kind: 'cosmetic',
+    durationDays: 0,
+    bonusExp: 90,
+    coinAmount: 0,
+    grantNameColorId: 'inferno-ember',
+  },
   // Legacy package IDs kept for backward compatibility
   {
     id: 'vip-60d',
@@ -403,6 +511,42 @@ export const CHECKOUT_PACKAGES: CheckoutPackageSpec[] = [
     coinAmount: 50,
     charismaBonus: 250,
   },
+  ...DISCORD_COLLECTIBLE_DECORATIONS.map(
+    (item): CheckoutPackageSpec => ({
+      id: item.id,
+      itemName: item.itemName,
+      amount: item.priceIdr,
+      kind: 'cosmetic',
+      durationDays: 0,
+      bonusExp: Math.round(item.coinPrice / 2),
+      coinAmount: 0,
+      grantFrameId: item.id,
+    })
+  ),
+  ...DISCORD_PROFILE_EFFECTS.map(
+    (eff): CheckoutPackageSpec => ({
+      id: eff.id,
+      itemName: eff.itemName,
+      amount: eff.priceIdr,
+      kind: 'cosmetic',
+      durationDays: 0,
+      bonusExp: Math.round(eff.coinPrice / 2),
+      coinAmount: 0,
+      grantProfileEffectId: eff.id,
+    })
+  ),
+  ...DISCORD_NAMEPLATES.map(
+    (np): CheckoutPackageSpec => ({
+      id: np.id,
+      itemName: np.itemName,
+      amount: np.priceIdr,
+      kind: 'cosmetic',
+      durationDays: 0,
+      bonusExp: Math.round(np.coinPrice / 2),
+      coinAmount: 0,
+      grantNameplateId: np.id,
+    })
+  ),
 ];
 
 function findPackage(itemName?: string, packageId?: string): CheckoutPackageSpec | null {
@@ -417,6 +561,95 @@ function findPackage(itemName?: string, packageId?: string): CheckoutPackageSpec
     if (byName) return byName;
   }
   return null;
+}
+
+function resolvePromoDiscount(
+  rawCode: string,
+  pkg: CheckoutPackageSpec | null,
+  baseAmount: number
+): { valid: boolean; code: string; discount: number; finalAmount: number; error?: string } {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) {
+    return { valid: true, code: '', discount: 0, finalAmount: baseAmount };
+  }
+  if (code === 'ZONA10') {
+    if (baseAmount < 5000) {
+      return {
+        valid: false,
+        code,
+        discount: 0,
+        finalAmount: baseAmount,
+        error: 'Kode ZONA10 minimal pembelian Rp 5.000.',
+      };
+    }
+    const discount = Math.round(baseAmount * 0.1);
+    return { valid: true, code, discount, finalAmount: Math.max(1000, baseAmount - discount) };
+  }
+  if (code === 'VIPHEMAT') {
+    if (pkg && pkg.kind !== 'vip') {
+      return {
+        valid: false,
+        code,
+        discount: 0,
+        finalAmount: baseAmount,
+        error: 'Kode VIPHEMAT khusus untuk paket langganan VIP.',
+      };
+    }
+    const discount = Math.round(baseAmount * 0.15);
+    return { valid: true, code, discount, finalAmount: Math.max(1000, baseAmount - discount) };
+  }
+  if (code === 'DONGHUA20') {
+    if (baseAmount < 20000) {
+      return {
+        valid: false,
+        code,
+        discount: 0,
+        finalAmount: baseAmount,
+        error: 'Kode DONGHUA20 minimal pembelian Rp 20.000.',
+      };
+    }
+    const discount = Math.round(baseAmount * 0.2);
+    return { valid: true, code, discount, finalAmount: Math.max(1000, baseAmount - discount) };
+  }
+  if (code === 'WELCOME5K') {
+    if (baseAmount < 15000) {
+      return {
+        valid: false,
+        code,
+        discount: 0,
+        finalAmount: baseAmount,
+        error: 'Kode WELCOME5K minimal pembelian Rp 15.000.',
+      };
+    }
+    const discount = 5000;
+    return { valid: true, code, discount, finalAmount: Math.max(1000, baseAmount - discount) };
+  }
+  return {
+    valid: false,
+    code,
+    discount: 0,
+    finalAmount: baseAmount,
+    error: 'Kode promo tidak ditemukan atau sudah berakhir.',
+  };
+}
+
+function resolvePreferredPaymentTypes(channel?: string): string[] | undefined {
+  const clean = String(channel || '').trim().toLowerCase();
+  if (!clean || clean === 'all') return undefined;
+  if (clean === 'ewallet') {
+    return ['EMONEY_DOKU', 'EMONEY_OVO', 'EMONEY_SHOPEEPAY', 'EMONEY_DANA'];
+  }
+  if (clean === 'qris') return ['QRIS'];
+  if (clean === 'va') {
+    return [
+      'VIRTUAL_ACCOUNT_BCA',
+      'VIRTUAL_ACCOUNT_BANK_MANDIRI',
+      'VIRTUAL_ACCOUNT_BRI',
+      'VIRTUAL_ACCOUNT_BNI',
+    ];
+  }
+  if (clean === 'retail') return ['ONLINE_TO_ONLINE_ALFA'];
+  return undefined;
 }
 
 function getDokuBaseUrl(): string {
@@ -820,20 +1053,32 @@ export async function fulfillCheckoutTransaction(
           const nextStickerPacks = new Set(
             Array.isArray(current.ownedStickerPacks) ? current.ownedStickerPacks : []
           );
+          const nextProfileEffects = new Set(
+            Array.isArray(current.ownedProfileEffects) ? current.ownedProfileEffects : []
+          );
+          const nextNameplates = new Set(
+            Array.isArray(current.ownedNameplates) ? current.ownedNameplates : []
+          );
           if (pkg.grantFrameId) nextFrames.add(pkg.grantFrameId);
           if (pkg.grantTitle) nextTitles.add(pkg.grantTitle);
           if (pkg.grantNameColorId) nextColors.add(pkg.grantNameColorId);
           if (pkg.grantStickerPackId) nextStickerPacks.add(pkg.grantStickerPackId);
+          if (pkg.grantProfileEffectId) nextProfileEffects.add(pkg.grantProfileEffectId);
+          if (pkg.grantNameplateId) nextNameplates.add(pkg.grantNameplateId);
           const expRes = applyExpAndLevelRewards(current, bonusExp);
           return {
             ...current,
             ownedFrames: Array.from(nextFrames),
             ownedTitles: Array.from(nextTitles),
             ownedNameColors: Array.from(nextColors),
+            ownedProfileEffects: Array.from(nextProfileEffects),
+            ownedNameplates: Array.from(nextNameplates),
             ownedStickerPacks: Array.from(nextStickerPacks),
             ...(pkg.grantFrameId ? { activeBorder: pkg.grantFrameId } : {}),
             ...(pkg.grantTitle ? { activeTitle: pkg.grantTitle } : {}),
             ...(pkg.grantNameColorId ? { activeNameColor: pkg.grantNameColorId } : {}),
+            ...(pkg.grantProfileEffectId ? { activeProfileEffect: pkg.grantProfileEffectId } : {}),
+            ...(pkg.grantNameplateId ? { activeNameplate: pkg.grantNameplateId } : {}),
             level: expRes.nextLevel,
             exp: expRes.nextExp,
             coins: expRes.nextCoins,
@@ -956,6 +1201,8 @@ router.post('/create-payment', async (req, res) => {
   const rawCustomerName = String(req.body?.customerName || '').trim();
   const rawCustomerEmail = String(req.body?.customerEmail || '').trim();
   const rawItemName = String(req.body?.itemName || '').trim();
+  const rawPromoCode = String(req.body?.promoCode || '').trim().toUpperCase();
+  const rawPreferredChannel = String(req.body?.preferredChannel || 'all').trim().toLowerCase();
   const rawAmount = Math.round(Number(req.body?.amount || 0));
 
   if (!rawOrderId || !rawCustomerName || !rawCustomerEmail || !rawCustomerEmail.includes('@')) {
@@ -966,19 +1213,57 @@ router.post('/create-payment', async (req, res) => {
   }
 
   const matchedPkg = findPackage(rawItemName, rawPackageId);
-  const amount = matchedPkg ? matchedPkg.amount : rawAmount;
+  const baseAmount = matchedPkg ? matchedPkg.amount : rawAmount;
   const itemName = matchedPkg ? matchedPkg.itemName : rawItemName || 'Pembayaran ZoneStream';
 
-  if (!Number.isFinite(amount) || amount < 1000) {
+  if (!Number.isFinite(baseAmount) || baseAmount < 1000) {
     return res.status(400).json({ ok: false, error: 'Nominal pembayaran tidak valid.' });
   }
 
-  const uid = extractOptionalUid(req);
+  const promoResult = resolvePromoDiscount(rawPromoCode, matchedPkg, baseAmount);
+  if (!promoResult.valid) {
+    return res.status(400).json({
+      ok: false,
+      error: promoResult.error || 'Kode promo tidak valid.',
+    });
+  }
+  const amount = promoResult.finalAmount;
+
+  // 1. Validasi Autentikasi User (Wajib Login & Akun Terdaftar)
+  const tokenUid = extractOptionalUid(req);
+  const bodyUid = String(req.body?.userId || req.body?.uid || '').trim();
+  const targetUid = tokenUid || bodyUid;
+
+  if (!targetUid) {
+    return res.status(401).json({
+      ok: false,
+      error: 'Silakan Login atau Daftar akun terlebih dahulu agar paket VIP / Koin otomatis masuk ke akun Anda.',
+      requiresAuth: true,
+    });
+  }
+
+  const authenticatedUser = await findUserByUid(targetUid);
+  if (!authenticatedUser) {
+    return res.status(401).json({
+      ok: false,
+      error: 'Akun pengguna tidak ditemukan. Silakan Login atau Daftar akun terlebih dahulu.',
+      requiresAuth: true,
+    });
+  }
+
+  const uid = authenticatedUser.uid;
+  const customerName = (authenticatedUser.name || authenticatedUser.username || rawCustomerName).trim();
+  const customerEmail = (authenticatedUser.email || rawCustomerEmail).trim();
+
   const origin = resolvePublicOrigin(req);
   const returnBase = `${origin}/payment/status`;
   const returnUrl = `${returnBase}?orderId=${encodeURIComponent(rawOrderId)}&amount=${amount}&item=${encodeURIComponent(itemName)}`;
-  const successUrl = `${returnBase}?status=success&orderId=${encodeURIComponent(rawOrderId)}&amount=${amount}&item=${encodeURIComponent(itemName)}`;
   const cancelUrl = `${returnBase}?status=failed&orderId=${encodeURIComponent(rawOrderId)}&amount=${amount}&item=${encodeURIComponent(itemName)}`;
+
+  // Webhook notifikasi server-to-server otomatis ke domain Vercel ZonaStream
+  const dokuWebhookCallbackUrl =
+    String(process.env.DOKU_CALLBACK_URL || process.env.DOKU_NOTIFICATION_URL || '').trim() ||
+    'https://zonestream-beta.vercel.app/api/doku/webhook';
 
   const configuredMethodTypes = String(process.env.DOKU_PAYMENT_METHOD_TYPES || '')
     .split(',')
@@ -990,7 +1275,7 @@ router.post('/create-payment', async (req, res) => {
       amount,
       invoice_number: rawOrderId.slice(0, 64),
       currency: 'IDR',
-      callback_url: successUrl,
+      callback_url: dokuWebhookCallbackUrl,
       callback_url_cancel: cancelUrl,
       return_url: returnUrl,
       line_items: [
@@ -1007,9 +1292,16 @@ router.post('/create-payment', async (req, res) => {
       ...(methodTypes && methodTypes.length > 0 ? { payment_method_types: methodTypes } : {}),
     },
     customer: {
-      ...(uid ? { id: uid.slice(0, 32) } : {}),
-      name: rawCustomerName.slice(0, 50),
-      email: rawCustomerEmail.slice(0, 80),
+      id: uid.slice(0, 32),
+      name: customerName.slice(0, 50),
+      email: customerEmail.slice(0, 80),
+    },
+    additional_info: {
+      uid,
+      userEmail: customerEmail,
+      userName: customerName,
+      packageId: matchedPkg?.id || rawPackageId,
+      itemName,
     },
   });
 
@@ -1017,9 +1309,9 @@ router.post('/create-payment', async (req, res) => {
   const txRecord: ITransaction = {
     orderId: rawOrderId.slice(0, 64),
     txnId: '',
-    uid: uid || 'guest',
-    userEmail: rawCustomerEmail.slice(0, 80),
-    userName: rawCustomerName.slice(0, 50),
+    uid,
+    userEmail: customerEmail.slice(0, 80),
+    userName: customerName.slice(0, 50),
     planId: matchedPkg?.id || 'custom',
     planName: itemName.slice(0, 60),
     durationDays: matchedPkg?.durationDays || 0,
@@ -1076,17 +1368,29 @@ router.post('/create-payment', async (req, res) => {
   };
 
   try {
-    let { upstream, data } = await sendCheckoutRequest(
-      configuredMethodTypes.length > 0 ? configuredMethodTypes : undefined
-    );
+    const requestedMethodTypes = resolvePreferredPaymentTypes(rawPreferredChannel);
+    const initialMethodTypes =
+      requestedMethodTypes && requestedMethodTypes.length > 0
+        ? requestedMethodTypes
+        : configuredMethodTypes.length > 0
+        ? configuredMethodTypes
+        : undefined;
 
-    if (!upstream.ok && configuredMethodTypes.length === 0) {
+    let { upstream, data } = await sendCheckoutRequest(initialMethodTypes);
+
+    if (!upstream.ok && (!configuredMethodTypes.length || rawPreferredChannel === 'ewallet')) {
       const initialMsg = extractUpstreamMsg(upstream, data);
-      if (/another payment method/i.test(initialMsg)) {
-        const fallbackSets: string[][] = [
-          ['EMONEY_DOKU', 'ONLINE_TO_ONLINE_ALFA'],
-          ['EMONEY_DOKU'],
-        ];
+      if (/another payment method|channel is inactive/i.test(initialMsg)) {
+        const fallbackSets: string[][] =
+          rawPreferredChannel === 'ewallet'
+            ? [['EMONEY_DOKU']]
+            : [
+                ['EMONEY_DOKU', 'ONLINE_TO_ONLINE_ALFA', 'PEER_TO_PEER_AKULAKU'],
+                ['EMONEY_DOKU', 'ONLINE_TO_ONLINE_ALFA'],
+                ['EMONEY_DOKU'],
+                ['ONLINE_TO_ONLINE_ALFA'],
+                ['PEER_TO_PEER_AKULAKU'],
+              ];
         for (const candidateSet of fallbackSets) {
           const retry = await sendCheckoutRequest(candidateSet);
           if (retry.upstream.ok) {

@@ -57,6 +57,9 @@ function mapCommunityUserToRd(u: PublicCommunityUser): RdUser {
     role: u.role,
     activeTitle: u.activeTitle,
     activeNameColor: u.activeNameColor,
+    activeBorder: u.activeBorder,
+    activeProfileEffect: u.activeProfileEffect,
+    activeNameplate: u.activeNameplate,
     level: u.level,
     lastActiveAt: u.lastActiveAt,
     activity: u.isOnline
@@ -75,6 +78,11 @@ function mapChatMessageToRd(m: ChatMessageItem, meUid?: string): RdMessage {
     userId: m.senderUid,
     senderName: m.senderName || m.senderUsername || undefined,
     senderAvatar: m.senderPhoto || null,
+    senderTitle: m.senderTitle || undefined,
+    senderNameColor: m.senderNameColor || undefined,
+    senderBorder: m.senderBorder || undefined,
+    senderProfileEffect: m.senderProfileEffect || undefined,
+    senderNameplate: m.senderNameplate || undefined,
     text: m.text || '',
     mediaUrl: m.mediaUrl || undefined,
     mediaType: m.mediaType || undefined,
@@ -148,6 +156,12 @@ export function ChatPage() {
       customStatus: myCustomStatus,
       isPremium: Boolean(isPremium),
       role: me.role,
+      activeTitle: me.activeTitle,
+      activeNameColor: me.activeNameColor,
+      activeBorder: me.activeBorder,
+      activeProfileEffect: me.activeProfileEffect,
+      activeNameplate: me.activeNameplate,
+      ownedStickerPacks: me.ownedStickerPacks || [],
       level: me.level,
     };
   }, [me, isPremium, myStatus, myCustomStatus]);
@@ -196,6 +210,11 @@ export function ChatPage() {
         activity: mapped.activity,
         unreadCount: c.unreadCount || 0,
         lastMessageText: c.lastMessage?.text || (c.lastMessage?.mediaType ? '[Attachment]' : undefined),
+        activeTitle: mapped.activeTitle,
+        activeNameColor: mapped.activeNameColor,
+        activeBorder: mapped.activeBorder,
+        activeProfileEffect: mapped.activeProfileEffect,
+        activeNameplate: mapped.activeNameplate,
       });
     }
     // Keep currently opened peer visible even if no messages yet
@@ -207,6 +226,11 @@ export function ChatPage() {
         avatar: activePeer.avatar,
         status: activePeer.status,
         activity: activePeer.activity,
+        activeTitle: activePeer.activeTitle,
+        activeNameColor: activePeer.activeNameColor,
+        activeBorder: activePeer.activeBorder,
+        activeProfileEffect: activePeer.activeProfileEffect,
+        activeNameplate: activePeer.activeNameplate,
       });
     }
     return Array.from(map.values());
@@ -416,6 +440,11 @@ export function ChatPage() {
       avatar: ch.avatar,
       status: ch.status,
       activity: ch.activity,
+      activeTitle: ch.activeTitle,
+      activeNameColor: ch.activeNameColor,
+      activeBorder: ch.activeBorder,
+      activeProfileEffect: ch.activeProfileEffect,
+      activeNameplate: ch.activeNameplate,
     });
   };
 
@@ -470,7 +499,12 @@ export function ChatPage() {
     }
   };
 
-  const handleSendMessage = async (text: string, mediaUrl?: string, mediaType?: 'image') => {
+  const handleSendMessage = async (
+    text: string,
+    mediaUrl?: string,
+    mediaType?: 'image',
+    sticker?: string
+  ) => {
     if (!me) return;
     setSending(true);
     try {
@@ -487,6 +521,7 @@ export function ChatPage() {
             text,
             mediaUrl: mediaUrl || '',
             mediaType: mediaType || '',
+            sticker: sticker || '',
           }),
         });
         await loadServerThread(activeServer, true);
@@ -499,6 +534,7 @@ export function ChatPage() {
             text,
             mediaUrl: mediaUrl || '',
             mediaType: mediaType || '',
+            sticker: sticker || '',
           }),
         });
         await loadServerThread(activeServer, true);
@@ -510,6 +546,7 @@ export function ChatPage() {
             text,
             mediaUrl: mediaUrl || '',
             mediaType: mediaType || '',
+            sticker: sticker || '',
           }),
         });
         await loadDmThread(activePeer.id, true);
@@ -864,7 +901,7 @@ export function ChatPage() {
           messages={threadMessages}
           friends={friends}
           sending={sending}
-          onSendMessage={(text) => handleSendMessage(text)}
+          onSendMessage={(text, sticker) => handleSendMessage(text, undefined, undefined, sticker)}
           onUploadImage={handleUploadImage}
           onDeleteMessage={handleDeleteMessage}
           onToggleFriend={

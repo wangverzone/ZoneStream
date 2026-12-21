@@ -76,6 +76,7 @@ import { PremiumTierIndicator } from '../components/PremiumTierIndicator';
 import { SoundSettingsPanel } from '../components/SoundSettingsPanel';
 import { VipBenefitsLog } from '../components/VipBenefitsLog';
 import { BannerMedia } from '../components/BannerMedia';
+import { NameplateBar, ProfileEffectOverlay } from '../components/ProfileEffectOverlay';
 import { InventorySection } from '../components/profile/InventorySection';
 import { getNameColorClass, getTitleBadgeClasses } from '../data/storeCatalog';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
@@ -1428,6 +1429,7 @@ export function ProfilePage() {
               : undefined
           }
         >
+          <ProfileEffectOverlay effectId={user?.activeProfileEffect} mode="banner" />
           {/* Cover Banner */}
           <div className="relative h-44 sm:h-60 w-full overflow-hidden bg-slate-900 dark:bg-[#0D0F16]">
             <BannerMedia
@@ -1497,13 +1499,16 @@ export function ProfilePage() {
 
                 <div className="min-w-0 sm:pb-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h1
-                      className={`text-xl sm:text-2xl font-extrabold tracking-tight truncate ${
-                        getNameColorClass(user?.activeNameColor) || 'text-slate-900 dark:text-white'
-                      }`}
-                    >
-                      {user?.name || 'Memuat...'}
-                    </h1>
+                    <NameplateBar nameplateId={user?.activeNameplate} compact>
+                      <h1
+                        className={`text-xl sm:text-2xl font-extrabold tracking-tight truncate ${
+                          getNameColorClass(user?.activeNameColor) ||
+                          (user?.activeNameplate ? '' : 'text-slate-900 dark:text-white')
+                        }`}
+                      >
+                        {user?.name || 'Memuat...'}
+                      </h1>
+                    </NameplateBar>
                     {isPremium && (
                       <span
                         title="Member VIP Aktif"

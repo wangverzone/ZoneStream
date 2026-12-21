@@ -52,9 +52,15 @@ export interface UserProfile {
   activeBorder: string;
   activeTitle?: string;
   activeNameColor?: string;
+  activeProfileEffect?: string;
+  activeNameplate?: string;
   ownedFrames?: string[];
   ownedTitles?: string[];
   ownedNameColors?: string[];
+  ownedProfileEffects?: string[];
+  ownedNameplates?: string[];
+  ownedBadges?: string[];
+  ownedCollectibles?: string[];
   unlockedEpisodes?: string[];
   adFreeTickets?: number;
   offlineTickets?: number;
@@ -292,6 +298,8 @@ export interface CommentItem {
   authorBorder: string;
   authorTitle?: string;
   authorNameColor?: string;
+  authorProfileEffect?: string;
+  authorNameplate?: string;
   authorTheme?: string;
   authorStatusEmoji?: string;
   authorCountry?: string;
@@ -418,6 +426,8 @@ export interface PublicCommunityUser {
   activeBorder: string;
   activeTitle?: string;
   activeNameColor?: string;
+  activeProfileEffect?: string;
+  activeNameplate?: string;
   profileTheme: string;
   profileBgColor?: string;
   statusEmoji: string;
@@ -464,6 +474,10 @@ export interface ChatMessageItem {
   senderIsPremium?: boolean;
   senderBadge?: string;
   senderBorder?: string;
+  senderTitle?: string;
+  senderNameColor?: string;
+  senderProfileEffect?: string;
+  senderNameplate?: string;
   senderStatusEmoji?: string;
   senderLevel?: number;
   senderCharisma?: number;
